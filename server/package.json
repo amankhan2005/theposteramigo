@@ -19,6 +19,7 @@
     "check-emoji": "node ../client/scripts/check-emoji.js",
     "import-polaroids": "node seed/import-polaroids.js",
     "import-new": "node seed/import-new.js",
+    "migrate-to-atlas": "node seed/migrate-to-atlas.js",
     "analyse": "node seed/analyse.js"
   },
   "overrides": {
