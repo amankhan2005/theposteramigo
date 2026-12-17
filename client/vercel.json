@@ -1,0 +1,31 @@
+{
+  "rewrites": [
+    {
+      "source": "/product/:slug",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(facebookexternalhit|Facebot|WhatsApp|Instagram-Bot|Twitterbot|TelegramBot|LinkedInBot|Slackbot|Discordbot|Pinterestbot).*"
+        }
+      ],
+      "destination": "https://api.theposteramigo.shop/share/product/:slug"
+    },
+    { "source": "/sitemap.xml", "destination": "https://api.theposteramigo.shop/sitemap.xml" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ],
+  "headers": [
+    {
+      "source": "/assets/(.*)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+    },
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "X-Frame-Options", "value": "SAMEORIGIN" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
+      ]
+    }
+  ]
+}

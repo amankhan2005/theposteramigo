@@ -1,0 +1,166 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Phones without Impact or Arial Narrow: a narrowed system font, so headings keep their size while Anton loads */
+@font-face { font-family: 'Anton Fallback'; src: local('Roboto Condensed Bold'), local('Roboto Bold'), local('Arial Bold'); size-adjust: 78%; }
+
+@layer base {
+  html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  body { @apply bg-white font-sans text-base text-ink antialiased; }
+  main { overflow-x: clip; } /* parts that slide in from the side must not widen the page */
+  h1, h2, h3 { @apply font-bold; text-wrap: balance; }
+  /* Yellow ring with a black line inside it, so it shows on white and on black */
+  :focus-visible { outline: 3px solid theme('colors.brand.DEFAULT'); outline-offset: 1px; box-shadow: 0 0 0 1px theme('colors.ink.DEFAULT'); }
+  /* Places the page moves the focus to by itself, such as a step heading */
+  [tabindex='-1']:focus-visible { outline: none; box-shadow: none; }
+  button, [role='button'] { touch-action: manipulation; }
+}
+
+@layer components {
+  .wrap { @apply mx-auto w-full max-w-page px-4 sm:px-6; }
+  .section { @apply py-12 md:py-16 lg:py-24; }
+  /* Anton has one weight, so never let the browser fake a bold one */
+  .display { @apply font-display font-normal leading-none; letter-spacing: .01em; font-synthesis: none; }
+  .section-title, .page-title { @apply display; font-size: clamp(2rem, 4.5vw, 3.5rem); }
+
+  .btn { @apply inline-flex min-h-[2.75rem] items-center justify-center gap-2 rounded-full px-6 py-2.5 text-center font-bold transition duration-200 active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-50 aria-busy:cursor-progress; }
+  .btn-primary { @apply btn bg-brand text-ink hover:bg-brand-dark active:bg-brand-pressed; }
+  .btn-dark { @apply btn bg-ink text-white hover:bg-ink/85; }
+  .btn-outline { @apply btn border border-ink bg-transparent text-ink hover:bg-ink hover:text-white; }
+  .btn-on-dark { @apply btn border border-white bg-transparent text-white hover:bg-white hover:text-ink; }
+  .btn-sm { @apply min-h-[2.25rem] px-4 py-1.5 text-sm; }
+  .icon-btn { @apply inline-flex h-11 w-11 items-center justify-center rounded-full transition hover:bg-ink/5; }
+
+  .input { @apply block min-h-[2.875rem] w-full rounded-[10px] border border-ink/25 bg-white px-3.5 py-2.5 text-base text-ink transition placeholder:text-ink-soft hover:border-ink/50 focus:border-ink; }
+  .input[aria-invalid='true'] { @apply border-error; }
+  .label { @apply mb-1.5 block text-sm font-medium; }
+
+  .link { @apply font-medium text-ink underline decoration-ink/30 underline-offset-4 transition hover:decoration-brand; }
+  .on-dark .link { @apply text-white decoration-white/40; }
+  .card { @apply rounded-xl border border-line bg-white; }
+  .nav-link { @apply border-b-[3px] border-transparent py-1 text-[.95rem] text-ink transition hover:border-ink/20; }
+  .nav-link-on { @apply border-brand font-medium hover:border-brand; }
+  /* Cards and pills that can be pressed */
+  .pressable { @apply transition duration-200 active:scale-[.98]; }
+  .focus-ring-within:has(:focus-visible) { outline: 3px solid theme('colors.brand.DEFAULT'); outline-offset: 2px; box-shadow: 0 0 0 2px theme('colors.ink.DEFAULT'); z-index: 1; }
+  /* Arrows lean forward (or back) when their link is hovered */
+  .nudge, .nudge-back { @apply transition-transform duration-200; }
+  .group:hover > .nudge { transform: translateX(4px); }
+  .group:hover > .nudge-back { transform: translateX(-4px); }
+  .nudge-tile { @apply transition-transform duration-200; }
+  .group:hover .nudge-tile { transform: translateX(4px); }
+  /* Room for the bar at the bottom of phones (components/BottomBar.jsx) */
+  @media (max-width: 1023.9px) {
+    .has-bar .site { padding-bottom: 5rem; }
+    .has-bar .chat { bottom: 5.75rem; }
+  }
+  .range { @apply h-11 cursor-pointer appearance-none bg-transparent; }
+  .range::-webkit-slider-runnable-track { @apply h-1 rounded-full; background: color-mix(in srgb, currentColor 45%, transparent); }
+  .range::-moz-range-track { @apply h-1 rounded-full; background: color-mix(in srgb, currentColor 45%, transparent); }
+  .range::-webkit-slider-thumb { @apply -mt-2 h-5 w-5 appearance-none rounded-full border-2 border-ink bg-brand; }
+  .range::-moz-range-thumb { @apply h-4 w-4 rounded-full border-2 border-ink bg-brand; }
+  /* Size buttons on product cards. A narrow card shows two sizes, a medium one three, a wide one all four. */
+  .pills { container-type: inline-size; }
+  .pills .from-medium, .pills .from-wide, .pills .only-medium { display: none; }
+  @container (min-width: 188px) {
+    .pills .from-medium, .pills .only-medium { display: flex; }
+    .pills .only-narrow { display: none; }
+  }
+  @container (min-width: 248px) {
+    .pills .from-wide { display: flex; }
+    .pills .only-medium { display: none; }
+  }
+  .size-box { container-type: size; }
+  /* Photo drop zone: the dashes run while a photo is held over it */
+  .dashes { width: calc(100% - 3px); height: calc(100% - 3px); fill: none; stroke: theme('colors.ink.DEFAULT'); stroke-opacity: .35; stroke-width: 2; stroke-dasharray: 10 8; transition: stroke-opacity .2s; }
+  .dashes-on { stroke-opacity: 1; stroke-width: 3; animation: dashes .5s linear infinite; }
+
+  /* Offers, FREE and other small labels */
+  .badge { @apply inline-block whitespace-nowrap rounded bg-brand px-2 py-0.5 text-sm font-bold text-ink; }
+  /* Highlighter behind one key word of a big heading */
+  .mark { @apply relative z-0 mx-[.09em] inline-block text-ink; }
+  .mark::before { content: ''; @apply absolute -inset-x-[.09em] bottom-[-.08em] top-[.1em] -z-10 bg-brand; }
+  .notice-error { @apply rounded-xl border border-error bg-white p-3.5 text-sm text-error; }
+  .chip { @apply inline-flex min-h-[2.5rem] shrink-0 items-center whitespace-nowrap rounded-full border border-ink/20 bg-white px-4 text-sm font-medium transition hover:border-ink; }
+  .chip-on { @apply border-ink bg-ink text-white; }
+  /* Home page banner. The photo and its empty wall on the left decide everything here.
+     Phones: words on a wall-coloured background, the poster wall below them. */
+  .hero {
+    --hero-wall: theme('colors.photoWall');
+    --hero-ratio: 1672 / 941;  /* width / height of hero-bg.jpg */
+    --hero-posters-x: .483;    /* where the posters start in the photo, 0 to 1. The words always stop before it */
+    @apply relative overflow-hidden text-ink;
+    background: var(--hero-wall);
+  }
+  .hero-text { @apply relative z-10 px-4 pt-8 sm:px-6; }
+  .hero h1 { @apply display; font-size: clamp(3rem, 7vw, 6.5rem); text-wrap: balance; }
+  .hero-word { display: inline-block; animation: hero-in .4s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--line, 0) * 90ms); }
+  .hero-sub { @apply mt-4 lg:text-lg; }
+  .hero-buttons { @apply mt-5 flex gap-3; }
+  .hero-buttons .btn { @apply whitespace-nowrap max-lg:flex-1 max-lg:px-3; }
+  .hero-late { animation: hero-in .4s cubic-bezier(.2,.8,.2,1) .34s both; }
+  .hero-image { @apply block w-full; -webkit-mask-image: linear-gradient(transparent, #000 9%); mask-image: linear-gradient(transparent, #000 9%); }
+  .btn-light { @apply btn border border-ink bg-white text-ink hover:bg-ink hover:text-white; }
+
+  @screen md {
+    .hero {
+      --hero-drop: max(0px, 11.5rem - 4.6vw);  /* empty wall above the photo, so the buttons stay clear of the sofa */
+      container-type: inline-size;
+      height: min(100svh - 7rem, 100vw / (var(--hero-ratio)) + var(--hero-drop));
+      min-height: calc(28vw + 12.5rem);
+    }
+    /* The empty wall on the left fades in slowly. The posters on the right start near the top edge, so theirs is short. */
+    .hero-image {
+      --fade: linear-gradient(transparent 2%, #000 52%) 0 0 / 46.2% 100% no-repeat, linear-gradient(transparent, #000 6%) 100% 0 / 54% 100% no-repeat;
+      @apply absolute inset-x-0;
+      top: var(--hero-drop);
+      -webkit-mask: var(--fade); mask: var(--fade);
+    }
+    .hero-text {
+      --hero-left: max(1.5rem, 50cqw - 38.5rem);  /* lines up with the logo */
+      @apply p-0;
+      margin-left: var(--hero-left);
+      padding-top: clamp(2rem, 3.4vw, 5rem);
+      width: calc(var(--hero-posters-x) * 100cqw - var(--hero-left) - 1rem);
+    }
+    .hero h1 { font-size: clamp(3rem, min(7vw, 12.5svh), 6.5rem); } /* short laptop screens: keep the buttons in view */
+    .hero-sub { @apply mt-5; }
+    .hero-buttons { @apply mt-6; }
+  }
+
+  /* "Build your wall": the photo behind, words on the left on computers and centred on phones */
+  .wall-section { @apply relative flex min-h-[60vh] items-end overflow-hidden text-center text-white lg:min-h-[70vh] lg:items-center lg:text-left lg:text-ink; }
+  .wall-section::after { content: ''; @apply absolute inset-0; background: linear-gradient(to top, rgb(0 0 0 / .84) 0%, rgb(0 0 0 / .7) 56%, rgb(0 0 0 / 0) 100%); }
+  .wall-photo { @apply absolute inset-x-0 -inset-y-[8%] h-[116%] w-full object-cover object-[62%_30%] lg:object-[50%_35%]; }
+  @screen lg {
+    .wall-section::after { background: linear-gradient(to right, rgb(255 255 255 / .95) 0%, rgb(255 255 255 / .86) 28%, rgb(255 255 255 / 0) 46%); }
+  }
+
+  /* Poster previews on the real wall. The light in the photo comes from the left. */
+  .wall { container-type: inline-size; background: theme('colors.white'); }
+  .wall-print { box-shadow: 0 0 0 .5px rgb(17 17 17 / .12), .15cqw .25cqw .5cqw rgb(17 17 17 / .22), .7cqw 1.3cqw 2.6cqw rgb(17 17 17 / .2), 1.2cqw 3cqw 5cqw rgb(17 17 17 / .1); }
+
+  .marquee { @apply flex w-max; animation: marquee 45s linear infinite; }
+  .marquee-strip:hover .marquee { animation-play-state: paused; }
+  .bump { animation: bump .4s cubic-bezier(.2,.8,.2,1); }
+
+  .select-pill { @apply min-h-[2.5rem] cursor-pointer appearance-none truncate rounded-full border border-ink/20 bg-white bg-no-repeat pl-4 pr-9 text-base font-medium transition hover:border-ink lg:text-sm;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23111' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E"); background-position: right .8rem center; }
+  .skeleton { @apply relative overflow-hidden rounded-lg bg-line; }
+  .skeleton::after, .shimmer::after { content: ''; @apply absolute inset-0; background: linear-gradient(100deg, transparent 20%, rgb(255 255 255 / .65) 50%, transparent 80%); animation: shimmer 1.5s ease-in-out infinite; }
+  .on-dark .skeleton { @apply bg-white/10; }
+  .on-dark .skeleton::after { opacity: .15; }
+  .no-scrollbar { scrollbar-width: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+}
+
+@keyframes dashes { to { stroke-dashoffset: -18; } }
+@keyframes hero-in { from { opacity: 0; transform: translateY(.35em); } }
+@keyframes shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@keyframes marquee { to { transform: translateX(-50%); } }
+@keyframes bump { 40% { transform: scale(1.45); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation: none !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}

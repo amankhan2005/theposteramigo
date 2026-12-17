@@ -1,0 +1,21 @@
+cat >> .gitignore << 'EOF'
+# dependencies
+node_modules/
+
+# secrets
+.env
+.env.*
+!.env.example
+
+# builds
+dist/
+build/
+
+# poster and polaroid image folders (already on Cloudinary)
+posters/
+
+# logs and system files
+*.log
+.DS_Store
+Thumbs.db
+EOF

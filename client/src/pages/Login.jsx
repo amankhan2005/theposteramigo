@@ -1,0 +1,51 @@
+import { useState } from 'react';
+import { Navigate, useLocation } from 'react-router-dom';
+import Field from '../components/Field';
+import Seo from '../components/Seo';
+import { Spinner } from '../components/States';
+import { useAuth } from '../context/AuthContext';
+
+export default function Login() {
+  const { user, loading, login, register } = useAuth();
+  // Where to go next comes from in-app state, never from the URL, so a link cannot send people elsewhere.
+  const from = useLocation().state?.from;
+  const [mode, setMode] = useState('login');
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const isNew = mode === 'register';
+
+  if (loading) return <Spinner />;
+  if (user) return <Navigate to={from || (user.role === 'admin' ? '/admin' : '/account')} replace />;
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await (isNew ? register : login)(Object.fromEntries(new FormData(e.currentTarget)));
+    } catch (err) {
+      setError(err);
+      setBusy(false);
+    }
+  };
+  const fields = error?.fields || {};
+  return (
+    <div className="wrap max-w-md py-10 sm:py-16">
+      <Seo title={isNew ? 'Create an account' : 'Log in'} noindex />
+      <h1 className="page-title animate-rise">{isNew ? 'Create an account' : 'Welcome back'}</h1>
+      <p className="mt-2 text-ink-soft">{isNew ? 'Save your address and see all your orders in one place.' : 'Log in to see your orders and saved addresses.'}</p>
+      <form key={mode} onSubmit={submit} className="mt-6 space-y-4">
+        {isNew && <Field label="Name" name="name" autoComplete="name" required error={fields.name} />}
+        <Field label="Email" name="email" type="email" autoComplete="email" required error={fields.email} />
+        {isNew && <Field label="Mobile number (optional)" name="phone" type="tel" autoComplete="tel-national" error={fields.phone} />}
+        <Field label="Password" name="password" type="password" autoComplete={isNew ? 'new-password' : 'current-password'} minLength={isNew ? 8 : undefined} required error={fields.password} hint={isNew ? 'At least 8 characters' : undefined} />
+        {error && !Object.keys(fields).length && <p role="alert" className="notice-error">{error.message}</p>}
+        <button className="btn-primary w-full" disabled={busy}>{busy ? 'One moment…' : isNew ? 'Create account' : 'Log in'}</button>
+      </form>
+      <p className="mt-6 text-center">
+        {isNew ? 'Already have an account?' : 'New here?'}{' '}
+        <button className="link" onClick={() => { setMode(isNew ? 'login' : 'register'); setError(null); }}>{isNew ? 'Log in' : 'Create an account'}</button>
+      </p>
+    </div>
+  );
+}

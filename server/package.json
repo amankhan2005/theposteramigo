@@ -1,0 +1,46 @@
+{
+  "name": "theposteramigo-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "server.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "setup": "node seed/setup.js && npm run seed && npm run import-posters && npm run analyse && npm run check-shop",
+    "check-shop": "node seed/check.js",
+    "seed": "node seed/seed.js",
+    "create-admin": "node seed/seed.js --admin-only",
+    "test": "node --test tests/*.test.js",
+    "import-posters": "node seed/import-posters.js",
+    "check-emoji": "node ../client/scripts/check-emoji.js",
+    "import-new": "node seed/import-new.js",
+    "analyse": "node seed/analyse.js"
+  },
+  "overrides": {
+    "multer-storage-cloudinary": {
+      "cloudinary": "$cloudinary"
+    }
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "cloudinary": "^2.12.0",
+    "compression": "^1.8.2",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.13.6",
+    "multer": "^2.5.0",
+    "multer-storage-cloudinary": "^4.0.0",
+    "razorpay": "^2.9.8",
+    "sharp": "^0.35.6",
+    "zod": "^4.6.7"
+  }
+}

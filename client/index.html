@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en-IN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#111111" />
+    <link rel="icon" type="image/svg+xml" href="/brand/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png" />
+    <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
+    <!-- These two scripts stay above the stylesheets. A script waits for every stylesheet before it. -->
+    <!-- The banner is the largest picture on the site, so fetch it early, on the home page only. Keep the sizes in step with Hero.jsx. -->
+    <template id="hero-preload">
+      <link rel="preload" as="image" type="image/avif" fetchpriority="high" media="(min-width: 768px)" href="/src/assets/hero/hero-bg-1280.avif" imagesrcset="/src/assets/hero/hero-bg-1280.avif 1280w, /src/assets/hero/hero-bg-1920.avif 1920w" imagesizes="100vw" />
+      <link rel="preload" as="image" type="image/avif" fetchpriority="high" media="(max-width: 767.9px)" href="/src/assets/hero/hero-phone-800.avif" imagesrcset="/src/assets/hero/hero-phone-480.avif 480w, /src/assets/hero/hero-phone-800.avif 800w" imagesizes="100vw" />
+    </template>
+    <!-- The wall behind every poster, for the pages that start with one -->
+    <template id="wall-preload"><link rel="preload" as="image" type="image/avif" fetchpriority="high" href="/src/assets/mockups/wall-bg-1024.avif" /></template>
+    <script>
+      (function () {
+        var which = location.pathname === '/' ? 'hero-preload' : /^\/(shop|category|collections|product)/.test(location.pathname) ? 'wall-preload' : '';
+        if (which) document.head.append(document.getElementById(which).content.cloneNode(true));
+      })();
+    </script>
+    <!-- Ask for the posters now, in parallel with the page code. Read by getPage in src/api/client.js. -->
+    <script>
+      (function () {
+        var base = '%VITE_API_URL%'.replace(/^%.*%$/, '').replace(/\/$/, '') || '/api';
+        var page = location.pathname.match(/^\/(?:(collections|category|product)\/([\w-]+)|(shop))?\/?$/);
+        if (!page || location.search) return;
+        var list = '/products?sort=featured&limit=12';
+        var path = page[1] === 'product' ? '/products/' + page[2] : page[1] ? list + (page[1] === 'category' ? '&category=' : '&collection=') + page[2] + '&page=1' : page[3] ? list + '&page=1' : '/home';
+        var promise = fetch(base + path, { credentials: 'include' }).then(function (r) { return r.ok ? r.json() : Promise.reject(r); });
+        // Then fetch the first pictures too. The sizes must match ProductCard.jsx and Product.jsx, the widths src/utils/image.js.
+        if (page[1] || page[3]) promise.then(function (data) {
+          (data.product ? [data.product] : data.products.slice(0, 2)).forEach(function (p) {
+            var url = p.images[0] && p.images[0].url;
+            if (!url) return;
+            var link = document.createElement('link');
+            link.rel = 'preload';
+            link.as = 'image';
+            link.fetchPriority = 'high';
+            if (url.indexOf('res.cloudinary.com') > 0) {
+              link.imageSizes = data.product ? '(min-width: 1024px) 240px, 34vw' : '(min-width: 1024px) 138px, (min-width: 768px) 14.3vw, 21.2vw';
+              link.imageSrcset = [160, 240, 320, 480, 640, 960, 1280].map(function (w) { return url.replace('/upload/', '/upload/f_auto,q_auto,c_limit,w_' + w + '/') + ' ' + w + 'w'; }).join(', ');
+            } else link.href = url;
+            document.head.append(link);
+          });
+        }, function () {});
+        promise.catch(function () {});
+        window.__early = { path: path, promise: promise };
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=DM+Sans:wght@400;500;700&display=swap" />
+    <title>The Poster Amigo | Posters, prints and more</title>
+    <!-- Defaults for link previews. data-rh lets react-helmet-async replace them on each page. -->
+    <meta data-rh="true" name="description" content="Posters in four sizes: DC, Marvel, cars, anime and your own photos. Free delivery across India." />
+    <meta data-rh="true" property="og:site_name" content="The Poster Amigo" />
+    <meta data-rh="true" property="og:type" content="website" />
+    <meta data-rh="true" property="og:title" content="The Poster Amigo | Posters, prints and more" />
+    <meta data-rh="true" property="og:description" content="Posters in four sizes, or print your own photo. Free delivery across India." />
+    <meta data-rh="true" property="og:image" content="https://theposteramigo.shop/brand/og-image.jpg" />
+    <meta data-rh="true" property="og:url" content="https://theposteramigo.shop/" />
+    <meta data-rh="true" name="twitter:card" content="summary_large_image" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>Please turn on JavaScript to shop at The Poster Amigo.</noscript>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

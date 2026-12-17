@@ -1,0 +1,229 @@
+import Category from '../models/Category.js';
+import Collection from '../models/Collection.js';
+import Page from '../models/Page.js';
+import Product from '../models/Product.js';
+import Review from '../models/Review.js';
+import Settings from '../models/Settings.js';
+import { env } from '../config/env.js';
+import { ApiError } from '../utils/ApiError.js';
+import { arrange, mixColours } from '../utils/arrange.js';
+import { escapeRegex } from '../utils/misc.js';
+import { offerLabel } from '../utils/pricing.js';
+import { forShop } from '../utils/priceCart.js';
+
+const CARD = 'title slug type price compareAt images category categories isBestSeller featured stockStatus dominantColors quality coverScore publishedAt createdAt';
+const time = (p) => new Date(p.publishedAt || p.createdAt).getTime();
+const SORTS = {
+  featured: arrange,
+  newest: (list) => [...list].sort((a, b) => time(b) - time(a) || String(b._id).localeCompare(String(a._id))),
+  price_asc: (list) => [...list].sort((a, b) => a.price - b.price),
+  price_desc: (list) => [...list].sort((a, b) => b.price - a.price),
+};
+/** Which shop size a customer's choice of paper means for single posters and for split sets. */
+const PAPER = { a5: ['a5'], a4: ['a4', 'split'], a3: ['a3', 'split-a3'], '13x19': ['13x19', 'split-13x19'] };
+
+const inAny = (ids) => ({ $or: [{ category: { $in: ids } }, { categories: { $in: ids } }] });
+const card = (p, settings, names) => {
+  const { categories, dominantColors, quality, coverScore, publishedAt, createdAt, ...rest } = forShop(p, settings);
+  return { ...rest, images: p.images.slice(0, 1), category: names?.get(String(p.category)) };
+};
+const categoryNames = async () => new Map((await Category.find().select('name').lean()).map((c) => [String(c._id), c.name]));
+
+/**
+ * The shop has hundreds of posters, not millions, so a list is read whole and put in order here.
+ * That keeps the colour mixing the same on every page of it.
+ */
+export async function listProducts(req, res) {
+  const { collection, category, type, search, sort, vibe, size, bestSeller, page, limit } = req.valid.query;
+  const settings = await Settings.get();
+  const and = [{ isActive: true }];
+  const nothing = { products: [], total: 0, page: 1, pages: 0 };
+
+  if (collection) {
+    const found = await Collection.findOne({ slug: collection }).lean();
+    if (!found) return res.json(nothing);
+    and.push(inAny(await Category.find({ collectionId: found._id }).distinct('_id')));
+  }
+  if (category) {
+    const found = await Category.findOne({ slug: category }).lean();
+    if (!found) return res.json(nothing);
+    and.push(inAny([found._id]));
+  }
+  if (type) and.push({ type });
+  if (vibe) and.push({ vibes: vibe });
+  if (bestSeller) and.push({ isBestSeller: true });
+  if (search) {
+    // Every word must appear somewhere in the title, the tags, a category or its collection.
+    // "car posters" should find the same things as "car".
+    const typed = search.split(/\s+/).slice(0, 6);
+    const useful = typed.filter((w) => !/^posters?$/i.test(w));
+    for (const word of useful.length ? useful : typed) {
+      const w = new RegExp(escapeRegex(word), 'i');
+      const groups = await Collection.find({ name: w }).distinct('_id');
+      const cats = await Category.find({ $or: [{ name: w }, { collectionId: { $in: groups } }] }).distinct('_id');
+      and.push({ $or: [{ title: w }, { tags: w }, ...inAny(cats).$or] });
+    }
+  }
+
+  const names = await categoryNames();
+  let list = (await Product.find({ $and: and }).select(CARD).lean()).map((p) => ({ ...p, ...forShop(p, settings) }));
+  if (size) list = list.filter((p) => p.options.some((o) => PAPER[size].includes(o.size)));
+  const total = list.length;
+  const shown = SORTS[sort](list).slice((page - 1) * limit, page * limit);
+  // forShop was already run above, so only tidy up here
+  res.json({ products: shown.map((p) => tidy(p, names)), total, page, pages: Math.ceil(total / limit) });
+}
+
+const tidy = ({ _id, title, slug, type, isBestSeller, stockStatus, price, options, images, category }, names) => ({
+  _id, title, slug, type, isBestSeller, stockStatus, price, options, images: images.slice(0, 1), category: names.get(String(category)),
+});
+
+export async function getProduct(req, res) {
+  const settings = await Settings.get();
+  const product = await Product.findOne({ slug: req.valid.params.slug, isActive: true })
+    .select('-review -hash -coverScore')
+    .populate({ path: 'category', select: 'name slug collectionId', populate: { path: 'collectionId', select: 'name slug' } })
+    .populate({ path: 'counterpart', select: 'slug type isActive' })
+    .lean();
+  if (!product) throw new ApiError(404, 'We could not find that poster');
+
+  // Same category first, then best sellers to fill the row.
+  const skip = [product._id, product.counterpart?._id].filter(Boolean);
+  const pick = async (filter, count) => arrange(await Product.find({ isActive: true, _id: { $nin: skip }, ...filter }).select(CARD).lean()).slice(0, count);
+  const related = await pick(inAny([product.category?._id]), 4);
+  if (related.length < 4) {
+    skip.push(...related.map((p) => p._id));
+    related.push(...(await pick({ isBestSeller: true }, 4 - related.length)));
+  }
+
+  if (!product.counterpart?.isActive) product.counterpart = null;
+  const [rating] = await Review.aggregate([
+    { $match: { product: product._id, isApproved: true } },
+    { $group: { _id: null, average: { $avg: '$rating' }, count: { $sum: 1 } } },
+  ]);
+  const { category } = product;
+  res.json({
+    product: {
+      ...forShop(product, settings),
+      category: category && { _id: category._id, name: category.name, slug: category.slug, collection: category.collectionId },
+      rating: rating ? { average: rating.average, count: rating.count } : null,
+    },
+    related: related.map((p) => card(p, settings, null)),
+  });
+}
+
+/** Posters to complete a combo offer with: the same kind, the same category first, then the best sellers. */
+export async function comboPicks(req, res) {
+  const settings = await Settings.get();
+  const product = await Product.findOne({ slug: req.valid.params.slug }).select('category type').lean();
+  if (!product) throw new ApiError(404, 'We could not find that poster');
+  const list = await Product.find({ isActive: true, stockStatus: 'in_stock', type: product.type, _id: { $ne: product._id } }).select(CARD).lean();
+  const near = (p) => [p.category, ...(p.categories || [])].some((c) => String(c) === String(product.category));
+  const picks = [...arrange(list.filter(near)), ...arrange(list.filter((p) => !near(p)))].slice(0, 32);
+  res.json({ products: picks.map((p) => card(p, settings, null)) });
+}
+
+/** The best pictures to stand for a group: pinned ones first, then sharp and colourful ones, in different colours. */
+function bestOf(products, count) {
+  const ranked = [...products].sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)) || (b.coverScore || 0) - (a.coverScore || 0));
+  return mixColours(ranked.slice(0, count * 3), { reach: 6 }).slice(0, count);
+}
+
+/** Every collection with its categories, how many posters each one shows, and their covers. Nothing empty is listed. */
+export async function listCollections(_req, res) {
+  const [collections, categories, products] = await Promise.all([
+    Collection.find().sort({ navOrder: 1, name: 1 }).lean(),
+    Category.find({ collectionId: { $ne: null } }).sort({ sortOrder: 1, name: 1 }).lean(),
+    Product.find({ isActive: true }).select('category categories type images featured coverScore dominantColors').lean(),
+  ]);
+  const inside = new Map(categories.map((c) => [String(c._id), []]));
+  for (const p of products) for (const id of new Set([p.category, ...(p.categories || [])].map(String))) inside.get(id)?.push(p);
+  const picture = (p) => p?.images[0]?.url || null;
+
+  // Old links that lead somewhere else now, for example after a merge
+  const moved = {};
+  for (const c of categories) for (const old of c.formerSlugs || []) moved[`/category/${old}`] = `/category/${c.slug}`;
+  const slugs = new Set(categories.map((c) => c.slug));
+  for (const c of collections) {
+    for (const old of c.formerSlugs || []) {
+      if (old !== c.slug) moved[`/collections/${old}`] = `/collections/${c.slug}`;
+      if (!slugs.has(old)) moved[`/category/${old}`] = `/collections/${c.slug}`;
+    }
+  }
+
+  res.json({
+    moved,
+    collections: collections
+      .map((c) => {
+        const own = categories.filter((x) => String(x.collectionId) === String(c._id));
+        const all = [...new Set(own.flatMap((x) => inside.get(String(x._id))))];
+        // Its own posters stand for it. One that only visits from another collection would show up as a cover twice
+        const homes = new Set(own.map((x) => String(x._id)));
+        const native = all.filter((p) => homes.has(String(p.category)));
+        const best = bestOf(native.length >= 5 ? native : all, 5).map(picture);
+        return {
+          _id: c._id, name: c.name, slug: c.slug, description: c.description, showInNav: c.showInNav, spotlight: c.spotlight,
+          count: all.length,
+          cover: c.coverImage?.url || best[0] || null,
+          collage: c.coverImage?.url ? [c.coverImage.url, ...best.filter((u) => u !== c.coverImage.url)].slice(0, 5) : best,
+          categories: own
+            .map((x) => {
+              const mine = inside.get(String(x._id));
+              const native = mine.filter((p) => String(p.category) === String(x._id));
+              const split = mine.filter((p) => p.type === 'split').length;
+              return { _id: x._id, name: x.name, slug: x.slug, count: mine.length, counts: { a4: mine.length - split, split }, cover: x.coverImage?.url || picture(bestOf(native.length ? native : mine, 1)[0]) };
+            })
+            .filter((x) => x.count > 0),
+        };
+      })
+      .filter((c) => c.count > 0),
+  });
+}
+
+/** Home page: a row of posters for every featured collection and category, the spotlight section, and the newest posters. */
+export async function home(_req, res) {
+  const [settings, collections, categories, products] = await Promise.all([
+    Settings.get(), Collection.find().lean(), Category.find({ collectionId: { $ne: null } }).lean(), Product.find({ isActive: true }).select(CARD).lean(),
+  ]);
+  const names = new Map(categories.map((c) => [String(c._id), c.name]));
+  const of = (ids) => {
+    const set = new Set(ids.map(String));
+    return products.filter((p) => [p.category, ...(p.categories || [])].some((id) => set.has(String(id))));
+  };
+  const idsIn = (c) => categories.filter((x) => String(x.collectionId) === String(c._id)).map((x) => x._id);
+  const groups = [
+    ...collections.map((c) => ({ ...c, to: `/collections/${c.slug}`, list: of(idsIn(c)) })),
+    ...categories.map((c) => ({ ...c, to: `/category/${c.slug}`, list: of([c._id]) })),
+  ];
+  const show = (list, count) => arrange(list).slice(0, count).map((p) => card(p, settings, names));
+  const spotlight = groups.find((g) => g.spotlight && g.list.length);
+  res.json({
+    rows: groups
+      .filter((g) => g.featuredOnHome && g.list.length)
+      .sort((a, b) => a.homeOrder - b.homeOrder)
+      .map((g) => ({ name: g.name, to: g.to, count: g.list.length, products: show(g.list, 10) })),
+    spotlight: spotlight ? { name: spotlight.name, slug: spotlight.slug, description: spotlight.description, count: spotlight.list.length, products: show(spotlight.list, 12) } : null,
+    newest: SORTS.newest(products).slice(0, 8).map((p) => card(p, settings, names)),
+  });
+}
+
+export async function publicSettings(_req, res) {
+  const s = await Settings.get();
+  res.json({
+    prices: s.prices,
+    compareAt: s.compareAt,
+    offers: s.offers.filter((o) => o.isActive).map((o) => ({ kind: o.kind, label: offerLabel(o), buy: o.buy, free: o.free, bestValue: o.bestValue })),
+    paper: s.paper,
+    minOrder: s.minOrder,
+    announcementText: s.announcementText,
+    contactEmail: s.contactEmail,
+    whatsappNumber: env.whatsappNumber,
+    razorpayEnabled: env.razorpayReady,
+  });
+}
+
+export async function getPage(req, res) {
+  const page = await Page.findOne({ slug: req.valid.params.slug }).lean();
+  if (!page) throw new ApiError(404, 'Page not found');
+  res.json({ page });
+}

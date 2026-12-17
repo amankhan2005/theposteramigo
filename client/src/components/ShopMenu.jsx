@@ -1,0 +1,98 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { ArrowRight, ChevronDown } from 'lucide-react';
+import { useStore } from '../context/StoreContext';
+import { innerCategories } from '../utils/shop';
+import CategoryThumb from './CategoryThumb';
+
+/** "Shop" in the header. Opens on hover, click or keyboard, and shows every collection with its categories. */
+export default function ShopMenu({ active }) {
+  const { collections } = useStore();
+  const { key } = useLocation();
+  const [open, setOpen] = useState(false);
+  const pinned = useRef(false); // opened by click or keyboard, so leaving with the mouse does not close it
+  const timer = useRef();
+  const root = useRef(null);
+  const button = useRef(null);
+
+  const close = () => {
+    clearTimeout(timer.current);
+    pinned.current = false;
+    setOpen(false);
+  };
+  useEffect(close, [key]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return;
+      close();
+      button.current?.focus();
+    };
+    const onPress = (e) => !root.current?.contains(e.target) && close();
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onPress);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onPress);
+    };
+  }, [open]);
+
+  // A short delay either way, so crossing the menu by accident does nothing
+  const hover = (next) => (e) => {
+    if (e.pointerType !== 'mouse' || pinned.current) return;
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setOpen(next), next ? 80 : 180);
+  };
+
+  return (
+    <div
+      ref={root}
+      onPointerEnter={hover(true)}
+      onPointerLeave={hover(false)}
+      onBlur={(e) => e.relatedTarget && !root.current.contains(e.relatedTarget) && close()}
+    >
+      <button
+        ref={button}
+        type="button"
+        aria-expanded={open}
+        aria-controls="shop-menu"
+        onClick={() => {
+          clearTimeout(timer.current);
+          if (open && pinned.current) return close();
+          pinned.current = true;
+          return setOpen(true);
+        }}
+        className={`nav-link inline-flex items-center gap-1 ${active ? 'nav-link-on' : ''}`}
+      >
+        Shop <ChevronDown size={16} aria-hidden="true" className={`transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <div id="shop-menu" className="absolute inset-x-0 top-full animate-fade whitespace-normal border-y border-line bg-white shadow-[0_16px_32px_-20px_rgb(17_17_17/.25)]">
+          <div className="wrap max-h-[calc(100vh-7rem)] overflow-y-auto py-8">
+            <ul className="grid grid-cols-4 gap-x-6 gap-y-8 xl:grid-cols-[repeat(auto-fit,minmax(8.75rem,1fr))]">
+              {collections.map((c) => (
+                <li key={c.slug} className="min-w-0">
+                  <Link to={`/collections/${c.slug}`} className="group block">
+                    <CategoryThumb category={c} className="w-14 shadow-paper transition-transform duration-200 group-hover:-translate-y-1" />
+                    <span className="mt-3 block font-bold leading-snug underline-offset-4 group-hover:underline">{c.name}</span>
+                  </Link>
+                  <ul className="mt-2 text-sm">
+                    {(innerCategories(c).length ? innerCategories(c) : [{ slug: '', name: 'All posters', count: c.count }]).map((x) => (
+                      <li key={x.slug}>
+                        <Link to={x.slug ? `/category/${x.slug}` : `/collections/${c.slug}`} className="flex items-baseline justify-between gap-2 py-1 text-ink-soft hover:text-ink hover:underline">
+                          {x.name}<span className="text-xs tabular-nums" aria-label={`${x.count} posters`}>{x.count}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
+            </ul>
+            <Link to="/shop" className="link group mt-8 inline-flex items-center gap-1.5">Shop all posters <ArrowRight size={16} className="nudge" aria-hidden="true" /></Link>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
