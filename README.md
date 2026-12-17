@@ -53,6 +53,7 @@ Only `MONGO_URI`, `JWT_SECRET` and `CLIENT_URL` are needed to start. Without Clo
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | From Razorpay > Account & Settings > API keys |
 | `RAZORPAY_WEBHOOK_SECRET` | The secret you choose when adding the webhook (see below) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | The mailbox that sends the creator emails. Without it nothing is sent, and while you develop each email is saved in `server/outbox` |
+| `GOOGLE_CLIENT_ID` | The client ID of your Google OAuth "Web application" client, for Continue with Google. Leave empty to hide the button. No client secret is needed |
 | `WHATSAPP_NUMBER` | Country code and number, digits only, like `91XXXXXXXXXX`. Leave empty to hide WhatsApp buttons |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Used only by the seed scripts |
 | `PORT` | Defaults to 5001, because macOS uses 5000. Render sets this itself |
@@ -178,7 +179,8 @@ Admin > Home layout sets the order of the sections and hides the ones you do not
    - Secret: any long random string, also saved as `RAZORPAY_WEBHOOK_SECRET` on Render
 
    The webhook confirms the order even if the customer closes the page right after paying by UPI.
-7. **Place a test order** with Razorpay test keys before you switch to live keys.
+7. **Google sign-in.** In Google Cloud Console > APIs & Services > Credentials, open your OAuth client ID (type Web application). Under Authorized JavaScript origins add `https://theposteramigo.shop`, `https://www.theposteramigo.shop`, `http://localhost` and `http://localhost:5173`. No redirect URI is needed: the button uses Google's pop-up, which hands the signed token straight to the page. Put the client ID in `GOOGLE_CLIENT_ID` on Render.
+8. **Place a test order** with Razorpay test keys before you switch to live keys.
 
 The website and API must share the same main domain. Login cookies will not work between, say, `something.vercel.app` and `something.onrender.com`. If the API address changes, update `client/vercel.json` too.
 

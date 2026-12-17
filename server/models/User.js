@@ -17,7 +17,10 @@ const userSchema = new mongoose.Schema(
     name: { type: String, required: true, trim: true },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     phone: { type: String },
-    password: { type: String, required: true, select: false },
+    // Accounts made with Google have no password: they sign in with Google.
+    password: { type: String, required() { return !this.googleId; }, select: false },
+    // Google's permanent ID for the person ("sub"). Set when they first continue with Google.
+    googleId: { type: String, unique: true, sparse: true, select: false },
     role: { type: String, enum: ['user', 'admin'], default: 'user' },
     addresses: [new mongoose.Schema(addressFields)],
   },
@@ -29,7 +32,7 @@ userSchema.pre('save', async function hashPassword() {
 });
 
 userSchema.methods.checkPassword = function checkPassword(plain) {
-  return bcrypt.compare(plain, this.password);
+  return this.password ? bcrypt.compare(plain, this.password) : Promise.resolve(false);
 };
 
 userSchema.methods.toPublic = function toPublic() {

@@ -27,6 +27,8 @@ export const env = {
     pass: process.env.SMTP_PASS,
     from: process.env.MAIL_FROM,
   },
+  // Public: the same ID is used by the sign-in button in the browser. No client secret is needed.
+  googleClientId: (process.env.GOOGLE_CLIENT_ID || '').trim(),
   whatsappNumber: (process.env.WHATSAPP_NUMBER || '').replace(/\D/g, ''),
 };
 

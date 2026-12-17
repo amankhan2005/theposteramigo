@@ -21,6 +21,7 @@ router.get('/health', (_req, res) => res.json({ ok: true }));
 
 router.post('/auth/register', authLimiter, validate({ body: s.register }), auth.register);
 router.post('/auth/login', authLimiter, validate({ body: s.login }), auth.login);
+router.post('/auth/google', authLimiter, validate({ body: s.google }), auth.google);
 router.post('/auth/logout', auth.logout);
 router.get('/auth/me', auth.me);
 router.put('/auth/me', requireUser, validate({ body: s.updateMe }), auth.updateMe);

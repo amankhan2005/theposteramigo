@@ -2,12 +2,15 @@ import { useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { User } from 'lucide-react';
 import Field from '../components/Field';
+import GoogleButton from '../components/GoogleButton';
 import PageLayout, { HeaderIcon } from '../components/PageLayout';
 import { Spinner } from '../components/States';
 import { useAuth } from '../context/AuthContext';
+import { useStore } from '../context/StoreContext';
 
 export default function Login() {
-  const { user, loading, login, register } = useAuth();
+  const { user, loading, login, register, google } = useAuth();
+  const { settings } = useStore();
   // Where to go next comes from in-app state, never from the URL, so a link cannot send people elsewhere.
   const from = useLocation().state?.from;
   const [mode, setMode] = useState('login');
@@ -29,6 +32,16 @@ export default function Login() {
       setBusy(false);
     }
   };
+  const withGoogle = async (credential) => {
+    setBusy('google');
+    setError(null);
+    try {
+      await google(credential);
+    } catch (err) {
+      setError(err);
+      setBusy(false);
+    }
+  };
   const fields = error?.fields || {};
   return (
     <PageLayout
@@ -37,13 +50,15 @@ export default function Login() {
       seo={{ title: isNew ? 'Create an account' : 'Log in', noindex: true }}
     >
       <div className="wrap pt-4"><div className="card max-w-md p-5 sm:p-6">
+        <GoogleButton key={`google-${mode}`} clientId={settings.googleClientId} signup={isNew} onCredential={withGoogle} />
+        {busy === 'google' && <p role="status" className="-mt-2 mb-4 text-center text-sm text-ink-soft">Signing you in with Google…</p>}
         <form key={mode} onSubmit={submit} className="space-y-4">
           {isNew && <Field label="Name" name="name" autoComplete="name" required error={fields.name} />}
           <Field label="Email" name="email" type="email" autoComplete="email" required error={fields.email} />
           {isNew && <Field label="Mobile number (optional)" name="phone" type="tel" autoComplete="tel-national" error={fields.phone} />}
           <Field label="Password" name="password" type="password" autoComplete={isNew ? 'new-password' : 'current-password'} minLength={isNew ? 8 : undefined} required error={fields.password} hint={isNew ? 'At least 8 characters' : undefined} />
           {error && !Object.keys(fields).length && <p role="alert" className="notice-error">{error.message}</p>}
-          <button className="btn-primary w-full" disabled={busy}>{busy ? 'One moment…' : isNew ? 'Create account' : 'Log in'}</button>
+          <button className="btn-primary w-full" disabled={busy}>{busy === true ? 'One moment…' : isNew ? 'Create account' : 'Log in'}</button>
         </form>
         <p className="mt-6 text-center">
           {isNew ? 'Already have an account?' : 'New here?'}{' '}

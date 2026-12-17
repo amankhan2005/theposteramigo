@@ -240,6 +240,7 @@ export async function publicSettings(_req, res) {
     keepPhotos: KEEP_PHOTOS,
     whatsappNumber: env.whatsappNumber,
     razorpayEnabled: env.razorpayReady,
+    googleClientId: env.googleClientId || null,
   });
 }
 

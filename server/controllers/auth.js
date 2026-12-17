@@ -1,10 +1,14 @@
 import User from '../models/User.js';
 import { clearAuthCookie, setAuthCookie } from '../middleware/auth.js';
 import { ApiError } from '../utils/ApiError.js';
+import { verifyGoogleCredential } from '../utils/google.js';
+
+const USES_GOOGLE = 'This account uses Google. Please use Continue with Google.';
 
 export async function register(req, res) {
   const { name, email, phone, password } = req.valid.body;
-  if (await User.exists({ email })) throw new ApiError(409, 'An account with this email already exists. Try logging in.');
+  const existing = await User.findOne({ email }).select('+password');
+  if (existing) throw new ApiError(409, existing.password ? 'An account with this email already exists. Try logging in.' : USES_GOOGLE);
   const user = await User.create({ name, email, phone, password });
   setAuthCookie(res, user);
   res.status(201).json({ user: user.toPublic() });
@@ -13,9 +17,46 @@ export async function register(req, res) {
 export async function login(req, res) {
   const { email, password } = req.valid.body;
   const user = await User.findOne({ email }).select('+password');
+  if (user && !user.password) throw new ApiError(401, USES_GOOGLE);
   if (!user || !(await user.checkPassword(password))) throw new ApiError(401, 'Wrong email or password');
   setAuthCookie(res, user);
   res.json({ user: user.toPublic() });
+}
+
+/**
+ * Continue with Google. The identity comes only from the verified ID token.
+ * 1. Someone who has used Google here before is found by Google's ID.
+ * 2. Otherwise an account with the same (Google-verified) email gets Google linked to it.
+ *    Only googleId is written, so the password, role, addresses and _id stay as they are.
+ * 3. Otherwise a new customer account is made, with no password.
+ */
+export async function google(req, res) {
+  const identity = await verifyGoogleCredential(req.valid.body.credential);
+  const user = await findOrLinkGoogleUser(identity);
+  setAuthCookie(res, user);
+  res.json({ user: user.toPublic() });
+}
+
+async function findOrLinkGoogleUser({ googleId, email, name }, retry = true) {
+  const known = await User.findOne({ googleId });
+  if (known) return known;
+
+  const sameEmail = await User.findOne({ email }).select('+googleId');
+  if (sameEmail) {
+    if (sameEmail.googleId === googleId) return sameEmail; // linked a moment ago by a parallel sign-in
+    if (sameEmail.googleId) throw new ApiError(409, 'This email is linked to a different Google account. Log in with that Google account or your password.');
+    const linked = await User.findOneAndUpdate({ _id: sameEmail._id, googleId: { $exists: false } }, { $set: { googleId } }, { new: true });
+    if (linked) return linked;
+  } else {
+    try {
+      return await User.create({ name, email, googleId });
+    } catch (err) {
+      if (err?.code !== 11000) throw err;
+    }
+  }
+  // Two sign-ins raced each other (a double click, two tabs): the other one has finished, so look again.
+  if (retry) return findOrLinkGoogleUser({ googleId, email, name }, false);
+  throw new ApiError(409, 'Could not sign you in with Google. Please try again.');
 }
 
 export function logout(_req, res) {

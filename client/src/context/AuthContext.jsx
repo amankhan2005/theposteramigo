@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import api from '../api/client';
+import { forgetGoogleChoice } from '../components/GoogleButton';
 
 const AuthContext = createContext(null);
 export const useAuth = () => useContext(AuthContext);
@@ -28,9 +29,11 @@ export function AuthProvider({ children }) {
       loading,
       login: (body) => submit('post', '/auth/login', body),
       register: (body) => submit('post', '/auth/register', body),
+      google: (credential) => submit('post', '/auth/google', { credential }),
       updateProfile: (body) => submit('put', '/auth/me', body),
       logout: async () => {
         await api.post('/auth/logout');
+        forgetGoogleChoice();
         setUser(null);
       },
     }),
