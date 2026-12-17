@@ -7,15 +7,28 @@ import Settings from '../models/Settings.js';
 import { env } from '../config/env.js';
 import { ApiError } from '../utils/ApiError.js';
 import { arrange, mixColours } from '../utils/arrange.js';
-import { escapeRegex } from '../utils/misc.js';
+import { KEEP_PHOTOS } from '../utils/cleanup.js';
+import { homeLayout } from '../utils/homeLayout.js';
+import { escapeRegex, startOfTodayIST } from '../utils/misc.js';
 import { offerLabel } from '../utils/pricing.js';
 import { forShop } from '../utils/priceCart.js';
+import { shownSamples } from './polaroids.js';
 
 const CARD = 'title slug type price compareAt images category categories isBestSeller featured stockStatus dominantColors quality coverScore publishedAt createdAt';
+const NEW_DAYS = 30;
+const isNew = (p) => time(p) > Date.now() - NEW_DAYS * 24 * 3600 * 1000;
 const time = (p) => new Date(p.publishedAt || p.createdAt).getTime();
 const SORTS = {
   featured: arrange,
-  newest: (list) => [...list].sort((a, b) => time(b) - time(a) || String(b._id).localeCompare(String(a._id))),
+  // The latest day first. Posters that came out together are mixed, or an import would show one category after another
+  newest: (list) => {
+    const days = new Map();
+    for (const p of [...list].sort((a, b) => time(b) - time(a))) {
+      const day = startOfTodayIST(new Date(time(p))).getTime();
+      days.set(day, [...(days.get(day) || []), p]);
+    }
+    return [...days.values()].flatMap(arrange);
+  },
   price_asc: (list) => [...list].sort((a, b) => a.price - b.price),
   price_desc: (list) => [...list].sort((a, b) => b.price - a.price),
 };
@@ -25,7 +38,7 @@ const PAPER = { a5: ['a5'], a4: ['a4', 'split'], a3: ['a3', 'split-a3'], '13x19'
 const inAny = (ids) => ({ $or: [{ category: { $in: ids } }, { categories: { $in: ids } }] });
 const card = (p, settings, names) => {
   const { categories, dominantColors, quality, coverScore, publishedAt, createdAt, ...rest } = forShop(p, settings);
-  return { ...rest, images: p.images.slice(0, 1), category: names?.get(String(p.category)) };
+  return { ...rest, isNew: isNew(p), images: p.images.slice(0, 1), category: names?.get(String(p.category)) };
 };
 const categoryNames = async () => new Map((await Category.find().select('name').lean()).map((c) => [String(c._id), c.name]));
 
@@ -34,7 +47,7 @@ const categoryNames = async () => new Map((await Category.find().select('name').
  * That keeps the colour mixing the same on every page of it.
  */
 export async function listProducts(req, res) {
-  const { collection, category, type, search, sort, vibe, size, bestSeller, page, limit } = req.valid.query;
+  const { collection, category, type, search, sort, vibe, size, bestSeller, fresh, page, limit } = req.valid.query;
   const settings = await Settings.get();
   const and = [{ isActive: true }];
   const nothing = { products: [], total: 0, page: 1, pages: 0 };
@@ -67,6 +80,7 @@ export async function listProducts(req, res) {
 
   const names = await categoryNames();
   let list = (await Product.find({ $and: and }).select(CARD).lean()).map((p) => ({ ...p, ...forShop(p, settings) }));
+  if (fresh) list = list.filter(isNew);
   if (size) list = list.filter((p) => p.options.some((o) => PAPER[size].includes(o.size)));
   const total = list.length;
   const shown = SORTS[sort](list).slice((page - 1) * limit, page * limit);
@@ -74,8 +88,8 @@ export async function listProducts(req, res) {
   res.json({ products: shown.map((p) => tidy(p, names)), total, page, pages: Math.ceil(total / limit) });
 }
 
-const tidy = ({ _id, title, slug, type, isBestSeller, stockStatus, price, options, images, category }, names) => ({
-  _id, title, slug, type, isBestSeller, stockStatus, price, options, images: images.slice(0, 1), category: names.get(String(category)),
+const tidy = ({ _id, title, slug, type, isBestSeller, stockStatus, price, options, images, category, ...p }, names) => ({
+  isNew: isNew(p), _id, title, slug, type, isBestSeller, stockStatus, price, options, images: images.slice(0, 1), category: names.get(String(category)),
 });
 
 export async function getProduct(req, res) {
@@ -180,10 +194,10 @@ export async function listCollections(_req, res) {
   });
 }
 
-/** Home page: a row of posters for every featured collection and category, the spotlight section, and the newest posters. */
+/** Home page: the order of its sections, a row of posters for every featured collection and category, the spotlight section, and the newest posters. */
 export async function home(_req, res) {
-  const [settings, collections, categories, products] = await Promise.all([
-    Settings.get(), Collection.find().lean(), Category.find({ collectionId: { $ne: null } }).lean(), Product.find({ isActive: true }).select(CARD).lean(),
+  const [settings, collections, categories, products, samples] = await Promise.all([
+    Settings.get(), Collection.find().lean(), Category.find({ collectionId: { $ne: null } }).lean(), Product.find({ isActive: true }).select(CARD).lean(), shownSamples(),
   ]);
   const names = new Map(categories.map((c) => [String(c._id), c.name]));
   const of = (ids) => {
@@ -203,7 +217,9 @@ export async function home(_req, res) {
       .sort((a, b) => a.homeOrder - b.homeOrder)
       .map((g) => ({ name: g.name, to: g.to, count: g.list.length, products: show(g.list, 10) })),
     spotlight: spotlight ? { name: spotlight.name, slug: spotlight.slug, description: spotlight.description, count: spotlight.list.length, products: show(spotlight.list, 12) } : null,
-    newest: SORTS.newest(products).slice(0, 8).map((p) => card(p, settings, names)),
+    sections: homeLayout(settings.homeSections).filter((s) => s.visible).map((s) => s.key),
+    samples: samples.slice(0, 8),
+    newest: SORTS.newest(products).slice(0, 12).map((p) => card(p, settings, names)),
   });
 }
 
@@ -217,6 +233,11 @@ export async function publicSettings(_req, res) {
     minOrder: s.minOrder,
     announcementText: s.announcementText,
     contactEmail: s.contactEmail,
+    replyTime: s.replyTime,
+    delivery: s.delivery,
+    polaroids: s.polaroids,
+    collab: { perks: s.collab.perks, replyDays: s.collab.replyDays },
+    keepPhotos: KEEP_PHOTOS,
     whatsappNumber: env.whatsappNumber,
     razorpayEnabled: env.razorpayReady,
   });

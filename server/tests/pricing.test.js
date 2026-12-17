@@ -88,7 +88,7 @@ test('single posters and split sets are counted apart', () => {
   // Two posters and one set: nothing is free yet
   let t = calculateTotals([a4(2), set(1)], { offers: both, prices });
   assert.equal(t.discount, 0);
-  assert.deepEqual(t.groups, { single: { units: 2, free: 0 }, split: { units: 1, free: 0 } });
+  assert.deepEqual(t.groups, { single: { units: 2, free: 0 }, split: { units: 1, free: 0 }, pack: { units: 0, free: 0 } });
   // Three of each: one poster and two sets are free
   t = calculateTotals([a4(3), set(3)], { offers: both, prices });
   assert.equal(t.discount, 89 + 2 * 349);
@@ -104,4 +104,24 @@ test('the nudge points to whichever kind is closest', () => {
   const t = calculateTotals([a4(1), { kind: 'split', price: 349, qty: 2 }], { offers: both, prices });
   assert.equal(t.nudge.kind, 'split');
   assert.equal(t.nudge.add, 1);
+});
+
+const pack = (qty) => ({ kind: 'pack', price: 189, qty });
+
+test('polaroid packs never count for an offer and are never free', () => {
+  const t = order([pack(3)]);
+  assert.equal(t.discount, 0);
+  assert.equal(t.total, 567);
+  // Two posters and a pack: the third poster is still missing
+  assert.equal(order([a4(2), pack(1)]).discount, 0);
+  assert.equal(order([a4(3), pack(1)]).discount, 89);
+  // Not even when an offer is saved without a kind or with the wrong one
+  assert.equal(calculateTotals([pack(3)], { offers: [{ kind: 'pack', buy: 2, free: 1 }], prices }).discount, 0);
+});
+
+test('a polaroid pack counts towards the minimum order', () => {
+  const t = order([pack(1)]);
+  assert.deepEqual(t.minimum, { amount: 249, add: 60, posters: 1 });
+  assert.equal(order([pack(1), a4(1)]).minimum.add, 0);
+  assert.equal(order([pack(2)]).minimum.add, 0);
 });

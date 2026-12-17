@@ -17,7 +17,8 @@ async function withEmoji(products) {
     ...products.map((p) => [p.slug, [p.title, p.description, p.tags]]),
     ...(await read('pages')).map((p) => [`page ${p.slug}`, [p.title, p.body]]),
     ...(await read('categories')).map((c) => [`category ${c.slug}`, [c.name]]),
-    ...(await read('settings')).map((x) => ['settings', [x.announcementText, x.offers]]),
+    ...(await read('faqs')).map((q) => [`question ${q.question}`, [q.question, q.answer]]),
+    ...(await read('settings')).map((x) => ['settings', [x.announcementText, x.offers, x.collab]]),
   ];
   return rows.filter(([, text]) => EMOJI.test(JSON.stringify(text))).map(([name]) => name);
 }

@@ -3,10 +3,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import multer from 'multer';
 import { CloudinaryStorage } from 'multer-storage-cloudinary';
+import sharp from 'sharp';
 import cloudinary from '../config/cloudinary.js';
 import { env } from '../config/env.js';
 import { ApiError } from '../utils/ApiError.js';
-import { previewUrl, UPLOAD_DIR } from '../utils/storage.js';
+import { previewUrl, smallCopy, UPLOAD_DIR } from '../utils/storage.js';
 
 const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -16,7 +17,7 @@ const cloudStorage = (folder, isPrivate) =>
     cloudinary,
     // Cloudinary checks the real file contents against allowed_formats, not just the file name.
     params: async () => ({
-      folder,
+      folder: folder(),
       public_id: crypto.randomUUID(),
       resource_type: 'image',
       type: isPrivate ? 'authenticated' : 'upload',
@@ -27,7 +28,7 @@ const cloudStorage = (folder, isPrivate) =>
 const localStorage = (folder) =>
   multer.diskStorage({
     destination: (_req, _file, cb) => {
-      const dir = path.join(UPLOAD_DIR, folder);
+      const dir = path.join(UPLOAD_DIR, folder());
       fs.mkdir(dir, { recursive: true }, (err) => cb(err, dir));
     },
     filename: (_req, file, cb) => cb(null, `${crypto.randomUUID()}.${EXT[file.mimetype]}`),
@@ -46,9 +47,12 @@ async function looksLikeImage(file) {
 
 /**
  * Accept one image in the "image" field and expose it as req.image = { url, public_id, bytes, private }.
+ * folder is a name, or a function that returns one.
  * isPrivate: Cloudinary only opens the file through a signed link, so nobody can reach a customer's original.
+ * small: also keep a small copy for the screen. Cloudinary makes those itself.
  */
-export function uploadImage(folder, { isPrivate = false } = {}) {
+export function uploadImage(where, { isPrivate = false, small = false } = {}) {
+  const folder = typeof where === 'function' ? where : () => where;
   const receive = multer({
     storage: env.cloudinaryReady ? cloudStorage(folder, isPrivate) : localStorage(folder),
     limits: { fileSize: MAX_BYTES, files: 1 },
@@ -66,8 +70,16 @@ export function uploadImage(folder, { isPrivate = false } = {}) {
         await fs.promises.rm(req.file.path, { force: true });
         throw new ApiError(415, 'That file is not a valid image');
       }
-      const name = `${folder}/${req.file.filename}`;
-      req.image = { url: `/uploads/${name}`, public_id: `local/${name}`, bytes: req.file.size };
+      const name = path.relative(UPLOAD_DIR, req.file.path).split(path.sep).join('/');
+      if (small) {
+        try {
+          await sharp(req.file.path).autoOrient().resize({ width: 900, height: 900, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 82 }).toFile(smallCopy(req.file.path));
+        } catch {
+          await fs.promises.rm(req.file.path, { force: true });
+          throw new ApiError(415, 'We could not read that image. Try saving it again as a JPG under 10 MB.');
+        }
+      }
+      req.image = { url: `/uploads/${small ? smallCopy(name) : name}`, public_id: `local/${name}`, bytes: req.file.size };
     }
     next();
   };

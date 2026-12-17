@@ -4,6 +4,7 @@ import api from '../../api/client';
 import CategoryThumb from '../../components/CategoryThumb';
 import Field from '../../components/Field';
 import { ErrorState, Spinner } from '../../components/States';
+import { useDragOrder } from '../../hooks/useDragOrder';
 import { Arrows, counts, CoverField, HomeRowField, toCover, useShelves } from './shelves';
 import { attempt, Check, Title } from './ui';
 
@@ -14,10 +15,15 @@ export default function Collections() {
   const { data, error, reload } = useShelves();
   const [list, setList] = useState([]);
   const [draft, setDraft] = useState(null);
-  const [dragged, setDragged] = useState(null);
   const [into, setInto] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => { if (data) setList(data.collections); }, [data]);
+  const saveOrder = async (next) => {
+    if (next.every((c, i) => c._id === data.collections[i]?._id)) return;
+    await attempt(() => api.put('/admin/collections/order', { ids: next.map((c) => c._id) }), 'Order saved');
+    reload();
+  };
+  const { dragged, move, row } = useDragOrder(list, setList, saveOrder);
   if (error) return <ErrorState error={error} onRetry={reload} />;
   if (!data) return <Spinner />;
 
@@ -36,17 +42,6 @@ export default function Collections() {
   };
   const remove = async (c) => {
     if (window.confirm(`Delete the empty collection “${c.name}”?`) && (await attempt(() => api.delete(`/admin/collections/${c._id}`), 'Collection deleted'))) reload();
-  };
-  const move = (from, to) => {
-    const next = [...list];
-    next.splice(to, 0, ...next.splice(from, 1));
-    setList(next);
-    return next;
-  };
-  const saveOrder = async (next) => {
-    if (next.every((c, i) => c._id === data.collections[i]?._id)) return;
-    await attempt(() => api.put('/admin/collections/order', { ids: next.map((c) => c._id) }), 'Order saved');
-    reload();
   };
 
   return (
@@ -76,19 +71,7 @@ export default function Collections() {
       <p className="mb-3 max-w-3xl text-sm text-ink-soft">Drag to change the order, or use the arrows. This is the order of the menu and of the tiles on the home page. A collection without posters in the shop stays hidden.</p>
       <ul className="card max-w-3xl divide-y divide-line overflow-hidden">
         {list.map((c, i) => (
-          <li
-            key={c._id}
-            draggable
-            onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', c.name); setDragged(c._id); }}
-            onDragOver={(e) => {
-              e.preventDefault();
-              const from = list.findIndex((x) => x._id === dragged);
-              if (from >= 0 && from !== i) move(from, i);
-            }}
-            onDrop={(e) => e.preventDefault()}
-            onDragEnd={() => { setDragged(null); saveOrder(list); }}
-            className={`flex flex-wrap items-center gap-x-3 gap-y-1 bg-white px-3 py-2.5 ${dragged === c._id ? 'opacity-40' : ''}`}
-          >
+          <li key={c._id} {...row(c, i)} className={`flex flex-wrap items-center gap-x-3 gap-y-1 bg-white px-3 py-2.5 ${dragged === c._id ? 'opacity-40' : ''}`}>
             <GripVertical size={20} className="hidden cursor-grab text-ink-soft lg:block" aria-hidden="true" />
             <Arrows name={c.name} first={i === 0} last={i === list.length - 1} onMove={(way) => saveOrder(move(i, i + way))} />
             <CategoryThumb category={c} className="w-9" />

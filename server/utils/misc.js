@@ -22,7 +22,7 @@ export const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export const escapeHtml = (s = '') =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-/** Midnight today in India, as a UTC Date. Render servers run on UTC. */
+/** Midnight today in India (or on the day of `now`), as a UTC Date. Render servers run on UTC. */
 export function startOfTodayIST(now = new Date()) {
   const IST = 5.5 * 3600 * 1000;
   const day = 24 * 3600 * 1000;

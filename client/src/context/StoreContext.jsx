@@ -13,6 +13,10 @@ const FALLBACK = {
   contactEmail: '',
   whatsappNumber: '',
   razorpayEnabled: false,
+  replyTime: '',
+  delivery: null,
+  polaroids: null,
+  collab: null,
 };
 
 export function StoreProvider({ children }) {

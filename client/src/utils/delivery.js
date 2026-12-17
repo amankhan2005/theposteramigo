@@ -1,8 +1,4 @@
-// Working days, Monday to Saturday. Keep in step with the delivery policy page.
-const DISPATCH = [2, 4];
-const TRAVEL = [4, 8];
-const CUSTOM_EXTRA = 1; // we check each customer photo before printing
-
+// Working days are Monday to Saturday
 function addWorkingDays(from, days) {
   const date = new Date(from);
   for (let left = days; left > 0; ) {
@@ -12,11 +8,12 @@ function addWorkingDays(from, days) {
   return date;
 }
 
-/** "24 Dec to 31 Dec": when an order placed at this time should arrive. */
-export function deliveryWindow(order) {
-  const extra = order.items.some((i) => i.isCustom) ? CUSTOM_EXTRA : 0;
-  return [0, 1]
-    .map((i) => addWorkingDays(order.createdAt, DISPATCH[i] + TRAVEL[i] + extra))
+/** "24 Dec to 31 Dec": when an order placed at this time should arrive. null when the days are not set in Admin > Settings. */
+export function deliveryWindow(order, days) {
+  if (!days || days.dispatchMax === null || days.travelMax === null) return null;
+  const extra = order.items.some((i) => i.isCustom) ? days.customExtra || 0 : 0;
+  return [(days.dispatchMin ?? days.dispatchMax) + (days.travelMin ?? days.travelMax), days.dispatchMax + days.travelMax]
+    .map((total) => addWorkingDays(order.createdAt, total + extra))
     .map((d) => d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }))
     .join(' to ');
 }

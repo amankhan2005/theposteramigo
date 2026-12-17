@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
+import { User } from 'lucide-react';
 import Field from '../components/Field';
-import Seo from '../components/Seo';
+import PageLayout, { HeaderIcon } from '../components/PageLayout';
 import { Spinner } from '../components/States';
 import { useAuth } from '../context/AuthContext';
 
@@ -30,22 +31,25 @@ export default function Login() {
   };
   const fields = error?.fields || {};
   return (
-    <div className="wrap max-w-md py-10 sm:py-16">
-      <Seo title={isNew ? 'Create an account' : 'Log in'} noindex />
-      <h1 className="page-title animate-rise">{isNew ? 'Create an account' : 'Welcome back'}</h1>
-      <p className="mt-2 text-ink-soft">{isNew ? 'Save your address and see all your orders in one place.' : 'Log in to see your orders and saved addresses.'}</p>
-      <form key={mode} onSubmit={submit} className="mt-6 space-y-4">
-        {isNew && <Field label="Name" name="name" autoComplete="name" required error={fields.name} />}
-        <Field label="Email" name="email" type="email" autoComplete="email" required error={fields.email} />
-        {isNew && <Field label="Mobile number (optional)" name="phone" type="tel" autoComplete="tel-national" error={fields.phone} />}
-        <Field label="Password" name="password" type="password" autoComplete={isNew ? 'new-password' : 'current-password'} minLength={isNew ? 8 : undefined} required error={fields.password} hint={isNew ? 'At least 8 characters' : undefined} />
-        {error && !Object.keys(fields).length && <p role="alert" className="notice-error">{error.message}</p>}
-        <button className="btn-primary w-full" disabled={busy}>{busy ? 'One moment…' : isNew ? 'Create account' : 'Log in'}</button>
-      </form>
-      <p className="mt-6 text-center">
-        {isNew ? 'Already have an account?' : 'New here?'}{' '}
-        <button className="link" onClick={() => { setMode(isNew ? 'login' : 'register'); setError(null); }}>{isNew ? 'Log in' : 'Create an account'}</button>
-      </p>
-    </div>
+    <PageLayout
+      crumbs={[[isNew ? 'Create an account' : 'Log in', '/login']]} title={isNew ? 'Create an account' : 'Welcome back'} side={<HeaderIcon icon={User} />}
+      text={isNew ? 'Save your address and see all your orders in one place.' : 'Log in to see your orders and saved addresses.'}
+      seo={{ title: isNew ? 'Create an account' : 'Log in', noindex: true }}
+    >
+      <div className="wrap pt-4"><div className="card max-w-md p-5 sm:p-6">
+        <form key={mode} onSubmit={submit} className="space-y-4">
+          {isNew && <Field label="Name" name="name" autoComplete="name" required error={fields.name} />}
+          <Field label="Email" name="email" type="email" autoComplete="email" required error={fields.email} />
+          {isNew && <Field label="Mobile number (optional)" name="phone" type="tel" autoComplete="tel-national" error={fields.phone} />}
+          <Field label="Password" name="password" type="password" autoComplete={isNew ? 'new-password' : 'current-password'} minLength={isNew ? 8 : undefined} required error={fields.password} hint={isNew ? 'At least 8 characters' : undefined} />
+          {error && !Object.keys(fields).length && <p role="alert" className="notice-error">{error.message}</p>}
+          <button className="btn-primary w-full" disabled={busy}>{busy ? 'One moment…' : isNew ? 'Create account' : 'Log in'}</button>
+        </form>
+        <p className="mt-6 text-center">
+          {isNew ? 'Already have an account?' : 'New here?'}{' '}
+          <button className="link" onClick={() => { setMode(isNew ? 'login' : 'register'); setError(null); }}>{isNew ? 'Log in' : 'Create an account'}</button>
+        </p>
+      </div></div>
+    </PageLayout>
   );
 }

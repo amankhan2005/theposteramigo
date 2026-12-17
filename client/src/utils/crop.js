@@ -19,15 +19,14 @@ export const isLandscape = (photo, view, size) => {
 };
 
 /**
- * The part of the photo that gets printed, always exactly the shape of the paper.
+ * The part of the photo that gets printed, always exactly the shape (width / height) of the paper.
  * x, y, w and h are shares (0 to 1) of the turned photo. The server stores this with the order.
  */
-export function cropOf(photo, view, size) {
+export function cropTo(photo, view, ratio) {
   const { w: W, h: H } = turned(photo, view.rotate);
-  const paper = shape(size, isLandscape(photo, view, size));
-  const widest = Math.min(W, (H * paper.w) / paper.h);
+  const widest = Math.min(W, H * ratio);
   const w = widest / W / view.zoom;
-  const h = (widest * paper.h) / paper.w / H / view.zoom;
+  const h = widest / ratio / H / view.zoom;
   const round = (n) => Math.round(n * 1e5) / 1e5;
   return {
     x: round(clamp(view.cx - w / 2, 0, 1 - w)), y: round(clamp(view.cy - h / 2, 0, 1 - h)), w: round(w), h: round(h),
@@ -35,10 +34,17 @@ export function cropOf(photo, view, size) {
   };
 }
 
+const ratioOf = (photo, view, size) => {
+  const paper = shape(size, isLandscape(photo, view, size));
+  return paper.w / paper.h;
+};
+export const cropOf = (photo, view, size) => cropTo(photo, view, ratioOf(photo, view, size));
+export const tidy = (photo, view, size) => tidyTo(photo, view, ratioOf(photo, view, size));
+
 /** Keep the zoom in range and the centre where the paper stays covered, so dragging past an edge is not "remembered". */
-export function tidy(photo, view, size) {
+export function tidyTo(photo, view, ratio) {
   const next = { ...view, zoom: clamp(view.zoom, 1, MAX_ZOOM) };
-  const c = cropOf(photo, next, size);
+  const c = cropTo(photo, next, ratio);
   return { ...next, cx: clamp(next.cx, c.w / 2, 1 - c.w / 2), cy: clamp(next.cy, c.h / 2, 1 - c.h / 2) };
 }
 

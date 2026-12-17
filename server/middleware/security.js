@@ -25,6 +25,8 @@ export const apiLimiter = limiter(15, 2000, 'Too many requests. Please wait a fe
 export const orderLimiter = limiter(15, 60, 'Too many orders from this network. Please try again shortly.');
 export const trackLimiter = limiter(15, 60, 'Too many lookups. Please try again in a few minutes.');
 export const uploadLimiter = limiter(60, 80, 'Too many uploads. Please try again later.');
+export const packLimiter = limiter(60, 600, 'Too many uploads. Please try again later.'); // a pack is 40 photos
+export const creatorLimiter = limiter(60, 10, 'Too many applications from this network. Please try again later.');
 export const reviewLimiter = limiter(60, 20, 'Too many reviews. Please try again later.');
 // Only failed attempts count, so one shared network does not lock real customers out.
 export const authLimiter = limiter(15, 20, 'Too many failed attempts. Please try again in 15 minutes.', {

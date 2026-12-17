@@ -6,8 +6,8 @@ import { AddButton, QualityMeter, RightsCheck, UploadProblem } from '../componen
 import PosterStage from '../components/custom/PosterStage';
 import { usePhotoPoster } from '../components/custom/usePhotoPoster';
 import { Item, Reveal } from '../components/Motion';
+import PageLayout, { HeaderIcon } from '../components/PageLayout';
 import QtyStepper from '../components/QtyStepper';
-import Seo from '../components/Seo';
 import SizeCards from '../components/SizeCards';
 import { useStore } from '../context/StoreContext';
 import { fileSize } from '../utils/files';
@@ -39,14 +39,12 @@ export default function CustomPrint() {
   };
 
   return (
-    <div className="wrap pb-16 pt-8 lg:pb-24 lg:pt-12" data-poster>
-      <Seo title="Print your own poster" description={`Upload your photo and get it printed as a poster in A5, A4, A3 or 13 × 19 inches, from ${rupees(priceFrom(prices))}. Free delivery across India.`} />
-      <Reveal>
-        <h1 className="page-title">Make it your <span className="mark">poster</span></h1>
-        <p className="mt-3 max-w-xl text-ink-soft">Upload a photo, place it the way you like, and see it on a wall before you order.</p>
-      </Reveal>
-
-      <div className="mt-8 grid gap-8 lg:grid-cols-[3fr_2fr] lg:gap-12">
+    <PageLayout
+      crumbs={[['Custom print', '/custom-print']]} title={<>Make it your <span className="mark">poster</span></>} side={<HeaderIcon icon={ImagePlus} />}
+      text="Upload a photo, place it the way you like, and see it on a wall before you order."
+      seo={{ title: 'Print your own poster', description: `Upload your photo and get it printed as a poster in A5, A4, A3 or 13 × 19 inches, from ${rupees(priceFrom(prices))}. Free delivery across India.` }}
+    >
+      <div data-poster className="wrap mt-6 grid gap-8 lg:grid-cols-[3fr_2fr] lg:gap-12">
         <Reveal kind="scaleIn" className="lg:sticky lg:top-24 lg:self-start" {...area}>
           {field}
           {photo
@@ -100,6 +98,6 @@ export default function CustomPrint() {
         <p className="shrink-0 leading-tight"><span className="block text-lg font-bold tabular-nums">{rupees(price)}</span><span className="text-xs text-ink-soft">{sizeLabel({ size })}{qty > 1 && ` × ${qty}`}</span></p>
         {photo ? <AddButton className="flex-1" /> : <button type="button" className="btn-primary flex-1" onClick={browse}><Upload size={16} aria-hidden="true" /> Choose a photo</button>}
       </BottomBar>
-    </div>
+    </PageLayout>
   );
 }

@@ -1,5 +1,6 @@
 import { Check } from 'lucide-react';
 import { formatDate, plural, rupees, STATUS_LABEL } from '../utils/format';
+import { PACK } from '../utils/polaroid';
 import { sizeLabel } from '../utils/sizes';
 import { Row } from './CartParts';
 import LineImage from './LineImage';
@@ -47,4 +48,4 @@ export function OrderItems({ order }) {
   );
 }
 
-export const orderLine = (o) => `${formatDate(o.createdAt)} · ${plural(o.items.reduce((n, i) => n + i.qty, 0), 'poster')} · ${rupees(o.total)}`;
+export const orderLine = (o) => `${formatDate(o.createdAt)} · ${plural(o.items.reduce((n, i) => n + i.qty, 0), o.items.some((i) => i.size === PACK) ? 'item' : 'poster')} · ${rupees(o.total)}`;

@@ -6,7 +6,7 @@ import { useCart } from '../context/CartContext';
 import { useStore } from '../context/StoreContext';
 import { useScrolled } from '../hooks/useScrolled';
 import { useDialog } from '../hooks/useDialog';
-import { fillIn } from '../utils/format';
+import { fillIn } from '../utils/tokens';
 import { useFitCount } from '../hooks/useFitCount';
 import CategoryChips from './CategoryChips';
 import Logo from './Logo';
@@ -19,7 +19,7 @@ const DIRECT_LINKS = 4;
 function DesktopNav() {
   const { pathname } = useLocation();
   const { collections, shopReady, offline, hasSplits } = useStore();
-  const pages = [...(hasSplits ? [['/split-posters', 'Split Posters']] : []), ['/custom-print', 'Custom Print']];
+  const pages = [...(hasSplits ? [['/split-posters', 'Split Posters']] : []), ['/custom-print', 'Custom Print'], ['/polaroids', 'Polaroids']];
   const featured = collections.filter((c) => c.showInNav).slice(0, DIRECT_LINKS);
   const { room, ruler, count } = useFitCount([featured.map((c) => c.name).join(), hasSplits]);
   const shown = featured.slice(0, count);

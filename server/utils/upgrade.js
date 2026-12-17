@@ -1,8 +1,11 @@
 import Category from '../models/Category.js';
 import Collection from '../models/Collection.js';
+import Faq from '../models/Faq.js';
 import Page from '../models/Page.js';
 import Product from '../models/Product.js';
 import Settings, { SETTINGS_VERSION } from '../models/Settings.js';
+import { pages } from '../seed/data.js';
+import { faqs } from '../seed/faqs.js';
 import { categoryOf, ensureStructure } from './structure.js';
 
 const OLD_ANNOUNCEMENTS = ['Buy 5 Get 3 Free | Free shipping from ₹249'];
@@ -35,6 +38,52 @@ export async function upgradeStore() {
   if ((await version()) < 2) await addSizes();
   if ((await version()) < 3) await addComboOffers();
   if ((await version()) < 4) await addCollections();
+  if ((await version()) < 5) await addPolaroids();
+}
+
+// Sentences of the starting pages that say more now, or show a value from Settings
+const NEWER_PAGES = {
+  shipping: [
+    ['Orders are printed and packed within 2 to 4 working days. Custom prints can take one extra day, because', 'Orders are printed and packed within {{dispatch time}}. Orders with your own photos can take {{custom extra time}} more, because'],
+    ['most orders arrive in 4 to 8 working days.', 'most orders arrive in {{delivery time}}.'],
+  ],
+  refunds: [['Custom posters are made from your own photo. They can', 'Custom posters and polaroid packs are made from your own photos. They can']],
+  privacy: [
+    ['- Photos you upload for custom prints or reviews', '- Photos you upload for custom posters, polaroid packs or reviews\n- What you fill in on the Creator collab form, such as your contact details, profile links and follower range'],
+    ['We use photos uploaded for custom prints only to print your order. We do not post or share them.', 'We use photos uploaded for custom posters and polaroids only to print your order. We do not post or share them. Photos that are uploaded but never ordered are deleted after {{unordered photo days}}. Photos of an order are deleted {{delivered photo days}} after it is delivered.'],
+    ['## Who we share data with', '## Creator applications\nWe use your application only to decide on a collaboration and to contact you about it on WhatsApp or email. Ask us any time to delete it.\n\n## Who we share data with'],
+    ['and our hosting and image storage providers.', 'and our hosting, email and image storage providers.'],
+  ],
+  terms: [
+    ['Frames are not included.\n', 'Frames are not included. A polaroid pack has {{polaroid count}} prints of your own photos, {{polaroid size}} each.\n'],
+    ['and the lowest-priced posters are the free ones.', 'and the lowest-priced posters are the free ones. Offers do not apply to polaroid packs.'],
+    ['Orders with your own photo are paid online', 'Orders with your own photos are paid online'],
+  ],
+  contact: [['Monday to Saturday, 10 am to 7 pm.', '{{reply time}}.']],
+};
+async function changePages(all) {
+  for (const [slug, changes] of Object.entries(all)) {
+    const page = await Page.findOne({ slug });
+    if (!page) continue;
+    page.body = changes.reduce((body, [from, to]) => body.replace(from, () => to), page.body);
+    await page.save();
+  }
+}
+
+/** Version 5: polaroid packs, questions in the database, an About page and an order for the home page. */
+async function addPolaroids() {
+  await changePages(NEWER_PAGES);
+  const about = pages.find((p) => p.slug === 'about');
+  await Page.updateOne({ slug: 'about' }, { $setOnInsert: about }, { upsert: true });
+  if (!(await Faq.exists({}))) await Faq.insertMany(faqs);
+  // The rows are DC, Marvel and Cars now. Aesthetic has a section of its own
+  await Collection.updateMany({ slug: { $in: ['anime', 'aesthetic'] } }, { featuredOnHome: false });
+  // New settings start with their defaults
+  const settings = await Settings.get();
+  settings.version = 5;
+  for (const part of ['delivery', 'polaroids', 'collab', 'replyTime']) settings.markModified(part);
+  await settings.save();
+  console.log('Shop updated: polaroids, questions, About page and home layout');
 }
 
 /** Version 4: categories live in collections. "Cars" becomes four categories and "Retro" becomes "Vintage & Retro". */
@@ -88,12 +137,7 @@ async function addSizes() {
   await Product.updateMany({ description: /, printed on a single A4 sheet\.$/ }, [
     { $set: { description: { $replaceOne: { input: '$description', find: ', printed on a single A4 sheet.', replacement: ', printed in the size you choose.' } } } },
   ], { updatePipeline: true });
-  for (const [slug, changes] of Object.entries(PAGE_CHANGES)) {
-    const page = await Page.findOne({ slug });
-    if (!page) continue;
-    page.body = changes.reduce((body, [from, to]) => body.replace(from, to), page.body);
-    await page.save();
-  }
+  await changePages(PAGE_CHANGES);
   // Last, so that an interrupted upgrade starts again
   await Settings.collection.updateOne({ _id: saved._id }, { $set: set, $unset: { shippingTiers: '', 'prices.customA4': '' } });
   console.log('Shop updated: four poster sizes, free delivery and a minimum order');

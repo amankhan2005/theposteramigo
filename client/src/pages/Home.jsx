@@ -1,13 +1,15 @@
-import { lazy, Suspense } from 'react';
+import { Fragment, lazy, Suspense } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ImagePlus, PackageCheck, ShoppingBag } from 'lucide-react';
-import Accordion from '../components/Accordion';
 import BuildYourWall from '../components/BuildYourWall';
+import CollabStrip from '../components/CollabStrip';
 import CollectionTile from '../components/CollectionTile';
 import GalleryWall from '../components/GalleryWall';
 import Hero from '../components/Hero';
+import HomeFaq from '../components/HomeFaq';
 import { Reveal } from '../components/Motion';
 import PosterRow from '../components/PosterRow';
+import HomePolaroids from '../components/polaroids/HomePolaroids';
 import ProductGrid from '../components/ProductGrid';
 import { ReviewCard } from '../components/Reviews';
 import Seo from '../components/Seo';
@@ -16,34 +18,41 @@ import { useStore } from '../context/StoreContext';
 import { useFetch } from '../hooks/useFetch';
 import { rupees } from '../utils/format';
 import { imageUrl } from '../utils/image';
-import { inches, SIZE_KEYS, SIZES } from '../config/mockup';
 import { VIBES } from '../utils/shop';
 import { priceFrom } from '../utils/sizes';
 
 // Further down the page, so it loads after the first screen
 const HomePhotoTool = lazy(() => import('../components/custom/HomePhotoTool'));
 
+/** The order while the page loads, and when the server cannot be reached. Admin > Home layout decides the rest. */
+const USUAL = ['hero', 'newPosters', 'polaroids'];
+
 export default function Home() {
   const { settings, hasSplits } = useStore();
   const { data, ...home } = useFetch('/home');
+  const sections = {
+    hero: () => <Hero />,
+    newPosters: () => <NewPosters products={data?.newest} {...home} />,
+    polaroids: () => <HomePolaroids samples={data?.samples} />,
+    spotlight: () => data?.spotlight && <GalleryWall spotlight={data.spotlight} />,
+    featured: () => <Rows rows={data?.rows} />,
+    collections: () => <Collections />,
+    customPhoto: () => <CustomPrint />,
+    bestSellers: () => <BestSellers />,
+    buildWall: () => <BuildYourWall />,
+    offers: () => <Offers />,
+    reviews: () => <Reviews />,
+    faq: () => <HomeFaq />,
+    collab: () => <CollabStrip />,
+    marquee: () => <Marquee />,
+    vibes: () => <Vibes />,
+    splits: () => hasSplits && <SplitPosters />,
+    howItWorks: () => <HowItWorks />,
+  };
   return (
     <>
       <Seo description={`Posters from ${rupees(priceFrom(settings.prices))} in four sizes: DC, Marvel, cars, anime and your own photos. Free delivery across India.`} />
-      <Hero />
-      <Collections />
-      <Rows rows={data?.rows} {...home} />
-      <Marquee />
-      {data?.spotlight && <GalleryWall spotlight={data.spotlight} />}
-      <Vibes />
-      <Newest products={data?.newest} />
-      <BestSellers />
-      <BuildYourWall />
-      {hasSplits && <SplitPosters />}
-      <CustomPrint />
-      <HowItWorks />
-      <Offers />
-      <Reviews />
-      <Faq />
+      {(data?.sections || USUAL).map((key) => <Fragment key={key}>{sections[key]?.()}</Fragment>)}
     </>
   );
 }
@@ -80,15 +89,13 @@ function Collections() {
 }
 
 /** A row of posters for each collection and category marked "Row on the home page" in the admin. */
-function Rows({ rows, loading, error, reload }) {
-  if (error) return <ErrorState error={error} onRetry={reload} />;
-  if (!loading && !rows?.length) return null;
+function Rows({ rows }) {
+  if (!rows?.length) return null;
   return (
     <section className="on-dark bg-ink text-white">
       <div className="wrap section grid grid-cols-1 gap-12 lg:gap-16">
         <h2 className="sr-only">Featured posters</h2>
-        {!rows && <div className="skeleton h-[26rem]" />}
-        {rows?.map((r) => <PosterRow key={r.to} title={r.name} to={r.to} products={r.products} />)}
+        {rows.map((r) => <PosterRow key={r.to} title={r.name} to={r.to} products={r.products} />)}
       </div>
     </section>
   );
@@ -96,7 +103,7 @@ function Rows({ rows, loading, error, reload }) {
 
 function Vibes() {
   return (
-    <section className="wrap section !pb-0">
+    <section className="wrap section">
       <SectionHead title="Shop by vibe" text="Pick a mood. We look at the colours of every poster." />
       <ul className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
         {VIBES.map(([value, name], i) => (
@@ -111,13 +118,12 @@ function Vibes() {
   );
 }
 
-function Newest({ products }) {
+function NewPosters({ products, error, reload }) {
   if (products && !products.length) return null;
   return (
-    <section className="wrap section">
-      <SectionHead title="New arrivals" to="/shop?sort=newest" />
-      <ProductGrid even products={products} loading={!products} />
-    </section>
+    <div className="wrap section">
+      {error ? <ErrorState error={error} onRetry={reload} /> : <PosterRow light fresh title="New posters" text="Fresh drops this week" to="/new" linkText="View all new" products={products} />}
+    </div>
   );
 }
 
@@ -142,7 +148,7 @@ function BestSellers() {
   const { data, loading, error, reload } = useFetch('/products?sort=featured&limit=8&type=a4&bestSeller=true');
   if (data && !data.products.length) return null;
   return (
-    <section className="wrap section !pt-0">
+    <section className="wrap section">
       <SectionHead title="Best sellers" text="A few favourites from every category." to="/shop" />
       {error ? <ErrorState error={error} onRetry={reload} /> : <ProductGrid even products={data?.products} loading={loading} />}
     </section>
@@ -198,7 +204,7 @@ function Offers() {
   const offers = settings.offers.filter((o) => o.kind === 'single');
   if (!offers.length) return null;
   return (
-    <section className="wrap section !pt-0">
+    <section className="wrap section">
       <SectionHead title="Buy more, get more" text="Mix any posters. The best offer is applied in your cart, and the lowest-priced ones are free." />
       <ul className="grid gap-4 sm:grid-cols-3 lg:gap-6">
         {offers.map((o, i) => (
@@ -231,28 +237,6 @@ function Reviews() {
             ))}
           </ul>
         )}
-      </div>
-    </section>
-  );
-}
-
-function Faq() {
-  const { settings } = useStore();
-  const { prices, offers, minOrder } = settings;
-  const items = [
-    ['What sizes do you print?', `${SIZE_KEYS.map((size) => `${size === '13x19' ? inches(size) : `${SIZES[size].name} (${inches(size)})`} for ${rupees(prices[size])}`).join(', ')}. Every poster comes in all four sizes. Frames are not included.`],
-    ['Can I print my own photo?', 'Yes, in every size and at the same price as our own posters. Upload a JPG, PNG or WebP photo, place it, and see it on a wall. We tell you if it is too small to print well. Posters of your own photo are paid online.'],
-    ['What is a split poster?', 'One wide design printed across three separate sheets. Hang them side by side with a small gap and the picture lines up.'],
-    ['Is delivery free?', 'Yes, on every order, anywhere in India.'],
-    minOrder > 0 && ['Is there a minimum order?', `Yes, ${rupees(minOrder)}, counted after offers. Your cart shows how much more to add.`],
-    ['How long does delivery take?', 'We print and dispatch within 2 to 4 working days. Delivery then usually takes 4 to 8 working days, depending on your pincode.'],
-    offers.some((o) => o.kind === 'single') && ['How do the offers apply?', `${offers.filter((o) => o.kind === 'single').map((o) => o.label).join(', ')}. You do not need a code. Your cart picks the mix that frees the most posters, and the lowest-priced ones are free. Your own photos count too. Split sets ${offers.some((o) => o.kind === 'split') ? `have their own offers: ${offers.filter((o) => o.kind === 'split').map((o) => o.label).join(', ')}` : 'are not part of these offers'}.`],
-  ].filter(Boolean);
-  return (
-    <section className="wrap section">
-      <div className="mx-auto max-w-3xl">
-        <Reveal as="h2" className="section-title mb-7">Questions, answered</Reveal>
-        <Accordion items={items} />
       </div>
     </section>
   );

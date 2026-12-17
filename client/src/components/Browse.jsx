@@ -17,7 +17,8 @@ const SORTS = [['featured', 'Featured'], ['newest', 'Newest'], ['price_asc', 'Pr
 export function useBrowse(fixed) {
   const [params, setParams] = useSearchParams();
   const pick = (name, allowed) => (allowed.includes(params.get(name)) ? params.get(name) : '');
-  const sort = pick('sort', SORTS.map(([v]) => v)) || 'featured';
+  const usual = fixed.fresh ? 'newest' : 'featured'; // the order without a choice
+  const sort = pick('sort', SORTS.map(([v]) => v)) || usual;
   const vibe = pick('vibe', VIBES.map(([v]) => v));
   const size = pick('size', SIZE_KEYS);
   const type = fixed.type || pick('type', ['a4', 'split']);
@@ -26,7 +27,7 @@ export function useBrowse(fixed) {
 
   // Keep this order in step with index.html, which asks for the first page early
   const query = new URLSearchParams({ sort, limit: 12 });
-  for (const [k, v] of Object.entries({ collection: fixed.collection, category: fixed.category, type, search, vibe, size })) if (v) query.set(k, v);
+  for (const [k, v] of Object.entries({ collection: fixed.collection, category: fixed.category, type, search, vibe, size, fresh: fixed.fresh })) if (v) query.set(k, v);
   const list = useProductPages(query.toString(), page);
 
   const update = (changes, options) => {
@@ -34,7 +35,7 @@ export function useBrowse(fixed) {
     for (const [k, v] of Object.entries({ page: '', ...changes })) v ? next.set(k, v) : next.delete(k);
     setParams(next, options);
   };
-  return { ...list, sort, vibe, size, type, search, page, update, filtered: Boolean(vibe || size || search || (type && !fixed.type)) };
+  return { ...list, sort, usual, fresh: fixed.fresh, vibe, size, type, search, page, update, filtered: Boolean(vibe || size || search || (type && !fixed.type)) };
 }
 
 const Pick = ({ id, label, value, onChange, width, children }) => (
@@ -46,7 +47,7 @@ const Pick = ({ id, label, value, onChange, width, children }) => (
 
 /** Vibe, size, kind and order. */
 export function FilterBar({ browse, kinds = false }) {
-  const { sort, vibe, size, type, search, update } = browse;
+  const { sort, usual, vibe, size, type, search, update } = browse;
   const { hasSplits } = useStore();
   return (
     <div className="no-scrollbar -mx-4 flex items-center gap-2 overflow-x-auto px-4 py-3 sm:-mx-6 sm:px-6" role="group" aria-label="Filters">
@@ -66,7 +67,7 @@ export function FilterBar({ browse, kinds = false }) {
       )}
       {(vibe || size) && <button type="button" className="link shrink-0 px-1 text-sm" onClick={() => update({ vibe: '', size: '' })}>Clear</button>}
       <span className="ml-auto flex items-center text-sm sm:pl-2">
-        <Pick id="sort" label="Sort by" width="max-sm:w-[6.75rem]" value={sort} onChange={(v) => update({ sort: v === 'featured' ? '' : v })}>
+        <Pick id="sort" label="Sort by" width="max-sm:w-[6.75rem]" value={sort} onChange={(v) => update({ sort: v === usual ? '' : v })}>
           {SORTS.map(([v, name]) => <option key={v} value={v}>{name}</option>)}
         </Pick>
       </span>
@@ -76,7 +77,7 @@ export function FilterBar({ browse, kinds = false }) {
 
 /** The grid with "Load more". empty is shown when there is nothing and no filter is on. */
 export function Results({ browse, empty }) {
-  const { products, stale, total, hasMore, loading, error, reload, page, size, update, filtered } = browse;
+  const { products, stale, total, hasMore, loading, error, reload, page, size, fresh, update, filtered } = browse;
   if (error) return <ErrorState error={error} onRetry={reload} />;
   if (products && !stale && !products.length) {
     if (!filtered && empty) return empty;
@@ -90,7 +91,7 @@ export function Results({ browse, empty }) {
     <>
       <div className={`transition-opacity duration-200 ${stale && products ? 'opacity-40' : ''}`}>
         <h2 className="sr-only">Posters</h2>
-        <ProductGrid key={size} first startSize={size} products={products} loading={loading} count={12} />
+        <ProductGrid key={size} first fresh={fresh} startSize={size} products={products} loading={loading} count={12} />
       </div>
       {hasMore && (
         <div className="mt-14 flex flex-col items-center gap-3">

@@ -23,6 +23,7 @@ import { useOnScreen } from '../hooks/useOnScreen';
 import { plural, rupees } from '../utils/format';
 import { imageUrl } from '../utils/image';
 import { firstOption, shortName, sizeLabel } from '../utils/sizes';
+import { TOKENS } from '../utils/tokens';
 import NotFound from './NotFound';
 
 const MAX = 20;
@@ -38,6 +39,7 @@ export default function Product() {
 
 function ProductView({ product, related }) {
   const { settings } = useStore();
+  const dispatch = TOKENS['dispatch time'](settings);
   const { add } = useCart();
   const navigate = useNavigate();
   const { options, rating, title } = product;
@@ -145,7 +147,7 @@ function ProductView({ product, related }) {
                 {split && <Detail name="In the set">3 separate {shortName(size)} panels that make one picture. Hang them with a small gap.</Detail>}
                 {settings.paper && <Detail name="Paper">{settings.paper}</Detail>}
                 <Detail name="Frame">Not included</Detail>
-                <Detail name="Delivery">Printed and sent in 2 to 4 working days. <Link to="/policies/shipping" className="underline underline-offset-2 hover:text-ink">Delivery details</Link></Detail>
+                <Detail name="Delivery">{dispatch && `Printed and sent in ${dispatch}. `}<Link to="/policies/shipping" className="underline underline-offset-2 hover:text-ink">Delivery details</Link></Detail>
               </dl>
             </section>
           )}

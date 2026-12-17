@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { Download } from 'lucide-react';
-import api from '../../api/client';
+import { Download, FileArchive, Printer } from 'lucide-react';
+import api, { API_URL } from '../../api/client';
 import Field from '../../components/Field';
 import { Row } from '../../components/CartParts';
 import { BackLink, ErrorState, Spinner } from '../../components/States';
 import { useFetch } from '../../hooks/useFetch';
 import { formatDateTime, paymentLabel, rupees, STATUS_LABEL, whatsappLink } from '../../utils/format';
 import { downloadUrl } from '../../utils/image';
+import { FILTERS, PACK } from '../../utils/polaroid';
 import { sizeLabel, sizeOf } from '../../utils/sizes';
 import LineImage from '../../components/LineImage';
+import Polaroid from '../../components/polaroids/Polaroid';
 import { isSplit } from '../../config/mockup';
 import { attempt, Title } from './ui';
 
@@ -54,11 +56,14 @@ export default function OrderDetail() {
                 <div className="min-w-0">
                   <p className="font-semibold">{i.title}</p>
                   <p className="text-sm text-ink-soft"><strong className="text-ink">{sizeLabel(i, { long: true })}</strong> · {rupees(i.price)} × <strong className="text-ink">{i.qty}</strong></p>
-                  {i.isCustom && <CustomImage item={i} orderNumber={order.orderNumber} />}
+                  {i.size === PACK ? <PackFiles item={i} line={n} order={order} /> : i.isCustom && <CustomImage item={i} orderNumber={order.orderNumber} />}
                 </div>
               </li>
             ))}
           </ul>
+          {order.items.some((i) => i.size === PACK) && !order.photosRemovedAt && (
+            <p className="border-t border-line py-4"><a href={`${API_URL}/admin/orders/${order._id}/photos.zip`} className="btn-outline btn-sm"><FileArchive size={16} aria-hidden="true" /> Download originals (ZIP)</a></p>
+          )}
           <dl className="space-y-1.5 border-t border-line pt-4 tabular-nums">
             <Row label="Subtotal" value={rupees(order.subtotal)} />
             {order.discount > 0 && <Row label={`Discount (${order.appliedOffers.map((o) => `${o.label}${o.times > 1 ? ` × ${o.times}` : ''}`).join(', ')})`} value={`−${rupees(order.discount)}`} />}
@@ -89,6 +94,31 @@ export default function OrderDetail() {
         </div>
       </div>
     </>
+  );
+}
+
+/** Every print of a polaroid pack, with its repeats, caption and original photo. The PDF has them all, ready to print and cut. */
+function PackFiles({ item, line, order }) {
+  const { pack } = item;
+  if (!pack?.prints?.length) return <p className="mt-2 text-sm text-ink-soft">The photos of this order have been deleted, as promised in the privacy policy.</p>;
+  return (
+    <div className="mt-2 space-y-3 text-sm">
+      <p>{pack.count} prints from {pack.prints.length} photos.{item.qty > 1 && <strong> Print the sheets {item.qty} times.</strong>}</p>
+      <a href={`${API_URL}/admin/orders/${order._id}/packs/${line}/sheets.pdf`} className="btn-primary btn-sm"><Printer size={16} aria-hidden="true" /> Download print sheets</a>
+      <details>
+        <summary className="cursor-pointer font-medium underline underline-offset-4">Show all photos</summary>
+        <ul className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 2xl:grid-cols-4">
+          {pack.prints.map((p, i) => (
+            <li key={i}>
+              <Polaroid format={pack} src={p.photo.url} crop={p.crop} filter={p.filter} caption={p.caption} alt={`Photo ${i + 1}`} />
+              <p className="mt-1.5 flex items-center justify-between gap-2"><span className={p.copies > 1 ? 'badge !text-xs' : ''}>× {p.copies}</span><a href={downloadUrl(p.files?.original || p.photo.url)} download={`${order.orderNumber}-${i + 1}`} className="link inline-flex items-center gap-1"><Download size={16} aria-hidden="true" /> Original</a></p>
+              {p.filter !== 'original' && <p className="text-ink-soft">{FILTERS.find(([key]) => key === p.filter)?.[1]}</p>}
+              {p.caption && <p className="break-words text-ink-soft">“{p.caption}”</p>}
+            </li>
+          ))}
+        </ul>
+      </details>
+    </div>
   );
 }
 

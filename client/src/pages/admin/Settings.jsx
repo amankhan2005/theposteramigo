@@ -6,6 +6,7 @@ import { ErrorState, Spinner } from '../../components/States';
 import { inches, sheetOf, SIZE_KEYS, SIZES, SPLIT_SIZES } from '../../config/mockup';
 import { useStore } from '../../context/StoreContext';
 import { useFetch } from '../../hooks/useFetch';
+import { CollabFields, DeliveryFields, PolaroidFields } from './SettingsParts';
 import { attempt, Check, Title } from './ui';
 
 const GROUPS = [
@@ -41,9 +42,9 @@ export default function Settings() {
 
   const submit = async (e) => {
     e.preventDefault();
-    const { prices, compareAt, offers, minOrder, paper, announcementText, contactEmail } = form;
+    const { prices, compareAt, offers, minOrder, paper, announcementText, contactEmail, replyTime, delivery, polaroids, collab } = form;
     setBusy(true);
-    const res = await attempt(() => api.put('/admin/settings', { prices, compareAt, offers, minOrder, paper, announcementText, contactEmail }), 'Settings saved');
+    const res = await attempt(() => api.put('/admin/settings', { prices, compareAt, offers, minOrder, paper, announcementText, contactEmail, replyTime, delivery, polaroids, collab }), 'Settings saved');
     setBusy(false);
     if (res) { setForm(res.settings); reloadSettings(); }
   };
@@ -105,11 +106,15 @@ export default function Settings() {
           <p className="mb-4 mt-1 text-ink-soft">Counted after combo offers. Orders below it cannot be placed. 0 switches the rule off. Delivery is always free.</p>
           <Field label="Minimum order" {...number} className="max-w-[12rem]" value={form.minOrder} onChange={(e) => set({ minOrder: e.target.value })} />
         </section>
+        <PolaroidFields value={form.polaroids} onChange={(changes) => set({ polaroids: { ...form.polaroids, ...changes } })} />
+        <DeliveryFields value={form.delivery} onChange={(changes) => set({ delivery: { ...form.delivery, ...changes } })} />
+        <CollabFields value={form.collab} onChange={(changes) => set({ collab: { ...form.collab, ...changes } })} contactEmail={form.contactEmail} />
         <section className="space-y-4">
           <h2 className="text-xl">Shop details</h2>
           <Field label="Announcement bar" maxLength={160} value={form.announcementText} onChange={(e) => set({ announcementText: e.target.value })} hint="Leave empty to hide the bar. {{minimum order}} shows the amount above." />
           <Field label="Paper" maxLength={120} placeholder="300 GSM matte" value={form.paper || ''} onChange={(e) => set({ paper: e.target.value })} hint="Shown in the details of every poster. Leave it empty to hide it." />
           <Field label="Contact email" type="email" required value={form.contactEmail} onChange={(e) => set({ contactEmail: e.target.value })} />
+          <Field label="When you reply" maxLength={80} placeholder="Monday to Saturday, 10 am to 7 pm" value={form.replyTime || ''} onChange={(e) => set({ replyTime: e.target.value })} hint="Shown next to the contact buttons, after “We reply”. Leave it empty to hide it." />
         </section>
         <button className="btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save settings'}</button>
       </form>

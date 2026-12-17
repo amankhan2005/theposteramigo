@@ -17,7 +17,7 @@
     <template id="wall-preload"><link rel="preload" as="image" type="image/avif" fetchpriority="high" href="/src/assets/mockups/wall-bg-1024.avif" /></template>
     <script>
       (function () {
-        var which = location.pathname === '/' ? 'hero-preload' : /^\/(shop|category|collections|product)/.test(location.pathname) ? 'wall-preload' : '';
+        var which = location.pathname === '/' ? 'hero-preload' : /^\/(shop|new|category|collections|product)/.test(location.pathname) ? 'wall-preload' : '';
         if (which) document.head.append(document.getElementById(which).content.cloneNode(true));
       })();
     </script>
@@ -25,10 +25,10 @@
     <script>
       (function () {
         var base = '%VITE_API_URL%'.replace(/^%.*%$/, '').replace(/\/$/, '') || '/api';
-        var page = location.pathname.match(/^\/(?:(collections|category|product)\/([\w-]+)|(shop))?\/?$/);
+        var page = location.pathname.match(/^\/(?:(collections|category|product)\/([\w-]+)|(shop|new))?\/?$/);
         if (!page || location.search) return;
-        var list = '/products?sort=featured&limit=12';
-        var path = page[1] === 'product' ? '/products/' + page[2] : page[1] ? list + (page[1] === 'category' ? '&category=' : '&collection=') + page[2] + '&page=1' : page[3] ? list + '&page=1' : '/home';
+        var list = '/products?sort=' + (page[3] === 'new' ? 'newest' : 'featured') + '&limit=12';
+        var path = page[1] === 'product' ? '/products/' + page[2] : page[1] ? list + (page[1] === 'category' ? '&category=' : '&collection=') + page[2] + '&page=1' : page[3] ? list + (page[3] === 'new' ? '&fresh=true' : '') + '&page=1' : '/home';
         var promise = fetch(base + path, { credentials: 'include' }).then(function (r) { return r.ok ? r.json() : Promise.reject(r); });
         // Then fetch the first pictures too. The sizes must match ProductCard.jsx and Product.jsx, the widths src/utils/image.js.
         if (page[1] || page[3]) promise.then(function (data) {

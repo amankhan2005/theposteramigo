@@ -5,7 +5,7 @@ import toast from 'react-hot-toast';
 import AddressFields, { EMPTY_ADDRESS, validateAddress } from '../components/AddressFields';
 import { OrderItems, orderLine, StatusTimeline } from '../components/OrderView';
 import { Reveal } from '../components/Motion';
-import Seo from '../components/Seo';
+import PageLayout from '../components/PageLayout';
 import { EmptyState, ErrorState, Spinner } from '../components/States';
 import { useAuth } from '../context/AuthContext';
 import { useFetch } from '../hooks/useFetch';
@@ -16,18 +16,15 @@ export default function Account() {
   if (loading) return <Spinner />;
   if (!user) return <Navigate to="/login" state={{ from: '/account' }} replace />;
   return (
-    <div className="wrap max-w-4xl py-8 sm:py-12">
-      <Seo title="My account" noindex />
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0"><h1 className="page-title animate-rise">Hi, {user.name.split(' ')[0]}</h1><p className="mt-1 break-all text-ink-soft">{user.email}</p></div>
-        <div className="flex gap-2">
-          {user.role === 'admin' && <Link to="/admin" className="btn-dark btn-sm">Admin panel</Link>}
-          <button className="btn-outline btn-sm" onClick={() => logout().catch((e) => toast.error(e.message))}>Log out</button>
-        </div>
-      </div>
-      <Orders />
-      <Addresses />
-    </div>
+    <PageLayout
+      crumbs={[['My account', '/account']]} title={`Hi, ${user.name.split(' ')[0]}`} text={user.email} seo={{ title: 'My account', noindex: true }}
+      actions={<>{user.role === 'admin' && <Link to="/admin" className="btn-dark btn-sm">Admin panel</Link>}<button className="btn-outline btn-sm" onClick={() => logout().catch((e) => toast.error(e.message))}>Log out</button></>}
+    >
+      <div className="wrap"><div className="max-w-4xl">
+        <Orders />
+        <Addresses />
+      </div></div>
+    </PageLayout>
   );
 }
 

@@ -5,6 +5,8 @@ import { useStore } from '../context/StoreContext';
 import { innerCategories } from '../utils/shop';
 import CategoryThumb from './CategoryThumb';
 
+const MORE = [['/shop', 'Shop all posters'], ['/new', 'New posters'], ['/polaroids', 'Custom polaroids'], ['/custom-print', 'Print your own photo'], ['/collab', 'Creator collab']];
+
 /** "Shop" in the header. Opens on hover, click or keyboard, and shows every collection with its categories. */
 export default function ShopMenu({ active }) {
   const { collections } = useStore();
@@ -89,7 +91,9 @@ export default function ShopMenu({ active }) {
                 </li>
               ))}
             </ul>
-            <Link to="/shop" className="link group mt-8 inline-flex items-center gap-1.5">Shop all posters <ArrowRight size={16} className="nudge" aria-hidden="true" /></Link>
+            <ul className="mt-8 flex flex-wrap gap-x-8 gap-y-2 border-t border-line pt-5">
+              {MORE.map(([to, label]) => <li key={to}><Link to={to} className="link group inline-flex items-center gap-1.5">{label} <ArrowRight size={16} className="nudge" aria-hidden="true" /></Link></li>)}
+            </ul>
           </div>
         </div>
       )}

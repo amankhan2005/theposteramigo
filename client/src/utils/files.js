@@ -1,6 +1,24 @@
 export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
+export const isHeic = (file) => /^image\/hei[cf]/.test(file.type) || /\.hei[cf]$/i.test(file.name);
+
+/**
+ * iPhone photos (HEIC) become JPEG at full size, because most browsers and our printer cannot open them.
+ * The converter is large, so it is only fetched when somebody needs it. Other files come back as they are.
+ */
+export async function withoutHeic(file) {
+  if (!isHeic(file)) return file;
+  try {
+    const { heicTo } = await import('heic-to');
+    let blob = await heicTo({ blob: file, type: 'image/jpeg', quality: 0.93 });
+    if (blob.size > MAX_IMAGE_BYTES) blob = await heicTo({ blob: file, type: 'image/jpeg', quality: 0.8 });
+    return new File([blob], file.name.replace(/\.\w+$/, '.jpg'), { type: 'image/jpeg' });
+  } catch {
+    throw new Error('We could not open that iPhone photo. Save it as a JPG and try again.');
+  }
+}
+
 /** Returns a message when the file cannot be used, otherwise null. The server checks again. */
 export function checkImageFile(file) {
   if (!IMAGE_TYPES.includes(file.type)) return 'Please choose a JPG, PNG or WebP image.';
@@ -16,10 +34,10 @@ const readImageSize = (url) =>
     img.src = url;
   });
 
-const PREVIEW = 1800;
+const PREVIEW = 1800; // pixels on the long side
 
 /** The photo's real size, and a light copy to show on screen. Phones struggle to drag a 12 megapixel picture around. */
-export async function openPhoto(file) {
+export async function openPhoto(file, longest = PREVIEW) {
   const original = URL.createObjectURL(file);
   let size;
   try {
@@ -28,7 +46,7 @@ export async function openPhoto(file) {
     URL.revokeObjectURL(original);
     throw err;
   }
-  const scale = PREVIEW / Math.max(size.width, size.height);
+  const scale = longest / Math.max(size.width, size.height);
   if (scale >= 1) return { ...size, url: original };
   try {
     const bitmap = await createImageBitmap(file, { resizeWidth: Math.round(size.width * scale), resizeHeight: Math.round(size.height * scale), resizeQuality: 'high' });

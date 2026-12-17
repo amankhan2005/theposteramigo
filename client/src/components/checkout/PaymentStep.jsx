@@ -16,11 +16,11 @@ export default function PaymentStep({ method, onChange }) {
   const { settings } = useStore();
   const online = settings.razorpayEnabled;
   if (hasCustom && !online) {
-    const wa = whatsappLink(settings.whatsappNumber, 'Hi! I would like to order a poster of my own photo.');
+    const wa = whatsappLink(settings.whatsappNumber, 'Hi! I would like to order prints of my own photos.');
     return (
       <p className="notice-error">
-        Posters of your own photo need online payment, and it is not available right now.{' '}
-        {wa ? <a href={wa} target="_blank" rel="noreferrer" className="font-semibold underline">Message us on WhatsApp</a> : 'Please try again later'} or remove the photo from your cart.
+        Prints of your own photos need online payment, and it is not available right now.{' '}
+        {wa ? <a href={wa} target="_blank" rel="noreferrer" className="font-semibold underline">Message us on WhatsApp</a> : 'Please try again later'} or take them out of your cart.
       </p>
     );
   }
@@ -29,7 +29,7 @@ export default function PaymentStep({ method, onChange }) {
       <legend className="sr-only">Payment method</legend>
       {online && <Method value="razorpay" current={method} onChange={onChange} icon={CreditCard} title="UPI, cards, netbanking" note="Paid securely through Razorpay" />}
       {hasCustom
-        ? <p className="flex items-center gap-2 text-sm text-ink-soft"><Wallet size={16} className="shrink-0" aria-hidden="true" /> No cash on delivery for this order: posters of your own photo are made just for you.</p>
+        ? <p className="flex items-center gap-2 text-sm text-ink-soft"><Wallet size={16} className="shrink-0" aria-hidden="true" /> No cash on delivery for this order: prints of your own photos are made just for you.</p>
         : <Method value="cod" current={method} onChange={onChange} icon={Wallet} title="Cash on delivery" note="Pay when your posters arrive" />}
     </fieldset>
   );

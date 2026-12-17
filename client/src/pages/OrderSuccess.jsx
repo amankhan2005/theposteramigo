@@ -1,17 +1,17 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { m, useReducedMotion } from 'framer-motion';
 import { Check, Copy, CreditCard, MapPin, Package, Truck } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { WhatsAppIcon } from '../components/BrandIcons';
+import DrawnTick from '../components/DrawnTick';
 import { Item, Reveal } from '../components/Motion';
 import { OrderItems } from '../components/OrderView';
 import Seo from '../components/Seo';
 import { EmptyState } from '../components/States';
 import { useStore } from '../context/StoreContext';
 import { deliveryWindow } from '../utils/delivery';
+import { PACK } from '../utils/polaroid';
 import { paymentLabel, whatsappLink } from '../utils/format';
-import { EASE } from '../utils/motion';
 
 const KEY = 'tpa_last_order';
 
@@ -21,17 +21,6 @@ export function saveLastOrder(order) {
   } catch {
     // Not critical: the customer can still use Track Order.
   }
-}
-
-/** A circle that pops in and a tick that draws itself. */
-function DrawnTick() {
-  const still = useReducedMotion();
-  return (
-    <m.svg viewBox="0 0 80 80" className="mx-auto h-24 w-24" aria-hidden="true" initial={still ? false : { scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 0.4, ease: EASE }}>
-      <circle cx="40" cy="40" r="38" className="fill-brand" />
-      <m.path d="M24 41.5 35.5 53 57 29" fill="none" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" className="stroke-ink" initial={still ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.4, delay: 0.3, ease: EASE }} />
-    </m.svg>
-  );
 }
 
 function OrderId({ id }) {
@@ -76,6 +65,7 @@ export default function OrderSuccess() {
     );
   }
   const a = order.shippingAddress;
+  const arrives = deliveryWindow(order, settings.delivery);
   const wa = whatsappLink(settings.whatsappNumber, `Hi! I just placed order ${order.orderNumber}.`);
   return (
     <div className="wrap max-w-3xl py-10 sm:py-14">
@@ -94,11 +84,11 @@ export default function OrderSuccess() {
         </Reveal>
       </div>
       <Reveal kind="stagger" order={6} className="mt-10 grid gap-4 sm:grid-cols-3">
-        <Fact icon={Truck} title="Expected delivery"><strong className="text-ink">{deliveryWindow(order)}</strong><br />Free, to your door</Fact>
+        <Fact icon={Truck} title="Expected delivery">{arrives && <><strong className="text-ink">{arrives}</strong><br /></>}Free, to your door</Fact>
         <Fact icon={MapPin} title="Delivering to">{a.name}<br />{[a.address, a.landmark].filter(Boolean).join(', ')}<br />{a.city}, {a.state} {a.pincode}</Fact>
         <Fact icon={CreditCard} title="Payment">{paymentLabel(order)}</Fact>
       </Reveal>
-      <Reveal className="card mt-4 p-5 sm:p-6"><h2 className="mb-4 text-lg">Your posters</h2><OrderItems order={order} /></Reveal>
+      <Reveal className="card mt-4 p-5 sm:p-6"><h2 className="mb-4 text-lg">{order.items.some((i) => i.size === PACK) ? 'Your prints' : 'Your posters'}</h2><OrderItems order={order} /></Reveal>
     </div>
   );
 }

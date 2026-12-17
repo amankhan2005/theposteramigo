@@ -1,30 +1,17 @@
-import { useRef, useState } from 'react';
 import { ArrowRight, LoaderCircle, Upload } from 'lucide-react';
 import camera from '../../assets/sections/example-camera.webp';
 import headphones from '../../assets/sections/example-headphones.webp';
 import ivy from '../../assets/sections/example-ivy.webp';
-import { IMAGE_TYPES } from '../../utils/files';
+import { useFileDrop } from '../../hooks/useFileDrop';
 import { usePhotoPoster } from './usePhotoPoster';
 
-/** Hidden file input + drag and drop. Returns props for the drop area and a function that opens the file picker. */
 export function usePhotoInput() {
   const { choose } = usePhotoPoster();
-  const input = useRef(null);
-  const [over, setOver] = useState(false);
-  return {
-    over,
-    browse: () => input.current.click(),
-    area: {
-      onDragOver: (e) => { e.preventDefault(); setOver(true); },
-      onDragLeave: (e) => !e.currentTarget.contains(e.relatedTarget) && setOver(false),
-      onDrop: (e) => { e.preventDefault(); setOver(false); choose(e.dataTransfer.files[0]); },
-    },
-    field: <input ref={input} type="file" accept={IMAGE_TYPES.join(',')} className="hidden" data-testid="file" aria-label="Choose a photo" onChange={(e) => { choose(e.target.files[0]); e.target.value = ''; }} />,
-  };
+  return useFileDrop(([file]) => choose(file));
 }
 
 /** A dashed outline that starts to move while a photo is held over it. Drawn as an SVG, because CSS borders cannot move. */
-const MovingDashes = ({ over }) => (
+export const MovingDashes = ({ over }) => (
   <svg className="pointer-events-none absolute inset-0 h-full w-full overflow-hidden" aria-hidden="true">
     <rect x="1.5" y="1.5" rx="12" className={`dashes ${over ? 'dashes-on' : ''}`} />
   </svg>

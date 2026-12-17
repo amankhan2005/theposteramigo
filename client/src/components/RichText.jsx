@@ -1,6 +1,12 @@
+import InlineText from './InlineText';
 import { Reveal } from './Motion';
 
-/** Renders the simple page markup: "## Heading", "- bullet", blank line = new paragraph. Never raw HTML. */
+const idOf = (text) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
+
+/** [[id, title], ...] of the headings, for a table of contents. */
+export const headingsOf = (text) => text.split('\n').filter((l) => l.trim().startsWith('## ')).map((l) => l.trim().slice(3)).map((t) => [idOf(t), t]);
+
+/** Renders the simple page markup: "## Heading", "- bullet", "[link](/page)", blank line = new paragraph. Never raw HTML. */
 export default function RichText({ text }) {
   const blocks = [];
   for (const raw of text.split('\n')) {
@@ -19,13 +25,13 @@ export default function RichText({ text }) {
     if (b.kind !== 'gap') sections.at(-1).push(b);
   }
   return (
-    <div className="max-w-[65ch] leading-relaxed">
+    <div className="max-w-[70ch] leading-relaxed [&>section:first-child>:first-child]:mt-0">
       {sections.map((section, n) => (
         <Reveal as="section" key={n} order={Math.min(n, 3)}>
           {section.map((b, i) => {
-            if (b.kind === 'h') return <h2 key={i} className="mb-2 mt-8 text-xl">{b.text}</h2>;
-            if (b.kind === 'ul') return <ul key={i} className="my-3 list-disc space-y-1.5 pl-5">{b.items.map((t) => <li key={t}>{t}</li>)}</ul>;
-            return <p key={i} className="my-3">{b.text}</p>;
+            if (b.kind === 'h') return <h2 key={i} id={idOf(b.text)} className="mb-2 mt-9 scroll-mt-24 text-xl">{b.text}</h2>;
+            if (b.kind === 'ul') return <ul key={i} className="my-3 list-disc space-y-1.5 pl-5">{b.items.map((t) => <li key={t}><InlineText text={t} /></li>)}</ul>;
+            return <p key={i} className="my-3"><InlineText text={b.text} /></p>;
           })}
         </Reveal>
       ))}

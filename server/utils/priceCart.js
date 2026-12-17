@@ -1,6 +1,7 @@
 import Product from '../models/Product.js';
 import Settings from '../models/Settings.js';
 import Upload from '../models/Upload.js';
+import { PACK, packProblem } from './polaroids.js';
 import { calculateTotals } from './pricing.js';
 import { DEFAULT_SIZE, kindOf, SIZE_KEYS, SIZES, SPLIT_SIZES } from './sizes.js';
 
@@ -11,16 +12,17 @@ import { DEFAULT_SIZE, kindOf, SIZE_KEYS, SIZES, SPLIT_SIZES } from './sizes.js'
 export async function priceCart(items) {
   const settings = await Settings.get();
   const productIds = items.filter((i) => !i.isCustom).map((i) => i.productId);
-  const uploadIds = items.filter((i) => i.isCustom).map((i) => i.customImage.public_id);
+  const uploadIds = items.filter((i) => i.isCustom).flatMap((i) => (i.size === PACK ? i.prints.map((p) => p.public_id) : i.customImage.public_id));
 
   const [products, uploads] = await Promise.all([
     productIds.length ? Product.find({ _id: { $in: productIds } }).lean() : [],
-    uploadIds.length ? Upload.find({ public_id: { $in: uploadIds }, kind: 'custom' }).lean() : [],
+    uploadIds.length ? Upload.find({ public_id: { $in: uploadIds }, kind: { $in: ['custom', 'polaroid'] } }).lean() : [],
   ]);
   const productById = new Map(products.map((p) => [String(p._id), p]));
   const uploadById = new Map(uploads.map((u) => [u.public_id, u]));
 
   const lines = items.map((item, index) => {
+    if (item.size === PACK) return packLine(item, index, uploadById, settings.polaroids);
     if (item.isCustom) {
       const upload = uploadById.get(item.customImage.public_id);
       const split = item.size === 'split';
@@ -65,6 +67,29 @@ export async function priceCart(items) {
     unavailable: lines.length - sellable.length,
     hasCustom: lines.some((l) => l.isCustom),
     ...calculateTotals(sellable, settings),
+  };
+}
+
+/** A pack of polaroids. The paper size goes into the order, so a later change in Settings does not touch it. */
+function packLine(item, index, uploads, settings) {
+  const { packSize, price, widthIn, heightIn, ratio, captions } = settings;
+  const reason = packProblem(item.prints, uploads, settings);
+  const photoOf = ({ url, public_id, private: isPrivate }) => ({ url, public_id, private: isPrivate });
+  return {
+    index,
+    isCustom: true,
+    kind: 'pack',
+    size: PACK,
+    qty: item.qty,
+    title: `Custom polaroids (${packSize})`,
+    image: uploads.get(item.prints[0].public_id)?.url || '',
+    price,
+    pack: reason ? undefined : {
+      count: packSize, widthIn, heightIn, ratio,
+      prints: item.prints.map(({ public_id, crop, filter, caption, copies }) => ({ photo: photoOf(uploads.get(public_id)), crop, filter, caption: captions ? caption : '', copies })),
+    },
+    available: !reason,
+    reason: reason ?? undefined,
   };
 }
 

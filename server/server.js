@@ -12,6 +12,8 @@ import { errorHandler, notFound } from './middleware/error.js';
 import { apiLimiter, sameOriginOnly } from './middleware/security.js';
 import routes from './routes/index.js';
 import { UPLOAD_DIR } from './utils/storage.js';
+import { startCleanup } from './utils/cleanup.js';
+import { mailReady } from './utils/mail.js';
 import { upgradeStore } from './utils/upgrade.js';
 
 assertEnv();
@@ -30,7 +32,7 @@ app.get('/share/product/:slug', shareProduct);
 app.post('/api/webhooks/razorpay', express.raw({ type: 'application/json', limit: '1mb' }), razorpayWebhook);
 
 app.use(cors({ origin: env.clientUrls, credentials: true }));
-app.use('/api', apiLimiter, sameOriginOnly, express.json({ limit: '200kb' }), cookieParser(), loadUser, routes);
+app.use('/api', apiLimiter, sameOriginOnly, express.json({ limit: '800kb' }), cookieParser(), loadUser, routes);
 
 // Without Cloudinary keys (development only) images are stored on disk.
 if (!env.cloudinaryReady) app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '1h' }));
@@ -43,8 +45,10 @@ await upgradeStore();
 const server = app.listen(env.port, () => {
   console.log(`API running on http://localhost:${env.port}`);
   if (!env.cloudinaryReady) console.warn('Cloudinary keys are not set: saving images to server/uploads (development only)');
+  if (!mailReady) console.warn(`Email is not set up: ${env.isProd ? 'no emails are sent' : 'emails are saved in server/outbox (development only)'}`);
   if (!env.razorpayReady) console.warn('Razorpay keys are not set: only Cash on Delivery is available');
 });
+startCleanup();
 server.on('error', (err) => {
   console.error(err.code === 'EADDRINUSE' ? `Port ${env.port} is already in use. Set PORT in .env.` : err);
   process.exit(1);

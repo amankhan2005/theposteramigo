@@ -84,3 +84,15 @@ export async function storePicture(buffer, folder, name) {
   await fs.writeFile(path.join(UPLOAD_DIR, folder, `${name}.jpg`), buffer);
   return { url: `/uploads/${folder}/${name}.jpg`, public_id: `local/${folder}/${name}.jpg` };
 }
+
+/** Moves a file into a folder. It never writes over another file, and it returns the new place. */
+export async function moveFile(file, folder) {
+  await fs.mkdir(folder, { recursive: true });
+  const { name, ext } = path.parse(file);
+  for (let n = 1; ; n++) {
+    const to = path.join(folder, n === 1 ? name + ext : `${name}-${n}${ext}`);
+    if (await fs.access(to).then(() => true, () => false)) continue; // never write over another file
+    await fs.rename(file, to);
+    return to;
+  }
+}

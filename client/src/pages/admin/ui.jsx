@@ -6,6 +6,7 @@ import { uploadImage } from '../../api/client';
 import { formatDateTime, rupees, STATUS_LABEL } from '../../utils/format';
 import { checkImageFile } from '../../utils/files';
 import { imageUrl } from '../../utils/image';
+import { PACK } from '../../utils/polaroid';
 
 export const Title = ({ children, action }) => (
   <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><h1 className="text-3xl">{children}</h1>{action}</div>
@@ -28,7 +29,8 @@ export function OrderRows({ orders }) {
             <span className="font-semibold">{o.orderNumber}</span>
             <span className="order-3 min-w-0 truncate text-sm text-ink-soft md:order-none">
               {o.shippingAddress.name}, {o.shippingAddress.city} · {formatDateTime(o.createdAt)}
-              {o.items.some((i) => i.isCustom) && <span className="ml-2 font-semibold text-ink">Custom</span>}
+              {o.items.some((i) => i.size === PACK) && <span className="ml-2 font-semibold text-ink">Polaroids</span>}
+              {o.items.some((i) => i.isCustom && i.size !== PACK) && <span className="ml-2 font-semibold text-ink">Custom</span>}
             </span>
             <span className="order-2 text-right font-semibold tabular-nums md:order-none">{rupees(o.total)}</span>
             <span className="order-5 hidden text-sm capitalize text-ink-soft md:order-none md:block">{paid(o)}</span>

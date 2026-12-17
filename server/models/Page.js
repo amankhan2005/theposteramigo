@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 
-export const PAGE_SLUGS = ['shipping', 'refunds', 'privacy', 'terms', 'contact'];
+export const PAGE_SLUGS = ['shipping', 'refunds', 'privacy', 'terms', 'contact', 'about'];
 
 // Body uses a tiny markup: "## Heading", "- bullet", and blank lines between paragraphs.
 const pageSchema = new mongoose.Schema(

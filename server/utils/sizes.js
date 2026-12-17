@@ -1,5 +1,7 @@
+import { PACK } from './polaroids.js';
+
 /**
- * The only sizes the shop sells. Every single poster and every customer photo comes in all four.
+ * The only poster sizes the shop sells. Every single poster and every customer photo comes in all four.
  * Prices are in Admin > Settings. Keep in step with SIZES in client/src/config/mockup.js.
  */
 export const SIZES = {
@@ -17,5 +19,5 @@ export const SPLIT_SIZES = ['split', 'split-a3', 'split-13x19'];
 /** What a cart line can be. */
 export const LINE_SIZES = [...SIZE_KEYS, ...SPLIT_SIZES];
 
-/** Single posters and split sets have their own combo offers. */
-export const kindOf = (size) => (SPLIT_SIZES.includes(size) ? 'split' : 'single');
+/** Single posters and split sets have their own combo offers. Polaroid packs never have one. */
+export const kindOf = (size) => (size === PACK ? 'pack' : SPLIT_SIZES.includes(size) ? 'split' : 'single');

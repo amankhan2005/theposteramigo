@@ -2,7 +2,10 @@ import mongoose from 'mongoose';
 import { LINE_SIZES } from '../utils/sizes.js';
 
 /** Raised when stored settings need a one-off change. See utils/upgrade.js. */
-export const SETTINGS_VERSION = 4;
+export const SETTINGS_VERSION = 5;
+
+const days = (value) => ({ type: Number, default: value, min: 0 });
+const email = (subject, body) => ({ on: { type: Boolean, default: false }, subject: { type: String, default: subject }, body: { type: String, default: body } });
 
 const settingsSchema = new mongoose.Schema(
   {
@@ -45,6 +48,39 @@ const settingsSchema = new mongoose.Schema(
     paper: { type: String, default: '' }, // shown on the product page when filled in
     announcementText: { type: String, default: 'Free delivery across India · Minimum order {{minimum order}}' },
     contactEmail: { type: String, default: 'hello@theposteramigo.shop' },
+    replyTime: { type: String, default: 'Monday to Saturday, 10 am to 7 pm' }, // shown next to the contact buttons
+    // Working days. Empty = not promised anywhere on the site
+    delivery: {
+      dispatchMin: days(2), dispatchMax: days(4),
+      travelMin: days(4), travelMax: days(8),
+      customExtra: days(1), // we check every customer photo before printing
+    },
+    // Packs of the customer's own photos. Orders already placed keep the size they were ordered in.
+    polaroids: {
+      packSize: { type: Number, default: 40, min: 1 },
+      price: { type: Number, default: 189, min: 1 },
+      widthIn: { type: Number, default: 3.5 },
+      heightIn: { type: Number, default: 4.2 },
+      ratio: { type: Number, default: 1 }, // of the photo: width divided by height
+      captions: { type: Boolean, default: true },
+      captionMax: { type: Number, default: 25 },
+    },
+    homeSections: [{ _id: false, key: String, visible: Boolean }], // empty = the order in utils/homeLayout.js
+    collab: {
+      perks: {
+        type: [{ _id: false, title: String, text: String }],
+        default: [
+          { title: 'Posters for your setup', text: 'Pick designs that suit your room and your content.' },
+          { title: 'Your own discount code for followers', text: 'Share it in your posts, reels and bio.' },
+          { title: 'Get featured on our Instagram', text: 'We share your setup with our followers.' },
+          { title: 'Early access to new drops', text: 'See new designs before they reach the shop.' },
+        ],
+      },
+      replyDays: { type: Number, default: 7, min: 1 }, // working days
+      alertEmail: { type: String, default: '' }, // who hears about a new application. Empty = the contact email
+      approved: email('You are in, {{first name}}', 'Hi {{first name}},\n\nGood news: we would love to work with you. We will message you on WhatsApp or email with the next steps.\n\nThe Poster Amigo'),
+      rejected: email('About your collab application', 'Hi {{first name}},\n\nThank you for applying and for the time you put into it. We cannot take this one forward right now.\n\nYou are welcome to apply again later.\n\nThe Poster Amigo'),
+    },
   },
   { timestamps: true }
 );

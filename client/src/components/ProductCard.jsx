@@ -15,8 +15,9 @@ const SIZES = '(min-width: 1024px) 300px, (min-width: 768px) 31vw, 46vw';
 /**
  * One poster or split set, hanging on the wall. The sizes and prices come with the product from the server.
  * Picking a size changes the poster on the wall and the price. panel gives it a white card, for black sections.
+ * fresh marks posters of the last 30 days with a yellow "New".
  */
-export default function ProductCard({ product, sizes = SIZES, eager = false, panel = false, startSize }) {
+export default function ProductCard({ product, sizes = SIZES, eager = false, panel = false, fresh = false, startSize }) {
   const { add } = useCart();
   const { options = [], title, slug } = product;
   const [size, setSize] = useState(() => (options.find((o) => sheetOf(o.size) === SIZE_INFO[startSize]) || firstOption(options))?.size);
@@ -42,7 +43,10 @@ export default function ProductCard({ product, sizes = SIZES, eager = false, pan
         <span className="pointer-events-none absolute inset-0 hidden items-center justify-center bg-surface opacity-0 transition-opacity duration-300 lg:flex lg:group-hover:opacity-100" aria-hidden="true">
           <Poster src={src} size={split ? 'split' : 'a4'} alt="" sizes="260px" gap="2%" className={`scale-95 transition-transform duration-[400ms] lg:group-hover:scale-100 ${split ? '!w-[90%]' : '!w-[78%]'}`} />
         </span>
-        {option?.compareAt && <span className="absolute left-2.5 top-2.5 rounded-full bg-ink px-3 py-1 text-xs font-bold text-white">Sale</span>}
+        <span className="absolute left-2.5 top-2.5 flex gap-1.5 text-xs font-bold">
+          {fresh && product.isNew && <span className="rounded-full bg-brand px-3 py-1 text-ink">New</span>}
+          {option?.compareAt && <span className="rounded-full bg-ink px-3 py-1 text-white">Sale</span>}
+        </span>
       </Link>
 
       <div className={`flex flex-1 flex-col ${panel ? 'px-1 pt-3' : 'pt-3.5'}`}>
@@ -50,11 +54,11 @@ export default function ProductCard({ product, sizes = SIZES, eager = false, pan
           <Link to={`/product/${slug}`} title={title} className="line-clamp-2 underline-offset-4 hover:underline">{title}</Link>
         </h3>
         {split && <p className="mt-1 text-sm text-ink-soft">Set of 3 panels</p>}
-        <div className="mt-auto pt-2.5">
+        <div className="buy mt-auto pt-2.5">
           <Price option={option} className="text-lg" oldClass="text-base" />
           <div className="mt-2.5"><SizeRow small options={options} value={size} onChange={setSize} onMore={() => setSheet(true)} /></div>
           <button type="button" onClick={addToCart} disabled={soldOut} className="btn-dark mt-2.5 w-full !gap-1.5 whitespace-nowrap !px-2 text-sm sm:text-base">
-            {soldOut ? 'Sold out' : added ? <><Check size={20} className="animate-pop" aria-hidden="true" /> Added</> : <span>Add to cart · <CountUp value={option.price} /></span>}
+            {soldOut ? 'Sold out' : added ? <><Check size={20} className="animate-pop" aria-hidden="true" /> Added</> : <span>Add <span className="not-narrow">to cart </span>· <CountUp value={option.price} /></span>}
             <span className="sr-only">: {title}{option && `, ${sizeLabel({ size })}`}</span>
           </button>
         </div>

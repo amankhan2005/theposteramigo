@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import { ORDER_STATUSES } from '../models/Order.js';
+import { CONTENT_TYPES, CREATOR_STATUSES, FOLLOWERS, PLATFORMS } from '../models/CreatorApplication.js';
+import { FAQ_TOPICS } from '../models/Faq.js';
 import { VIBES } from './analyse.js';
+import { SECTION_KEYS } from './homeLayout.js';
+import { CAPTION_LETTERS, FILTERS, PACK } from './polaroids.js';
+import { profileLink } from './profileLink.js';
 import { LINE_SIZES, SIZE_KEYS } from './sizes.js';
 
 export const STATES = [
@@ -52,17 +57,34 @@ const crop = z
   })
   .refine((c) => c.x + c.w <= 1.001 && c.y + c.h <= 1.001, 'Invalid crop');
 
+/** One photo of a polaroid pack. copies is how many times it is printed. */
+const print = z.object({
+  public_id: z.string().min(1).max(300),
+  crop,
+  filter: z.enum(FILTERS).default('original'),
+  caption: z.string().trim().max(120).regex(CAPTION_LETTERS, 'Captions can use English or Hindi letters').default(''),
+  copies: z.number().int().min(1).max(200),
+});
+
 const cartItem = z
   .object({
     productId: objectId.optional(),
-    size: z.enum(LINE_SIZES, { error: 'Choose one of our poster sizes' }),
+    size: z.enum([...LINE_SIZES, PACK], { error: 'Choose one of our poster sizes' }),
+    prints: z.array(print).min(1).max(200).optional(),
     isCustom: z.boolean().default(false),
     customImage: z.object({ public_id: z.string().min(1).max(300) }).optional(),
     crop: crop.optional(),
     qty: z.number().int().min(1).max(50, 'The most you can order of one poster is 50'),
   })
-  .refine((i) => (i.isCustom ? i.customImage : i.productId), 'Invalid cart item');
+  .refine((i) => (i.size === PACK ? i.isCustom && i.prints : i.isCustom ? i.customImage : i.productId), 'Invalid cart item');
 const items = z.array(cartItem).max(50, 'Your cart has too many different items');
+
+const choose = (list, message) => z.enum(list, { error: message });
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().catch(undefined);
+/** A number of working days that can be left empty: then the site promises nothing. */
+const workingDays = z.union([z.null(), z.literal('').transform(() => null), z.coerce.number().int().min(0).max(90)]);
+const from = (low, high, message) => [(d) => d[low] === null || d[high] === null || d[low] <= d[high], { message, path: [high] }];
+const statusEmail = z.object({ on: z.boolean(), subject: text('Subject', 150), body: text('Email text', 4000) });
 
 export const schemas = {
   id: z.object({ id: objectId }),
@@ -87,6 +109,7 @@ export const schemas = {
     vibe: z.enum(VIBES).optional().catch(undefined),
     size: z.enum(SIZE_KEYS).optional().catch(undefined),
     search: z.string().trim().max(80).optional(),
+    fresh: z.literal('true').optional().catch(undefined), // published in the last 30 days
     sort: z.enum(['featured', 'newest', 'price_asc', 'price_desc']).catch('featured'),
     bestSeller: z.literal('true').optional().catch(undefined),
     page,
@@ -121,6 +144,52 @@ export const schemas = {
     comment: text('Review', 1000),
     image: z.object({ public_id: z.string().min(1).max(300) }).optional(),
   }),
+
+  creator: z.object({
+    name: text('Full name', 80),
+    email,
+    phone,
+    city: text('City', 80),
+    platform: choose(PLATFORMS, 'Choose your main platform'),
+    profile: text('Profile link', 300),
+    followers: choose(FOLLOWERS, 'Choose a range'),
+    others: z.array(z.object({ platform: choose(PLATFORMS, 'Choose a platform'), profile: text('Link', 300), followers: choose(FOLLOWERS, 'Choose a range') })).max(6, 'Add up to 6 other platforms').default([]),
+    averageViews: z.string().trim().max(40, 'Keep this short').default(''),
+    contentTypes: z.array(z.enum(CONTENT_TYPES)).min(1, 'Choose at least one').transform((t) => [...new Set(t)]),
+    idea: z.string().trim().max(500, 'Use up to 500 characters').default(''),
+    agree: z.literal(true, { error: 'Please tick this box to apply' }),
+    website: z.string().max(300).default(''), // the trap for robots
+    sourcePage: z.string().trim().max(200).default(''),
+  }).transform((a, ctx) => {
+    const link = (platform, value, path) => {
+      const { url, problem } = profileLink(platform, value);
+      if (problem) ctx.addIssue({ code: 'custom', path, message: problem });
+      return url;
+    };
+    return { ...a, profile: link(a.platform, a.profile, ['profile']), others: a.others.map((o, i) => ({ ...o, profile: link(o.platform, o.profile, ['others', i, 'profile']) })) };
+  }),
+
+  creatorQuery: z.object({
+    search: z.string().trim().max(80).optional(),
+    status: z.enum(CREATOR_STATUSES).optional().catch(undefined),
+    platform: z.enum(PLATFORMS).optional().catch(undefined),
+    followers: z.enum(FOLLOWERS).optional().catch(undefined),
+    from: day, to: day,
+    page,
+    limit: z.coerce.number().int().min(1).max(100).catch(25),
+  }),
+  creatorStatus: z.object({ status: z.enum(CREATOR_STATUSES) }),
+  creatorNote: z.object({ text: text('Note', 1000) }),
+  adminFaq: z.object({
+    topic: z.enum(FAQ_TOPICS.map((t) => t.key), { error: 'Choose a topic' }),
+    question: text('Question', 160),
+    answer: text('Answer', 2000),
+    showOnHome: z.boolean().default(true),
+  }),
+  adminFaqOrder: z.object({ topic: z.enum(FAQ_TOPICS.map((t) => t.key)), ids: z.array(objectId).min(1).max(200) }),
+  adminSample: z.object({ alt: z.string().trim().max(120).optional(), isHidden: z.boolean().optional(), framed: z.boolean().optional() }),
+  packLine: z.object({ id: objectId, line: z.coerce.number().int().min(0).max(99) }),
+  adminHomeLayout: z.object({ sections: z.array(z.object({ key: z.enum(SECTION_KEYS), visible: z.boolean() })).max(50) }),
 
   adminProduct: z.object({
     title: text('Title', 120),
@@ -201,6 +270,26 @@ export const schemas = {
     minOrder: rupees('Minimum order').min(0).max(100000),
     announcementText: z.string().trim().max(160),
     contactEmail: email,
+    replyTime: z.string().trim().max(80, 'Reply time is too long').default(''),
+    delivery: z.object({ dispatchMin: workingDays, dispatchMax: workingDays, travelMin: workingDays, travelMax: workingDays, customExtra: workingDays })
+      .refine(...from('dispatchMin', 'dispatchMax', 'Dispatch: the second number must be the larger one'))
+      .refine(...from('travelMin', 'travelMax', 'Delivery: the second number must be the larger one')),
+    polaroids: z.object({
+      packSize: z.coerce.number().int().min(1, 'Pack size must be 1 or more').max(200),
+      price: rupees('Pack price').min(1),
+      widthIn: z.coerce.number().min(1, 'Polaroid width must be 1 inch or more').max(7.8, 'The polaroid does not fit on an A4 sheet'),
+      heightIn: z.coerce.number().min(1, 'Polaroid height must be 1 inch or more').max(11.2, 'The polaroid does not fit on an A4 sheet'),
+      ratio: z.coerce.number().min(0.5, 'Choose a shape for the photo').max(2, 'Choose a shape for the photo'),
+      captions: z.boolean(),
+      captionMax: z.coerce.number().int().min(1).max(60, 'Captions can have up to 60 characters'),
+    }),
+    collab: z.object({
+      perks: z.array(z.object({ title: text('Title', 60), text: z.string().trim().max(160).default('') })).min(1, 'Keep at least one').max(4, 'Show up to 4'),
+      replyDays: z.coerce.number().int().min(1, 'Reply time must be 1 day or more').max(60),
+      alertEmail: email.or(z.literal('')).default(''),
+      approved: statusEmail,
+      rejected: statusEmail,
+    }),
   }),
   adminReview: z.object({ isApproved: z.boolean() }),
   adminPage: z.object({ title: text('Title', 120), body: z.string().max(30000) }),

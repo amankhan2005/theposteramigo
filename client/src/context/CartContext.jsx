@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import api from '../api/client';
 import { DEFAULT_SIZE } from '../config/mockup';
 import { flyToCart } from '../utils/flyToCart';
+import { PACK } from '../utils/polaroid';
 import { firstOption } from '../utils/sizes';
 
 const CartContext = createContext(null);
@@ -10,23 +11,23 @@ export const useCart = () => useContext(CartContext);
 const STORAGE_KEY = 'tpa_cart';
 export const MAX_QTY = 50;
 
-const keyOf = ({ isCustom, customImage, crop, productId, size }) =>
-  isCustom ? `custom:${size}:${customImage.public_id}:${crop ? [crop.x, crop.y, crop.w, crop.rotate] : ''}` : `${productId}:${size}`;
+const keyOf = ({ isCustom, customImage, crop, productId, size, packId }) =>
+  size === PACK ? `pack:${packId}` : isCustom ? `custom:${size}:${customImage.public_id}:${crop ? [crop.x, crop.y, crop.w, crop.rotate] : ''}` : `${productId}:${size}`;
 
 // Carts saved before there were sizes have a type ("a4" or "split") and no size
 const read = () => {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
     if (!Array.isArray(saved)) return [];
-    return saved.filter((i) => i?.qty > 0 && (i.productId || i.customImage)).map((i) => (i.size ? i : { ...i, size: i.type || DEFAULT_SIZE })).map((i) => ({ ...i, key: keyOf(i) }));
+    return saved.filter((i) => i?.qty > 0 && (i.productId || i.customImage || i.photos?.length)).map((i) => (i.size ? i : { ...i, size: i.type || DEFAULT_SIZE })).map((i) => ({ ...i, key: keyOf(i) }));
   } catch {
     return [];
   }
 };
 
 /** What the server needs to price an item. Prices are left out on purpose: the server sets them. */
-export const toServerItem = ({ productId, size, isCustom, customImage, crop, qty }) =>
-  isCustom ? { isCustom: true, size, qty, crop: crop || undefined, customImage: { public_id: customImage.public_id } } : { productId, size, qty };
+export const toServerItem = ({ productId, size, isCustom, customImage, crop, qty, photos }) =>
+  size === PACK ? { isCustom: true, size, qty, prints: photos.map((p) => ({ public_id: p.public_id, crop: p.crop, filter: p.filter, caption: p.caption, copies: p.copies })) } : isCustom ? { isCustom: true, size, qty, crop: crop || undefined, customImage: { public_id: customImage.public_id } } : { productId, size, qty };
 
 export function CartProvider({ children }) {
   const [items, setItems] = useState(read);
@@ -81,6 +82,12 @@ export function CartProvider({ children }) {
     // from: the pressed button. The poster flies to the cart first, then the cart opens.
     flyToCart(from).then(() => open && setDrawerOpen(true));
   }, []);
+  /** Put an edited polaroid pack back in its place, or add it when it is no longer there. */
+  const savePack = useCallback((item) => {
+    const key = keyOf(item);
+    setItems((list) => (list.some((i) => i.key === key) ? list.map((i) => (i.key === key ? { ...item, key, qty: i.qty } : i)) : [...list, { ...item, key }]));
+    setDrawerOpen(true);
+  }, []);
   const setQty = useCallback(
     (key, qty) => setItems((list) => list.map((i) => (i.key === key ? { ...i, qty: Math.max(1, Math.min(MAX_QTY, qty)) } : i))),
     []
@@ -91,14 +98,14 @@ export function CartProvider({ children }) {
 
   const value = useMemo(
     () => ({
-      items, add, setQty, remove, clear, reprice,
+      items, add, savePack, setQty, remove, clear, reprice,
       count: items.reduce((n, i) => n + i.qty, 0),
       // Something in the cart can only be paid for online
       hasCustom: items.some((i) => i.isCustom),
       totals: pricing.totals, pricing: pricing.loading, priceError: pricing.error,
       drawerOpen, setDrawerOpen,
     }),
-    [items, add, setQty, remove, clear, reprice, pricing, drawerOpen]
+    [items, add, savePack, setQty, remove, clear, reprice, pricing, drawerOpen]
   );
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

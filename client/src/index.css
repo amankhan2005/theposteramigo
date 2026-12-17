@@ -5,6 +5,11 @@
 /* Phones without Impact or Arial Narrow: a narrowed system font, so headings keep their size while Anton loads */
 @font-face { font-family: 'Anton Fallback'; src: local('Roboto Condensed Bold'), local('Roboto Bold'), local('Arial Bold'); size-adjust: 78%; }
 
+/* Polaroid captions only: a handwriting font with English and Hindi letters. Loaded when a caption is on the page.
+   The print sheets use the same font (server/assets), so captions print exactly as they look. */
+@font-face { font-family: 'Kalam'; src: url('./assets/fonts/kalam-latin-400-normal.woff2') format('woff2'); font-display: swap; unicode-range: U+0000-00FF, U+2000-206F, U+20AC; }
+@font-face { font-family: 'Kalam'; src: url('./assets/fonts/kalam-devanagari-400-normal.woff2') format('woff2'); font-display: swap; unicode-range: U+0900-097F, U+200C-200D, U+20B9; }
+
 @layer base {
   html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
   body { @apply bg-white font-sans text-base text-ink antialiased; }
@@ -54,6 +59,7 @@
   @media (max-width: 1023.9px) {
     .has-bar .site { padding-bottom: 5rem; }
     .has-bar .chat { bottom: 5.75rem; }
+    .has-tall-bar .site { padding-bottom: 8.75rem; }
   }
   .range { @apply h-11 cursor-pointer appearance-none bg-transparent; }
   .range::-webkit-slider-runnable-track { @apply h-1 rounded-full; background: color-mix(in srgb, currentColor 45%, transparent); }
@@ -71,6 +77,9 @@
     .pills .from-wide { display: flex; }
     .pills .only-medium { display: none; }
   }
+  /* The button of a very narrow card says "Add" instead of "Add to cart" */
+  .buy { container-type: inline-size; }
+  @container (max-width: 150px) { .buy .not-narrow { display: none; } }
   .size-box { container-type: size; }
   /* Photo drop zone: the dashes run while a photo is held over it */
   .dashes { width: calc(100% - 3px); height: calc(100% - 3px); fill: none; stroke: theme('colors.ink.DEFAULT'); stroke-opacity: .35; stroke-width: 2; stroke-dasharray: 10 8; transition: stroke-opacity .2s; }

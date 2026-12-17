@@ -16,24 +16,13 @@ import { uniqueSlug } from '../utils/misc.js';
 import { ensureStructure } from '../utils/structure.js';
 import { upgradeStore } from '../utils/upgrade.js';
 import { newPosters } from './new-posters.js';
-import { findPosterFolder, storePicture, toA4 } from './pictures.js';
+import { findPosterFolder, moveFile, storePicture, toA4 } from './pictures.js';
 
 const STAY = process.argv.includes('--stay');
 const PICTURE = /\.(jpe?g|png|webp|avif)$/i;
 const SAME = 6; // of 64 bits
 
 const readable = (name) => name.replace(/\.\w+$/, '').replace(/[^\p{L}\p{N}' -]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
-
-async function move(file, folder) {
-  await fs.mkdir(folder, { recursive: true });
-  const { name, ext } = path.parse(file);
-  for (let n = 1; ; n++) {
-    const to = path.join(folder, n === 1 ? name + ext : `${name}-${n}${ext}`);
-    if (await fs.access(to).then(() => true, () => false)) continue; // never write over another file
-    await fs.rename(file, to);
-    return to;
-  }
-}
 
 /** On a new computer the files have already been moved, so look in both places. */
 async function findFiles(root) {
@@ -73,7 +62,7 @@ try {
       const sameFile = twin.review?.fileName === fileName;
       if (sameFile) count.known++;
       else count.duplicates.push(`${fileName}  is the same picture as  "${twin.title}"`);
-      if (isNew(file) && !STAY) log.push({ from: fileName, to: path.relative(root, await move(file, path.join(root, 'imported', sameFile ? category.slug : 'duplicates'))) });
+      if (isNew(file) && !STAY) log.push({ from: fileName, to: path.relative(root, await moveFile(file, path.join(root, 'imported', sameFile ? category.slug : 'duplicates'))) });
       continue;
     }
 
@@ -96,7 +85,7 @@ try {
     if (category.slug === 'uncategorised') count.unsorted++;
     if (entry.unsure) count.unsure++;
     if (info.quality.level === 'low') count.low++;
-    if (isNew(file) && !STAY) log.push({ from: fileName, to: path.relative(root, await move(file, path.join(root, 'imported', category.slug))) });
+    if (isNew(file) && !STAY) log.push({ from: fileName, to: path.relative(root, await moveFile(file, path.join(root, 'imported', category.slug))) });
   }
 
   if (log.length) {

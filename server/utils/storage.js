@@ -12,10 +12,18 @@ const signed = (publicId, transformation) =>
 /** A small copy of a private photo, for the cart and the order page. The signature only opens this size. */
 export const previewUrl = (publicId) => signed(publicId, [{ width: 960, height: 960, crop: 'limit' }, { quality: 'auto', fetch_format: 'auto' }]);
 
+/** The customer's original file. */
+export async function readOriginal({ public_id: id, private: isPrivate }) {
+  if (id.startsWith('local/')) return fs.readFile(localFile(id));
+  const res = await fetch(isPrivate ? signed(id) : cloudinary.url(id, { secure: true }));
+  if (!res.ok) throw new Error(`Could not open photo ${id}: ${res.status}`);
+  return Buffer.from(await res.arrayBuffer());
+}
+
 /** For the admin: the customer's original, and the same photo turned and cropped the way they chose, at full quality. */
 export function printFiles({ customImage, crop }) {
   if (!customImage?.url) return undefined;
-  if (customImage.public_id.startsWith('local/') || !env.cloudinaryReady) return { original: customImage.url };
+  if (customImage.public_id.startsWith('local/') || !env.cloudinaryReady) return { original: customImage.url.replace(/[^/]+$/, path.basename(customImage.public_id)) };
   const link = (steps) =>
     customImage.private ? signed(customImage.public_id, steps) : cloudinary.url(customImage.public_id, { secure: true, transformation: steps });
   const files = { original: link([{ flags: 'attachment' }]) };
@@ -31,17 +39,28 @@ export function printFiles({ customImage, crop }) {
   return files;
 }
 
-/** Delete an image from wherever it lives. Never throws: a leftover file must not fail the request. */
-export async function deleteImage(publicId) {
-  if (!publicId) return;
+const localFile = (publicId) => {
+  const file = path.resolve(UPLOAD_DIR, publicId.slice('local/'.length));
+  if (!file.startsWith(UPLOAD_DIR + path.sep)) throw new Error('Outside the uploads folder');
+  return file;
+};
+/** Without Cloudinary, phones get this small copy of a large photo. */
+export const smallCopy = (name) => name.replace(/\.\w+$/, '-small.jpg');
+
+/** Delete an image from wherever it lives. Never throws: a leftover file must not fail the request. Says whether it is gone. */
+export async function deleteImage(publicId, { isPrivate = false } = {}) {
+  if (!publicId) return true;
   try {
     if (publicId.startsWith('local/')) {
-      const file = path.resolve(UPLOAD_DIR, publicId.slice('local/'.length));
-      if (file.startsWith(UPLOAD_DIR + path.sep)) await fs.rm(file, { force: true });
-    } else if (env.cloudinaryReady) {
-      await cloudinary.uploader.destroy(publicId, { invalidate: true });
+      await fs.rm(localFile(publicId), { force: true });
+      await fs.rm(smallCopy(localFile(publicId)), { force: true });
+      return true;
     }
+    if (!env.cloudinaryReady) return false;
+    const { result } = await cloudinary.uploader.destroy(publicId, { invalidate: true, type: isPrivate ? 'authenticated' : 'upload' });
+    return ['ok', 'not found'].includes(result);
   } catch (err) {
     console.error(`Could not delete image ${publicId}:`, err.message);
+    return false;
   }
 }

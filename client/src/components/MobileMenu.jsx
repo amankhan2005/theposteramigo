@@ -56,7 +56,7 @@ export default function MobileMenu({ onClose, user }) {
     if (q) navigate(`/shop?search=${encodeURIComponent(q)}`);
     onClose();
   };
-  const pages = [...(hasSplits ? [['/split-posters', 'Split Posters']] : []), ['/custom-print', 'Custom Print'], ['/track-order', 'Track Order'], ['/account', user ? 'Account' : 'Log in'], ['/contact', 'Contact']];
+  const pages = [...(hasSplits ? [['/split-posters', 'Split Posters']] : []), ['/custom-print', 'Custom Print'], ['/polaroids', 'Polaroids'], ['/collab', 'Creator collab'], ['/track-order', 'Track Order'], ['/account', user ? 'Account' : 'Log in'], ['/faq', 'FAQ'], ['/contact', 'Contact']];
   const underline = (on) => `border-b-[3px] ${on ? 'border-brand font-semibold' : 'border-transparent'}`;
 
   return (
@@ -74,7 +74,7 @@ export default function MobileMenu({ onClose, user }) {
           <h2 className="text-sm font-medium text-ink-soft">Shop by collection</h2>
           <ul className="mt-2">
             {collections.map((c) => <Shelf key={c.slug} collection={c} open={open === c.slug} onToggle={() => setOpen(open === c.slug ? null : c.slug)} onClose={onClose} />)}
-            <li><NavLink to="/shop" onClick={onClose} className="inline-block py-3">{({ isActive }) => <span className={isActive ? underline(true) : 'link'}>Shop all posters</span>}</NavLink></li>
+            <li className="flex gap-6">{[['/new', 'New posters'], ['/shop', 'All posters']].map(([to, label]) => <NavLink key={to} to={to} onClick={onClose} className="py-3">{({ isActive }) => <span className={isActive ? underline(true) : 'link'}>{label}</span>}</NavLink>)}</li>
           </ul>
           <ul className="mt-3 border-t border-line pt-3">
             {pages.map(([to, label]) => (

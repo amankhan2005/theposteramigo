@@ -23,6 +23,3 @@ export const INSTAGRAM = 'https://www.instagram.com/theposteramigo/';
 
 export const whatsappLink = (number, text) =>
   number ? `https://wa.me/${number}${text ? `?text=${encodeURIComponent(text)}` : ''}` : null;
-
-/** Replaces {{minimum order}} in the announcement bar and the policy pages with the live amount. */
-export const fillIn = (text, { minOrder }) => text.replaceAll('{{minimum order}}', rupees(minOrder));

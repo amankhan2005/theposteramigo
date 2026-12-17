@@ -5,8 +5,9 @@ import { INSTAGRAM, whatsappLink } from '../utils/format';
 import Logo from './Logo';
 import { InstagramIcon, WhatsAppIcon } from './BrandIcons';
 
-const SHOP = [['/shop', 'All posters'], ['/split-posters', 'Split posters'], ['/custom-print', 'Custom print'], ['/track-order', 'Track order'], ['/account', 'My account']];
-const HELP = [['/contact', 'Contact us'], ['/policies/shipping', 'Shipping'], ['/policies/refunds', 'Refunds & cancellation'], ['/policies/privacy', 'Privacy'], ['/policies/terms', 'Terms']];
+const SHOP = [['/new', 'New posters'], ['/shop', 'All posters'], ['/split-posters', 'Split posters'], ['/custom-print', 'Custom print'], ['/polaroids', 'Custom polaroids'], ['/collab', 'Creator collab']];
+const HELP = [['/faq', 'FAQ'], ['/track-order', 'Track order'], ['/account', 'My account'], ['/contact', 'Contact us'], ['/about', 'About us']];
+const POLICIES = [['/policies/shipping', 'Shipping'], ['/policies/refunds', 'Refunds & cancellation'], ['/policies/privacy', 'Privacy'], ['/policies/terms', 'Terms']];
 
 const Links = ({ title, links }) => (
   <nav aria-label={title}>
@@ -23,13 +24,14 @@ export default function Footer() {
   const contact = 'flex items-center gap-2.5 py-1.5 hover:text-brand';
   return (
     <footer className="on-dark bg-ink text-mist">
-      <div className="wrap grid grid-cols-2 gap-x-6 gap-y-10 py-12 md:grid-cols-[1.1fr_.9fr_.9fr_auto] lg:grid-cols-[1.6fr_1fr_1fr_1.3fr] md:py-16">
-        <div className="col-span-2 md:col-span-1">
+      <div className="wrap grid grid-cols-2 gap-x-6 gap-y-10 py-12 md:grid-cols-4 lg:grid-cols-[1.5fr_1fr_1fr_1fr_1.3fr] md:py-16">
+        <div className="col-span-2 md:col-span-4 lg:col-span-1">
           <Logo variant="light" loading="lazy" className="h-20" />
         </div>
         <Links title="Shop" links={SHOP.filter(([to]) => hasSplits || to !== '/split-posters')} />
         <Links title="Help" links={HELP} />
-        <div className="col-span-2 md:col-span-1">
+        <Links title="Policies" links={POLICIES} />
+        <div className="max-md:col-span-2">
           <h2 className="text-sm font-bold text-white">Say hello</h2>
           <div className="mt-2 text-[.95rem]">
             <a href={INSTAGRAM} target="_blank" rel="noreferrer" className={contact}><InstagramIcon size={20} /> @theposteramigo</a>

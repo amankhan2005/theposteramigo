@@ -8,7 +8,7 @@ const uploadSchema = new mongoose.Schema(
   {
     url: { type: String, required: true },
     public_id: { type: String, required: true, unique: true },
-    kind: { type: String, enum: ['custom', 'review'], required: true },
+    kind: { type: String, enum: ['custom', 'polaroid', 'review'], required: true },
     private: { type: Boolean, default: false }, // needs a signed link to open
     bytes: Number,
   },

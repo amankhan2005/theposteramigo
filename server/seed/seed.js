@@ -6,12 +6,14 @@ import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import { connectDB } from '../config/db.js';
 import { assertEnv } from '../config/env.js';
+import Faq from '../models/Faq.js';
 import Page from '../models/Page.js';
 import Settings from '../models/Settings.js';
 import User from '../models/User.js';
 import { ensureStructure } from '../utils/structure.js';
 import { upgradeStore } from '../utils/upgrade.js';
 import { pages } from './data.js';
+import { faqs } from './faqs.js';
 
 const adminOnly = process.argv.includes('--admin-only');
 
@@ -20,7 +22,8 @@ async function seedStore() {
   await Settings.get();
   await ensureStructure();
   for (const page of pages) await Page.updateOne({ slug: page.slug }, { $setOnInsert: page }, { upsert: true });
-  console.log('Settings, collections and policy pages ready');
+  if (!(await Faq.exists({}))) await Faq.insertMany(faqs);
+  console.log('Settings, collections, questions and policy pages ready');
 }
 
 async function seedAdmin() {

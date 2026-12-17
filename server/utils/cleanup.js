@@ -1,0 +1,44 @@
+import Order, { CONFIRMED } from '../models/Order.js';
+import Upload from '../models/Upload.js';
+import { deleteImage } from './storage.js';
+
+const DAY = 24 * 3600 * 1000;
+/** Days that customers' own photos are kept. The privacy policy and the FAQ show these numbers. */
+export const KEEP_PHOTOS = { unordered: 7, finished: 60 };
+
+const photosIn = (order) => order.items.flatMap((i) => [i.customImage?.public_id, ...(i.pack?.prints || []).map((p) => p.photo?.public_id)]).filter(Boolean);
+
+/**
+ * Deletes photos that were uploaded but never ordered, and the photos of orders that were delivered or cancelled long ago.
+ * A photo that any other order still needs is kept.
+ */
+export async function cleanPhotos(now = Date.now()) {
+  const ago = (days) => new Date(now - days * DAY);
+  const orders = await Order.find({ 'items.isCustom': true, photosRemovedAt: null })
+    .select('items.customImage items.pack.prints.photo orderStatus paymentMethod paymentStatus closedAt updatedAt createdAt')
+    .lean();
+  const confirmed = new Set((await Order.find({ 'items.isCustom': true, ...CONFIRMED }).distinct('_id')).map(String));
+  const isOpen = (o) => {
+    if (!confirmed.has(String(o._id))) return o.createdAt > ago(KEEP_PHOTOS.unordered); // an online payment that was never finished
+    return !['delivered', 'cancelled'].includes(o.orderStatus) || (o.closedAt || o.updatedAt) > ago(KEEP_PHOTOS.finished);
+  };
+  const needed = new Set(orders.filter(isOpen).flatMap(photosIn));
+
+  let removed = 0;
+  const old = Upload.find({ kind: { $in: ['custom', 'polaroid'] }, createdAt: { $lt: ago(KEEP_PHOTOS.unordered) } }).lean().cursor();
+  for await (const photo of old) {
+    if (needed.has(photo.public_id) || !(await deleteImage(photo.public_id, { isPrivate: photo.private }))) continue;
+    await Upload.deleteOne({ _id: photo._id });
+    removed++;
+  }
+  const done = orders.filter((o) => !isOpen(o)).map((o) => o._id);
+  if (done.length) await Order.updateMany({ _id: { $in: done } }, { photosRemovedAt: new Date(now) }, { timestamps: false });
+  return removed;
+}
+
+/** Once when the API starts, then every day. */
+export function startCleanup() {
+  const run = () => cleanPhotos().then((n) => n && console.log(`Deleted ${n} old customer photos`), (err) => console.error('Photo cleanup failed:', err.message));
+  setTimeout(run, 60 * 1000).unref();
+  setInterval(run, DAY).unref();
+}

@@ -7,6 +7,7 @@ import Settings from '../models/Settings.js';
 import Upload from '../models/Upload.js';
 import { analyseProduct } from '../utils/analyse.js';
 import { ApiError } from '../utils/ApiError.js';
+import { homeLayout } from '../utils/homeLayout.js';
 import { escapeRegex, startOfTodayIST, uniqueSlug } from '../utils/misc.js';
 import { deleteImage, printFiles } from '../utils/storage.js';
 import { uncategorisedId } from './adminCatalogue.js';
@@ -144,7 +145,13 @@ export async function adminOrders(req, res) {
   res.json({ orders, total, page, pages: Math.ceil(total / limit) });
 }
 
-const withPrintFiles = (order) => ({ ...order, items: order.items.map((i) => (i.isCustom ? { ...i, files: printFiles(i) } : i)) });
+const withPrintFiles = (order) => ({
+  ...order,
+  items: order.items.map((i) => {
+    if (i.customImage) return { ...i, files: printFiles(i) };
+    return i.pack?.prints?.length ? { ...i, pack: { ...i.pack, prints: i.pack.prints.map((p) => ({ ...p, files: printFiles({ customImage: p.photo }) })) } } : i;
+  }),
+});
 
 export async function adminOrder(req, res) {
   res.json({ order: withPrintFiles(found(await Order.findById(req.valid.params.id).lean(), 'Order')) });
@@ -156,6 +163,7 @@ export async function updateOrder(req, res) {
   if (trackingId !== undefined) order.trackingId = trackingId;
   if (paymentStatus) order.paymentStatus = paymentStatus;
   if (orderStatus) {
+    if (orderStatus !== order.orderStatus) order.closedAt = ['delivered', 'cancelled'].includes(orderStatus) ? new Date() : undefined;
     order.orderStatus = orderStatus;
     // Cash is collected at the door, so a delivered COD order has been paid.
     if (orderStatus === 'delivered' && order.paymentMethod === 'cod' && !paymentStatus) order.paymentStatus = 'paid';
@@ -174,6 +182,17 @@ export async function updateSettings(req, res) {
   settings.set(req.valid.body);
   await settings.save();
   res.json({ settings });
+}
+
+export async function getHomeLayout(_req, res) {
+  res.json({ sections: homeLayout((await Settings.get()).homeSections) });
+}
+
+export async function saveHomeLayout(req, res) {
+  const settings = await Settings.get();
+  settings.homeSections = req.valid.body.sections;
+  await settings.save();
+  res.json({ sections: homeLayout(settings.homeSections) });
 }
 
 export async function updatePage(req, res) {

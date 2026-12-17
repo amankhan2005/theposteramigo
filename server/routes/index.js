@@ -1,12 +1,15 @@
 import { Router } from 'express';
 import * as auth from '../controllers/auth.js';
 import * as catalogue from '../controllers/catalogue.js';
+import { apply } from '../controllers/creators.js';
+import { listFaqs } from '../controllers/faqs.js';
 import * as orders from '../controllers/orders.js';
 import { findPincode } from '../controllers/pincodes.js';
+import { listSamples } from '../controllers/polaroids.js';
 import * as reviews from '../controllers/reviews.js';
-import { saveUpload } from '../controllers/uploads.js';
+import { polaroidFolder, saveUpload } from '../controllers/uploads.js';
 import { requireUser } from '../middleware/auth.js';
-import { authLimiter, orderLimiter, reviewLimiter, trackLimiter, uploadLimiter } from '../middleware/security.js';
+import { authLimiter, creatorLimiter, orderLimiter, packLimiter, reviewLimiter, trackLimiter, uploadLimiter } from '../middleware/security.js';
 import { uploadImage } from '../middleware/upload.js';
 import { validate } from '../middleware/validate.js';
 import { schemas as s } from '../utils/schemas.js';
@@ -24,6 +27,9 @@ router.put('/auth/me', requireUser, validate({ body: s.updateMe }), auth.updateM
 
 router.get('/settings', catalogue.publicSettings);
 router.get('/pages/:slug', validate({ params: s.slug }), catalogue.getPage);
+router.get('/faqs', listFaqs);
+router.get('/polaroid-samples', listSamples);
+router.post('/creators', creatorLimiter, validate({ body: s.creator }), apply);
 router.get('/pincodes/:pincode', validate({ params: s.pincode }), findPincode);
 router.get('/collections', catalogue.listCollections);
 router.get('/home', catalogue.home);
@@ -32,6 +38,7 @@ router.get('/products/:slug/picks', validate({ params: s.slug }), catalogue.comb
 router.get('/products/:slug', validate({ params: s.slug }), catalogue.getProduct);
 
 router.post('/upload/custom', uploadLimiter, uploadImage('custom-prints', { isPrivate: true }), saveUpload('custom'));
+router.post('/upload/polaroid', packLimiter, uploadImage(polaroidFolder, { isPrivate: true, small: true }), saveUpload('polaroid'));
 router.post('/upload/review', uploadLimiter, uploadImage('reviews'), saveUpload('review'));
 
 router.post('/cart/price', validate({ body: s.cart }), orders.cartPrice);

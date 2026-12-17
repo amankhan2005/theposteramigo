@@ -11,14 +11,16 @@ const razorpay = env.razorpayReady
   : null;
 
 export async function cartPrice(req, res) {
-  res.json(await priceCart(req.valid.body.items));
+  const cart = await priceCart(req.valid.body.items);
+  // The browser already has the photos of its packs
+  res.json({ ...cart, lines: cart.lines.map(({ pack, ...line }) => line) });
 }
 
 export async function createOrder(req, res) {
   const { items, shippingAddress, paymentMethod, expectedTotal } = req.valid.body;
   const cart = await priceCart(items);
   if (cart.hasCustom && paymentMethod === 'cod') {
-    throw new ApiError(400, 'Posters of your own photo are made just for you, so they need online payment.', { code: 'COD_NOT_ALLOWED' });
+    throw new ApiError(400, 'Prints of your own photos are made just for you, so they need online payment.', { code: 'COD_NOT_ALLOWED' });
   }
   if (paymentMethod === 'razorpay' && !razorpay) {
     throw new ApiError(503, `Online payment is not available right now. Please ${cart.hasCustom ? 'try again later or message us' : 'choose Cash on Delivery'}.`);
@@ -126,10 +128,15 @@ export async function trackOrder(req, res) {
   res.json({ order: { ...safe, shippingAddress: { city: shippingAddress.city, state: shippingAddress.state } } });
 }
 
+/** The first photos of a pack, for the small pile in an order. */
+const stack = ({ widthIn, heightIn, ratio, prints }) => ({
+  widthIn, heightIn, ratio, prints: prints.slice(0, 4).map(({ photo, crop, filter }) => ({ url: photo.url, crop, filter })),
+});
+
 const summary = (o) => ({
   orderNumber: o.orderNumber,
   createdAt: o.createdAt,
-  items: o.items.map(({ title, size, type, image, isCustom, crop, price, qty }) => ({ title, size, type, image, isCustom, crop, price, qty })),
+  items: o.items.map(({ title, size, type, image, isCustom, crop, price, qty, pack }) => ({ title, size, type, image, isCustom, crop, price, qty, pack: pack?.prints?.length ? stack(pack) : undefined })),
   subtotal: o.subtotal,
   discount: o.discount,
   appliedOffers: o.appliedOffers,

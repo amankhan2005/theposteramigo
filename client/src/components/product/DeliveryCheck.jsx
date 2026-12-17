@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import { MapPin, Truck } from 'lucide-react';
 import api from '../../api/client';
+import { useStore } from '../../context/StoreContext';
 import { deliveryWindow } from '../../utils/delivery';
 
 /** When an order placed now should arrive. The pincode only looks up the place, on our own server. */
 export default function DeliveryCheck() {
+  const { settings } = useStore();
+  const when = deliveryWindow({ createdAt: new Date(), items: [] }, settings.delivery);
   const [pincode, setPincode] = useState('');
   const [result, setResult] = useState(null); // { place } | { error }
   const [busy, setBusy] = useState(false);
@@ -21,6 +24,7 @@ export default function DeliveryCheck() {
       setBusy(false);
     }
   };
+  if (!when) return null; // no delivery times in Admin > Settings
   return (
     <section className="mt-8 rounded-2xl border border-line p-4 sm:p-5">
       <h2 className="flex items-center gap-2 text-base"><MapPin size={20} aria-hidden="true" /> When will it arrive?</h2>
@@ -33,7 +37,7 @@ export default function DeliveryCheck() {
         {result?.place && (
           <p className="mt-3 flex animate-rise items-start gap-2 text-sm leading-relaxed">
             <Truck size={20} className="shrink-0" aria-hidden="true" />
-            <span><strong>{deliveryWindow({ createdAt: new Date(), items: [] })}</strong> to {result.place}, if you order today. Free delivery.{result.unknown ? ' We do not know this pincode, so it can take a little longer.' : ' Remote areas can take a little longer.'}</span>
+            <span><strong>{when}</strong> to {result.place}, if you order today. Free delivery.{result.unknown ? ' We do not know this pincode, so it can take a little longer.' : ' Remote areas can take a little longer.'}</span>
           </p>
         )}
       </div>

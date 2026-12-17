@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { ExternalLink } from 'lucide-react';
 import Logo from '../../components/Logo';
@@ -5,9 +6,14 @@ import { ScrollToTop } from '../../components/Layout';
 import Seo from '../../components/Seo';
 import { EmptyState, ErrorBoundary, Spinner } from '../../components/States';
 import { useAuth } from '../../context/AuthContext';
+import { useFetch } from '../../hooks/useFetch';
 import Categories from './Categories';
 import Collections from './Collections';
+import CreatorDetail from './CreatorDetail';
+import Creators from './Creators';
 import Dashboard from './Dashboard';
+import Faqs from './Faqs';
+import HomeLayout from './HomeLayout';
 import Imports from './Imports';
 import OrderDetail from './OrderDetail';
 import Orders from './Orders';
@@ -15,17 +21,26 @@ import Pages from './Pages';
 import ProductForm from './ProductForm';
 import Products from './Products';
 import Reviews from './Reviews';
+import Samples from './Samples';
 import Settings from './Settings';
 
-const NAV = [['', 'Dashboard'], ['orders', 'Orders'], ['products', 'Products'], ['imports', 'Review imports'], ['collections', 'Collections'], ['categories', 'Categories'], ['reviews', 'Reviews'], ['settings', 'Settings'], ['pages', 'Pages']];
+const NAV = [['', 'Dashboard'], ['orders', 'Orders'], ['products', 'Products'], ['imports', 'Review imports'], ['collections', 'Collections'], ['categories', 'Categories'], ['polaroid-samples', 'Polaroid samples'], ['home', 'Home layout'], ['creators', 'Creator applications'], ['reviews', 'Reviews'], ['faq', 'FAQ'], ['pages', 'Pages'], ['settings', 'Settings']];
 
 export default function Admin() {
   const { user, loading, logout } = useAuth();
   const { pathname } = useLocation();
+  const isAdmin = user?.role === 'admin';
+  const badges = useFetch(isAdmin ? '/admin/badges' : null); // how many are waiting
+  // On a phone the menu is one row that scrolls: keep the open page in it in view
+  const nav = useRef(null);
+  useEffect(() => {
+    const open = nav.current?.querySelector('[aria-current]');
+    if (open) nav.current.scrollTo({ left: open.offsetLeft - 16 });
+  }, [pathname, isAdmin]);
   if (loading) return <Spinner />;
   if (!user) return <Navigate to="/login" state={{ from: pathname }} replace />;
   // The server checks the role on every admin request too. This only keeps the screen tidy.
-  if (user.role !== 'admin') {
+  if (!isAdmin) {
     return <EmptyState title="Admins only" action={<Link to="/" className="btn-primary">Back to the shop</Link>}>Your account does not have admin access.</EmptyState>;
   }
   return (
@@ -40,9 +55,11 @@ export default function Admin() {
             <button className="text-left font-medium text-mist hover:text-white" onClick={logout}>Log out</button>
           </div>
         </div>
-        <nav aria-label="Admin" className="no-scrollbar mt-2 flex gap-1 overflow-x-auto px-3 pb-2 lg:mt-8 lg:flex-col">
+        <nav ref={nav} aria-label="Admin" className="no-scrollbar relative mt-2 flex gap-1 overflow-x-auto px-3 pb-2 lg:mt-6 lg:max-h-[calc(100vh-14rem)] lg:flex-col lg:gap-0.5 lg:overflow-y-auto">
           {NAV.map(([to, label]) => (
-            <NavLink key={label} to={to ? `/admin/${to}` : '/admin'} end={!to} className={({ isActive }) => `shrink-0 rounded-lg px-3 py-2 font-medium transition ${isActive ? 'bg-brand text-ink' : 'hover:bg-white/10'}`}>{label}</NavLink>
+            <NavLink key={label} to={to ? `/admin/${to}` : '/admin'} end={!to} className={({ isActive }) => `flex shrink-0 items-center justify-between gap-2 rounded-lg px-3 py-2 font-medium transition ${isActive ? 'bg-brand text-ink' : 'hover:bg-white/10'}`}>
+              {({ isActive }) => <>{label}{badges.data?.[to] > 0 && <span className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs font-bold tabular-nums ${isActive ? 'bg-ink text-white' : 'bg-brand text-ink'}`} aria-label={`${badges.data[to]} new`}>{badges.data[to]}</span>}</>}
+            </NavLink>
           ))}
         </nav>
       </header>
@@ -57,6 +74,11 @@ export default function Admin() {
             <Route path="imports" element={<Imports />} />
             <Route path="collections" element={<Collections />} />
             <Route path="categories" element={<Categories />} />
+            <Route path="polaroid-samples" element={<Samples />} />
+            <Route path="home" element={<HomeLayout />} />
+            <Route path="creators" element={<Creators />} />
+            <Route path="creators/:id" element={<CreatorDetail onChange={badges.reload} />} />
+            <Route path="faq" element={<Faqs />} />
             <Route path="reviews" element={<Reviews />} />
             <Route path="settings" element={<Settings />} />
             <Route path="pages" element={<Pages />} />

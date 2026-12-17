@@ -51,12 +51,14 @@ export function nextOfferNudge(units, offers) {
   return null;
 }
 
-const KINDS = ['single', 'split'];
+const KINDS = ['single', 'split', 'pack']; // packs of polaroids cost their full price and never count for an offer
 const kindOfLine = (line) => line.kind || 'single';
+const offersFor = (kind, offers) => (kind === 'pack' ? [] : offers.filter((o) => (o.kind || 'single') === kind));
 
 /**
  * What is left to pay once the cheapest posters are made free.
  * Single posters and split sets are counted apart, each with its own offers, so a cheap poster never makes a set free.
+ * Packs of polaroids have no offers.
  */
 function applyOffers(lines, offers) {
   const groups = {};
@@ -64,7 +66,7 @@ function applyOffers(lines, offers) {
   for (const kind of KINDS) {
     const own = lines.filter((l) => kindOfLine(l) === kind);
     const units = own.reduce((n, l) => n + l.qty, 0);
-    const { free, applied } = bestOfferMix(units, offers.filter((o) => (o.kind || 'single') === kind));
+    const { free, applied } = bestOfferMix(units, offersFor(kind, offers));
     let remaining = free;
     for (const line of own.sort((a, b) => a.price - b.price)) {
       const take = Math.min(line.qty, remaining);
@@ -92,7 +94,7 @@ function postersToReach(minimum, lines, offers, price) {
 /** The free poster or set that is closest to being reached. */
 function closestNudge(groups, offers) {
   return KINDS.map((kind) => {
-    const nudge = nextOfferNudge(groups[kind].units, offers.filter((o) => (o.kind || 'single') === kind));
+    const nudge = nextOfferNudge(groups[kind].units, offersFor(kind, offers));
     return nudge && { ...nudge, kind, units: groups[kind].units, freeNow: groups[kind].free };
   })
     .filter(Boolean)
@@ -101,7 +103,7 @@ function closestNudge(groups, offers) {
 
 /**
  * Delivery is always free. The minimum order is measured on what is left to pay after the combo offers.
- * @param lines  [{ price, qty, kind }] with prices that came from the database; kind is "single" (default) or "split"
+ * @param lines  [{ price, qty, kind }] with prices that came from the database; kind is "single" (default), "split" or "pack"
  * @returns totals; the cheapest units of each kind are the free ones
  */
 export function calculateTotals(lines, { offers = [], minOrder = 0, prices = {} }) {
@@ -112,7 +114,7 @@ export function calculateTotals(lines, { offers = [], minOrder = 0, prices = {} 
     subtotal,
     discount,
     freeUnits: free,
-    groups, // { single: { units, free }, split: { units, free } }
+    groups, // { single: { units, free }, split: { units, free }, pack: { units, free: 0 } }
     appliedOffers: applied,
     total: payable,
     nudge: closestNudge(groups, offers),

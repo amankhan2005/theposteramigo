@@ -1,10 +1,9 @@
 import { Link, Navigate, useParams } from 'react-router-dom';
-import Breadcrumb, { breadcrumbData } from '../components/Breadcrumb';
 import { FilterBar, Results, useBrowse } from '../components/Browse';
 import CategoryThumb from '../components/CategoryThumb';
 import ChipRow from '../components/ChipRow';
 import { Reveal } from '../components/Motion';
-import Seo from '../components/Seo';
+import PageLayout from '../components/PageLayout';
 import { useStore } from '../context/StoreContext';
 import { plural, rupees } from '../utils/format';
 import { priceFrom } from '../utils/sizes';
@@ -24,22 +23,12 @@ export default function Category() {
   const crumbs = category ? [[collection.name, `/collections/${collection.slug}`], [category.name, `/category/${slug}`]] : [];
   const others = collection?.categories.filter((c) => c.slug !== slug) || [];
   return (
-    <div className="pb-16 lg:pb-24">
-      {category && <Seo title={`${category.name} posters`} canonical={`/category/${slug}`} description={`${plural(category.count, `${category.name} poster`)} from ${rupees(priceFrom(settings.prices))}. A5, A4, A3 and 13 × 19 inch prints, with free delivery across India.`} jsonLd={breadcrumbData(crumbs)} />}
-      <div className="wrap min-h-[8.5rem] pt-5 lg:min-h-[11rem] lg:pt-8">
-        {category && (
-          <div className="animate-rise">
-            <Breadcrumb items={crumbs} />
-            <h1 className="page-title mt-4">{category.name}</h1>
-            <p className="mt-2 text-ink-soft" role="status">{plural(browse.filtered && !browse.stale && browse.products ? browse.total : category.count, 'poster')}</p>
-          </div>
-        )}
-      </div>
-      <div className="sticky top-14 z-20 mt-2 min-h-[4rem] border-b border-line bg-white lg:top-16">
-        <div className="wrap">
-          {category && <ChipRow label={`Categories in ${collection.name}`} items={[{ to: `/collections/${collection.slug}`, name: 'All', count: collection.count }, ...collection.categories.map((c) => ({ to: `/category/${c.slug}`, name: c.name, count: c.count, on: c.slug === slug }))]} />}
-        </div>
-      </div>
+    <PageLayout
+      crumbs={crumbs} title={category?.name}
+      text={category && plural(browse.filtered && !browse.stale && browse.products ? browse.total : category.count, 'poster')}
+      seo={category && { title: `${category.name} posters`, canonical: `/category/${slug}`, description: `${plural(category.count, `${category.name} poster`)} from ${rupees(priceFrom(settings.prices))}. A5, A4, A3 and 13 × 19 inch prints, with free delivery across India.` }}
+      chips={category ? <ChipRow label={`Categories in ${collection.name}`} items={[{ to: `/collections/${collection.slug}`, name: 'All', count: collection.count }, ...collection.categories.map((c) => ({ to: `/category/${c.slug}`, name: c.name, count: c.count, on: c.slug === slug }))]} /> : ' '}
+    >
       <div className="wrap pt-2"><FilterBar browse={browse} /></div>
       <div className="wrap pt-3"><Results browse={browse} /></div>
 
@@ -59,6 +48,6 @@ export default function Category() {
           </ul>
         </section>
       )}
-    </div>
+    </PageLayout>
   );
 }

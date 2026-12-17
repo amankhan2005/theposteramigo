@@ -15,9 +15,9 @@ export const collections = [
       { name: 'Street Cars', slug: 'street-cars' },
     ],
   },
-  { name: 'Anime', slug: 'anime', description: 'From Neo-Tokyo to Tokyo-3.', homeOrder: 3, categories: [{ name: 'Anime', slug: 'anime' }] },
+  { name: 'Anime', slug: 'anime', description: 'From Neo-Tokyo to Tokyo-3.', categories: [{ name: 'Anime', slug: 'anime' }] },
   {
-    name: 'Aesthetic', slug: 'aesthetic', description: 'Soft, dreamy posters for your room.', homeOrder: 4, spotlight: true,
+    name: 'Aesthetic', slug: 'aesthetic', description: 'Soft, dreamy posters for your room.', spotlight: true,
     categories: [
       { name: 'Vogue & Fashion', slug: 'vogue-fashion' },
       { name: 'Self-love Quotes', slug: 'self-love-quotes' },
