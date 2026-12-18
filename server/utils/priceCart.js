@@ -22,7 +22,7 @@ export async function priceCart(items) {
   const uploadById = new Map(uploads.map((u) => [u.public_id, u]));
 
   const lines = items.map((item, index) => {
-    if (item.size === PACK) return packLine(item, index, uploadById, settings.polaroids);
+    if (item.size === PACK) return packLine(item, index, uploadById, settings.polaroids, settings.polaroidsEnabled);
     if (item.isCustom) {
       const upload = uploadById.get(item.customImage.public_id);
       const split = item.size === 'split';
@@ -53,6 +53,7 @@ export async function priceCart(items) {
       size: item.size,
       qty: item.qty,
       title: product?.title || 'Poster no longer available',
+      code: product?.code,
       slug: product?.slug,
       image: product?.images?.[0]?.url || '',
       price: option?.price ?? 0,
@@ -71,9 +72,10 @@ export async function priceCart(items) {
 }
 
 /** A pack of polaroids. The paper size goes into the order, so a later change in Settings does not touch it. */
-function packLine(item, index, uploads, settings) {
+function packLine(item, index, uploads, settings, enabled = true) {
   const { packSize, price, widthIn, heightIn, ratio, captions } = settings;
-  const reason = packProblem(item.prints, uploads, settings);
+  // Switched off in Settings: a pack still in someone's cart can be seen, not ordered
+  const reason = enabled ? packProblem(item.prints, uploads, settings) : 'Custom polaroids are not available right now';
   const photoOf = ({ url, public_id, private: isPrivate }) => ({ url, public_id, private: isPrivate });
   return {
     index,

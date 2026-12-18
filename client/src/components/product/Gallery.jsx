@@ -46,7 +46,7 @@ export default function Gallery({ product, size }) {
         tabIndex={0}
         aria-label={`Pictures of ${title}`}
         onScroll={(e) => setAt(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}
-        className="no-scrollbar -mx-4 flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain sm:mx-0 sm:rounded-2xl"
+        className="no-scrollbar -mx-4 flex snap-x snap-mandatory scroll-row overscroll-x-contain sm:mx-0 sm:rounded-2xl"
       >
         {slides.map(([name, render], i) => <li key={name} aria-hidden={i !== at} className="aspect-square w-full shrink-0 snap-center lg:aspect-[1/1.02]">{render(true)}</li>)}
       </ul>
@@ -57,7 +57,7 @@ export default function Gallery({ product, size }) {
           </button>
         ))}
       </div>
-      <ul className="no-scrollbar mt-4 hidden gap-3 overflow-x-auto p-1 lg:flex">
+      <ul className="no-scrollbar mt-4 hidden gap-3 scroll-row p-1 lg:flex">
         {slides.map(([name, render], i) => (
           <li key={name} className="shrink-0">
             <button type="button" onClick={() => show(i)} aria-pressed={i === at} className="group block text-center">

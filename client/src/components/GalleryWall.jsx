@@ -36,7 +36,7 @@ export default function GalleryWall({ spotlight }) {
           <p className="mt-3 text-ink-soft lg:text-lg">{spotlight.description}</p>
         </Reveal>
         {inner.length > 0 && (
-          <div className="no-scrollbar -mx-4 mt-6 overflow-x-auto px-4 sm:-mx-6 sm:px-6" role="group" aria-label={`Categories in ${spotlight.name}`}>
+          <div className="no-scrollbar -mx-4 mt-6 scroll-row px-4 sm:-mx-6 sm:px-6" role="group" aria-label={`Categories in ${spotlight.name}`}>
             <div className="mx-auto flex w-max gap-2">{chip('', 'All')}{inner.map((c) => chip(c.slug, c.name))}</div>
           </div>
         )}

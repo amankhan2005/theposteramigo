@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import Razorpay from 'razorpay';
 import Order, { CONFIRMED } from '../models/Order.js';
+import Settings from '../models/Settings.js';
 import { env } from '../config/env.js';
 import { ApiError } from '../utils/ApiError.js';
 import { newOrderNumber } from '../utils/misc.js';
@@ -14,6 +15,14 @@ export async function cartPrice(req, res) {
   const cart = await priceCart(req.valid.body.items);
   // The browser already has the photos of its packs
   res.json({ ...cart, lines: cart.lines.map(({ pack, ...line }) => line) });
+}
+
+export const ORDERS_ON_INSTAGRAM = 'We are taking orders on Instagram right now. Add posters to your cart and send us the list at instagram.com/theposteramigo.';
+
+/** Before anything else on the order and payment routes: while switched off in Admin > Settings, no order can be made or paid, not even by calling the API directly. */
+export async function ordersOn(_req, _res, next) {
+  if (!(await Settings.get()).websiteOrdersEnabled) throw new ApiError(403, ORDERS_ON_INSTAGRAM, { code: 'ORDERS_ON_INSTAGRAM' });
+  next();
 }
 
 export async function createOrder(req, res) {

@@ -26,7 +26,7 @@ export default function ComboOffers({ product, size }) {
     <section className="mt-8" aria-labelledby="combo">
       <h2 id="combo" className="flex items-center gap-2 text-base"><Tag size={20} aria-hidden="true" /> {kind === 'split' ? 'Split poster combo offers' : 'Poster combo offers'}</h2>
       {/* Phones scroll sideways when there are three or more. Larger screens show two in a row, and an odd last one gets the full row */}
-      <Reveal as="ul" kind="stagger" className={`no-scrollbar -mx-4 mt-1 grid gap-3 px-4 pb-1 pt-4 sm:mx-0 sm:grid-cols-2 sm:overflow-visible sm:px-0 ${offers.length > 2 ? 'snap-x scroll-px-4 auto-cols-[80%] grid-flow-col overflow-x-auto sm:grid-flow-row' : ''}`}>
+      <Reveal as="ul" kind="stagger" className={`no-scrollbar -mx-4 mt-1 grid gap-3 px-4 pb-1 pt-4 sm:mx-0 sm:grid-cols-2 sm:overflow-visible sm:px-0 ${offers.length > 2 ? 'snap-x scroll-px-4 auto-cols-[80%] grid-flow-col scroll-row sm:grid-flow-row' : ''}`}>
         {offers.map((o, i) => {
           const total = o.buy + o.free;
           const own = o.label && o.label !== `Buy ${o.buy} Get ${o.free} Free`;

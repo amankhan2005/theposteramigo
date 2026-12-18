@@ -72,6 +72,7 @@ router.delete('/creators/:id', id, creators.deleteApplication);
 
 router.get('/home-layout', admin.getHomeLayout);
 router.put('/home-layout', validate({ body: s.adminHomeLayout }), admin.saveHomeLayout);
+router.put('/home-layout/rows', validate({ body: s.adminHomeRows }), admin.saveHomeRows);
 router.get('/settings', admin.getSettings);
 router.put('/settings', validate({ body: s.adminSettings }), admin.updateSettings);
 router.put('/pages/:slug', validate({ params: s.slug, body: s.adminPage }), admin.updatePage);

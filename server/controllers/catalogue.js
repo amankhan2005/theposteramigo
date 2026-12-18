@@ -74,7 +74,7 @@ export async function listProducts(req, res) {
       const w = new RegExp(escapeRegex(word), 'i');
       const groups = await Collection.find({ name: w }).distinct('_id');
       const cats = await Category.find({ $or: [{ name: w }, { collectionId: { $in: groups } }] }).distinct('_id');
-      and.push({ $or: [{ title: w }, { tags: w }, ...inAny(cats).$or] });
+      and.push({ $or: [{ title: w }, { tags: w }, { code: w }, ...inAny(cats).$or] });
     }
   }
 
@@ -211,14 +211,17 @@ export async function home(_req, res) {
   ];
   const show = (list, count) => arrange(list).slice(0, count).map((p) => card(p, settings, names));
   const spotlight = groups.find((g) => g.spotlight && g.list.length);
+  const sections = homeLayout(settings.homeSections).filter((s) => s.visible && (s.key !== 'polaroids' || settings.polaroidsEnabled)).map((s) => s.key);
   res.json({
     rows: groups
       .filter((g) => g.featuredOnHome && g.list.length)
       .sort((a, b) => a.homeOrder - b.homeOrder)
       .map((g) => ({ name: g.name, to: g.to, count: g.list.length, products: show(g.list, 10) })),
     spotlight: spotlight ? { name: spotlight.name, slug: spotlight.slug, description: spotlight.description, count: spotlight.list.length, products: show(spotlight.list, 12) } : null,
-    sections: homeLayout(settings.homeSections).filter((s) => s.visible).map((s) => s.key),
-    samples: samples.slice(0, 8),
+    sections,
+    // The moving strip under the banner: up to 32 posters of the spotlight collection
+    aesthetic: spotlight ? { name: spotlight.name, to: spotlight.to, products: show(spotlight.list, 32) } : null,
+    samples: settings.polaroidsEnabled ? samples.slice(0, 8) : [],
     newest: SORTS.newest(products).slice(0, 12).map((p) => card(p, settings, names)),
   });
 }
@@ -241,6 +244,8 @@ export async function publicSettings(_req, res) {
     whatsappNumber: env.whatsappNumber,
     razorpayEnabled: env.razorpayReady,
     googleClientId: env.googleClientId || null,
+    polaroidsEnabled: s.polaroidsEnabled,
+    websiteOrdersEnabled: s.websiteOrdersEnabled,
   });
 }
 

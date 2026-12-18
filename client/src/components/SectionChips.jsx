@@ -32,7 +32,7 @@ export default function SectionChips({ items, label }) {
   };
   return (
     <nav aria-label={label}>
-      <div ref={row} className="no-scrollbar relative -mx-4 flex gap-2 overflow-x-auto px-4 py-3 sm:-mx-6 sm:px-6">
+      <div ref={row} className="no-scrollbar relative -mx-4 flex gap-2 scroll-row px-4 py-3 sm:-mx-6 sm:px-6">
         {items.map(([id, name]) => <a key={id} href={`#${id}`} onClick={go(id)} aria-current={current === id ? 'true' : undefined} className={`chip ${current === id ? 'chip-on' : ''}`}>{name}</a>)}
       </div>
     </nav>

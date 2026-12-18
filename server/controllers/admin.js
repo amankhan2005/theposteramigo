@@ -1,4 +1,5 @@
 import Category from '../models/Category.js';
+import Collection from '../models/Collection.js';
 import Order, { CONFIRMED } from '../models/Order.js';
 import Page from '../models/Page.js';
 import Product from '../models/Product.js';
@@ -185,7 +186,34 @@ export async function updateSettings(req, res) {
 }
 
 export async function getHomeLayout(_req, res) {
-  res.json({ sections: homeLayout((await Settings.get()).homeSections) });
+  res.json({ sections: homeLayout((await Settings.get()).homeSections), rows: await homeRows() });
+}
+
+/**
+ * Every collection and category that could have a row on the home page: the ones shown first, in their order,
+ * then the rest. live is how many posters it has in the shop now. A row without posters is not shown.
+ */
+async function homeRows() {
+  const [collections, categories, products] = await Promise.all([
+    Collection.find().lean(), Category.find({ collectionId: { $ne: null } }).lean(), Product.find({ isActive: true }).select('category categories').lean(),
+  ]);
+  const live = (ids) => {
+    const set = new Set(ids.map(String));
+    return products.filter((p) => [p.category, ...(p.categories || [])].some((id) => set.has(String(id)))).length;
+  };
+  const collectionName = new Map(collections.map((c) => [String(c._id), c.name]));
+  const all = [
+    ...collections.map((c) => ({ kind: 'collection', id: c._id, name: c.name, note: 'Collection', visible: c.featuredOnHome, homeOrder: c.homeOrder, live: live(categories.filter((x) => String(x.collectionId) === String(c._id)).map((x) => x._id)) })),
+    ...categories.map((c) => ({ kind: 'category', id: c._id, name: c.name, note: `Category in ${collectionName.get(String(c.collectionId)) || 'no collection'}`, visible: c.featuredOnHome, homeOrder: c.homeOrder, live: live([c._id]) })),
+  ];
+  return all.sort((a, b) => a.homeOrder - b.homeOrder || b.visible - a.visible || a.name.localeCompare(b.name));
+}
+
+/** The order of the rows is the order of the list. Hidden ones keep their place for when they are shown again. */
+export async function saveHomeRows(req, res) {
+  const models = { collection: Collection, category: Category };
+  await Promise.all(req.valid.body.rows.map(({ kind, id, visible }, homeOrder) => models[kind].updateOne({ _id: id }, { featuredOnHome: visible, homeOrder })));
+  res.json({ rows: await homeRows() });
 }
 
 export async function saveHomeLayout(req, res) {

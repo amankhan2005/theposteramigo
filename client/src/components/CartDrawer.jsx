@@ -2,11 +2,13 @@ import { Link } from 'react-router-dom';
 import { ShoppingBag, X } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useDialog } from '../hooks/useDialog';
-import { CartLines, CartTotals, CheckoutButton, MinimumOrder, OfferNudge, Suggestions } from './CartParts';
+import { useStore } from '../context/StoreContext';
+import { CartLines, CartTotals, CheckoutButton, InstagramOrder, MinimumOrder, OfferNudge, OrdersNote, Suggestions } from './CartParts';
 import { EmptyState } from './States';
 
 export default function CartDrawer() {
   const { drawerOpen, setDrawerOpen, items, count } = useCart();
+  const { settings } = useStore();
   const close = () => setDrawerOpen(false);
   const ref = useDialog(drawerOpen, close);
   if (!drawerOpen) return null;
@@ -25,16 +27,24 @@ export default function CartDrawer() {
           <>
             <div className="flex-1 overflow-y-auto px-4 pb-5 sm:px-5">
               <CartLines onNavigate={close} />
+              {!settings.websiteOrdersEnabled && <OrdersNote className="mt-1" />}
               <Suggestions compact onNavigate={close} />
             </div>
             <div className="space-y-3.5 border-t border-line px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 sm:px-5">
               <MinimumOrder compact onNavigate={close} />
               <OfferNudge />
               <CartTotals />
-              <div className="grid grid-cols-[auto_1fr] items-end gap-2.5">
-                <Link to="/cart" onClick={close} className="btn-outline">View cart</Link>
-                <CheckoutButton onNavigate={close} />
-              </div>
+              {settings.websiteOrdersEnabled ? (
+                <div className="grid grid-cols-[auto_1fr] items-end gap-2.5">
+                  <Link to="/cart" onClick={close} className="btn-outline">View cart</Link>
+                  <CheckoutButton onNavigate={close} />
+                </div>
+              ) : (
+                <>
+                  <InstagramOrder />
+                  <p className="text-center text-sm"><Link to="/cart" onClick={close} className="link">View cart</Link></p>
+                </>
+              )}
             </div>
           </>
         )}

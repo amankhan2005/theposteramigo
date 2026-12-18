@@ -2,7 +2,8 @@ import Category from '../models/Category.js';
 import Collection from '../models/Collection.js';
 import Faq from '../models/Faq.js';
 import Page from '../models/Page.js';
-import Product from '../models/Product.js';
+import Counter from '../models/Counter.js';
+import Product, { productCode } from '../models/Product.js';
 import Settings, { SETTINGS_VERSION } from '../models/Settings.js';
 import { pages } from '../seed/data.js';
 import { faqs } from '../seed/faqs.js';
@@ -39,7 +40,47 @@ export async function upgradeStore() {
   if ((await version()) < 3) await addComboOffers();
   if ((await version()) < 4) await addCollections();
   if ((await version()) < 5) await addPolaroids();
+  if ((await version()) < 6) await instagramOrders();
+  await giveProductCodes(); // also after an import that ran with older code
 }
+
+/** Every poster gets a short code (TPA-0001…), oldest first, so customers can name it in a DM. */
+async function giveProductCodes() {
+  const missing = await Product.find({ code: { $exists: false } }).sort({ createdAt: 1, _id: 1 }).select('_id').lean();
+  const highest = async () => {
+    const [last] = await Product.find({ code: /^TPA-\d+$/ }).select('code').lean().then((all) => all.map((p) => Number(p.code.slice(4))).sort((a, b) => b - a));
+    return last || 0;
+  };
+  let n = await highest();
+  for (const { _id } of missing) await Product.updateOne({ _id, code: { $exists: false } }, { code: productCode(++n) });
+  // The counter never goes back, so a code is never given twice
+  await Counter.updateOne({ _id: 'product' }, { $max: { seq: await highest() } }, { upsert: true });
+  if (missing.length) console.log(`Product codes given to ${missing.length} posters`);
+}
+
+const HOW_TO_ORDER = 'How do I place an order?';
+// The rows under "Shop by collection", in this order, when they have posters. Admin > Home layout changes them.
+const ROWS = ['dc', 'marvel', 'cars', 'anime', 'music', 'movies-series', 'sports', 'gym-motivation', 'quotes-motivation'];
+
+/** Version 6: orders on Instagram, polaroids switched off, and the new home page. */
+async function instagramOrders() {
+  const settings = await Settings.get();
+  settings.set({ polaroidsEnabled: false, websiteOrdersEnabled: false });
+  settings.homeSections = HOME_ORDER_V6.map((key) => ({ key, visible: true }));
+  settings.version = 6;
+  // The others wait below the chosen rows in Admin > Home layout
+  await Collection.updateMany({}, { featuredOnHome: false, homeOrder: 100 });
+  await Category.updateMany({}, { featuredOnHome: false, homeOrder: 100 });
+  for (const [homeOrder, slug] of ROWS.entries()) {
+    // A category wins over a collection of the same name (DC and Marvel are categories of Superheroes)
+    const found = (await Category.findOne({ slug, collectionId: { $ne: null } })) && !(await Collection.exists({ slug })) ? Category : Collection;
+    await found.updateOne({ slug }, { featuredOnHome: true, homeOrder });
+  }
+  await Faq.updateMany({ question: HOW_TO_ORDER }, { answer: faqs.find((q) => q.question === HOW_TO_ORDER).answer });
+  await settings.save();
+  console.log('Shop updated: orders on Instagram, polaroids off, new home page');
+}
+const HOME_ORDER_V6 = ['hero', 'aestheticStrip', 'newPosters', 'collections', 'featured', 'faq', 'collab'];
 
 // Sentences of the starting pages that say more now, or show a value from Settings
 const NEWER_PAGES = {

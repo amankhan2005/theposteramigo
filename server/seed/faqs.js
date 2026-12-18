@@ -2,7 +2,7 @@
 // {{...}} shows the live value from Settings (client/src/utils/tokens.js). A question is hidden while one of its values is empty.
 const list = {
   orders: [
-    ['How do I place an order?', 'Choose a poster and a size, add it to your cart and check out with your address. You do not need an account.'],
+    ['How do I place an order?', 'Right now we take orders on Instagram. Add the posters you like to your cart and choose your sizes. In the cart, tap "Order on Instagram": your list, with sizes, offers and the total, is copied for you. Paste it in a DM to [@theposteramigo](https://ig.me/m/theposteramigo) and we confirm your order, payment and delivery there.'],
     ['How can I pay?', 'Online with UPI, cards or netbanking through Razorpay. Posters from our shop can also be paid with Cash on Delivery.'],
     ['When is Cash on Delivery not available?', 'When your order has your own photos in it, as a poster or as polaroids. Those are made just for you, so they are paid online.'],
     ['Is there a minimum order?', 'Yes, {{minimum order}}, counted after offers. Your cart shows how much more to add.'],

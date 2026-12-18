@@ -2,6 +2,8 @@ import axios from 'axios';
 
 export const API_URL = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
 
+export const SESSION_ENDED = 'tpa:session-ended';
+
 const api = axios.create({ baseURL: API_URL, withCredentials: true, timeout: 30000 });
 
 /** Give every failure a message we can show to a customer. */
@@ -15,6 +17,11 @@ api.interceptors.response.use(
         (err.response ? 'Something went wrong. Please try again.' : 'Could not reach the store. Check your connection and try again.')
     );
     friendly.status = err.response?.status;
+    // A logged-in request was refused: the session has ended (expired, or logged out in another tab).
+    // Wrong passwords on the login form are 401 too, so those are left to the form.
+    if (friendly.status === 401 && !/\/auth\/(login|register|google)$/.test(err.config?.url || '')) {
+      window.dispatchEvent(new CustomEvent(SESSION_ENDED));
+    }
     friendly.fields = data?.fields || {};
     friendly.code = data?.code;
     return Promise.reject(friendly);

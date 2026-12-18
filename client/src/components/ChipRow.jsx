@@ -11,7 +11,7 @@ export default function ChipRow({ items, label, className = '' }) {
   }, [chosen, items.length]);
   return (
     <nav aria-label={label} className={className}>
-      <div ref={row} className="no-scrollbar relative -mx-4 flex gap-2 overflow-x-auto px-4 py-3 sm:-mx-6 sm:px-6">
+      <div ref={row} className="no-scrollbar relative -mx-4 flex gap-2 scroll-row px-4 py-3 sm:-mx-6 sm:px-6">
         {items.map(({ to, name, count, on }) => (
           <Link key={to} to={to} aria-current={on ? 'page' : undefined} className={`chip gap-2 ${on ? 'chip-on' : ''}`}>
             {name}{count !== undefined && <span className={`text-xs font-normal tabular-nums ${on ? 'text-mist' : 'text-ink-soft'}`}>{count}</span>}

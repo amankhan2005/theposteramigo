@@ -1,9 +1,14 @@
 import mongoose from 'mongoose';
 import { LINE_SIZES } from '../utils/sizes.js';
+import { nextNumber } from './Counter.js';
+
+/** TPA-0142: short enough to type in a DM. Every poster gets one when it is made. */
+export const productCode = (n) => `TPA-${String(n).padStart(4, '0')}`;
 
 const productSchema = new mongoose.Schema(
   {
     title: { type: String, required: true, trim: true },
+    code: { type: String, unique: true, sparse: true },
     slug: { type: String, required: true, unique: true },
     description: { type: String, default: '' },
     // The main category, shown on the product page. categories are extra ones it also appears in.
@@ -45,5 +50,10 @@ const productSchema = new mongoose.Schema(
   { timestamps: true }
 );
 productSchema.index({ isActive: 1, createdAt: -1 });
+
+// Runs for create() and insertMany() too. The counter starts after the highest code given out (utils/upgrade.js).
+productSchema.pre('validate', async function giveCode() {
+  if (!this.code) this.code = productCode(await nextNumber('product'));
+});
 
 export default mongoose.model('Product', productSchema);

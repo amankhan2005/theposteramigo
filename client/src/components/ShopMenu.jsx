@@ -9,7 +9,7 @@ const MORE = [['/shop', 'Shop all posters'], ['/new', 'New posters'], ['/polaroi
 
 /** "Shop" in the header. Opens on hover, click or keyboard, and shows every collection with its categories. */
 export default function ShopMenu({ active }) {
-  const { collections } = useStore();
+  const { collections, settings } = useStore();
   const { key } = useLocation();
   const [open, setOpen] = useState(false);
   const pinned = useRef(false); // opened by click or keyboard, so leaving with the mouse does not close it
@@ -92,7 +92,7 @@ export default function ShopMenu({ active }) {
               ))}
             </ul>
             <ul className="mt-8 flex flex-wrap gap-x-8 gap-y-2 border-t border-line pt-5">
-              {MORE.map(([to, label]) => <li key={to}><Link to={to} className="link group inline-flex items-center gap-1.5">{label} <ArrowRight size={16} className="nudge" aria-hidden="true" /></Link></li>)}
+              {MORE.filter(([to]) => settings.polaroidsEnabled || to !== '/polaroids').map(([to, label]) => <li key={to}><Link to={to} className="link group inline-flex items-center gap-1.5">{label} <ArrowRight size={16} className="nudge" aria-hidden="true" /></Link></li>)}
             </ul>
           </div>
         </div>

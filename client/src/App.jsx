@@ -1,7 +1,8 @@
 import { lazy, Suspense } from 'react';
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import Layout from './components/Layout';
 import { Spinner } from './components/States';
+import { useStore } from './context/StoreContext';
 import Category from './pages/Category';
 import Collection from './pages/Collection';
 import Home from './pages/Home';
@@ -26,12 +27,19 @@ const Contact = lazy(() => import('./pages/Contact'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 const Admin = lazy(() => import('./pages/admin/Admin'));
 
+/** A page that is only open while its switch in Admin > Settings is on. It waits for the live settings, so it never sends people away on a guess. */
+function Switch({ on, otherwise, children }) {
+  const { settings, settingsReady, offline } = useStore();
+  if (!settingsReady && !offline) return <Spinner />;
+  return settings[on] ? children : <Navigate to={otherwise} replace />;
+}
+
 export default function App() {
   return (
     <Routes>
       <Route path="/admin/*" element={<Suspense fallback={<Spinner />}><Admin /></Suspense>} />
       <Route element={<Suspense fallback={<Spinner />}><CheckoutLayout /></Suspense>}>
-        <Route path="checkout" element={<Checkout />} />
+        <Route path="checkout" element={<Switch on="websiteOrdersEnabled" otherwise="/cart"><Checkout /></Switch>} />
       </Route>
       <Route element={<Layout />}>
         <Route index element={<Home />} />
@@ -42,7 +50,7 @@ export default function App() {
         <Route path="split-posters" element={<Shop fixedType="split" />} />
         <Route path="product/:slug" element={<Product />} />
         <Route path="custom-print" element={<CustomPrint />} />
-        <Route path="polaroids" element={<Polaroids />} />
+        <Route path="polaroids" element={<Switch on="polaroidsEnabled" otherwise="/"><Polaroids /></Switch>} />
         <Route path="cart" element={<Cart />} />
         <Route path="order-success" element={<OrderSuccess />} />
         <Route path="track-order" element={<TrackOrder />} />

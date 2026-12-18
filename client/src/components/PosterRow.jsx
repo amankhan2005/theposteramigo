@@ -39,7 +39,7 @@ export default function PosterRow({ title, text, to, linkText = 'View all', prod
         </div>
       </div>
       {/* The extra space inside keeps lifted cards and their shadows from being cut off */}
-      <ul ref={row} onScroll={check} className={`no-scrollbar -mx-4 -mb-4 -mt-3 flex snap-x scroll-px-4 overflow-x-auto px-4 pb-4 pt-3 sm:-mx-6 sm:scroll-px-6 sm:gap-5 sm:px-6 lg:gap-6 ${light ? 'gap-3' : 'gap-4'}`}>
+      <ul ref={row} onScroll={check} className={`no-scrollbar -mx-4 -mb-4 -mt-3 flex snap-x scroll-px-4 scroll-row px-4 pb-4 pt-3 sm:-mx-6 sm:scroll-px-6 sm:gap-5 sm:px-6 lg:gap-6 ${light ? 'gap-3' : 'gap-4'}`}>
         {!products && Array.from({ length: 5 }, (_, i) => <li key={i} className={`shrink-0 ${card}`}><div className="skeleton aspect-[4/5] !rounded-2xl" /><div className="skeleton mt-4 h-5 w-3/4" /><div className="skeleton mt-3 h-9" /><div className="skeleton mt-2.5 h-11 !rounded-full" /></li>)}
         {products?.map((p, i) => (
           <Reveal as="li" order={Math.min(i, 6)} key={p._id} className={`shrink-0 snap-start ${card}`}>

@@ -23,7 +23,7 @@ export default function Collage({ samples, className = '' }) {
   const list = samplesOr(samples).slice(0, 8);
   return (
     <div className={className} role="group" aria-label="Examples of our polaroids">
-      <ul className="no-scrollbar -mx-4 flex gap-5 overflow-x-auto px-5 pb-6 pt-4 sm:-mx-6 sm:px-7 lg:hidden">
+      <ul className="no-scrollbar -mx-4 flex gap-5 scroll-row px-5 pb-6 pt-4 sm:-mx-6 sm:px-7 lg:hidden">
         {list.map((s, i) => <li key={s._id} className="relative w-[38vw] max-w-[10.5rem] shrink-0" style={{ rotate: `${place(i, list.length).turn / 2.5}deg` }}><Tag /><SamplePolaroid sample={s} format={format} caption={s.caption} sizes="170px" /></li>)}
       </ul>
       <ul className="relative hidden aspect-[100/66] w-full lg:block">

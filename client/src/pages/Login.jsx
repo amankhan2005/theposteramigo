@@ -5,14 +5,15 @@ import Field from '../components/Field';
 import GoogleButton from '../components/GoogleButton';
 import PageLayout, { HeaderIcon } from '../components/PageLayout';
 import { Spinner } from '../components/States';
-import { useAuth } from '../context/AuthContext';
+import { safeNext, useAuth } from '../context/AuthContext';
 import { useStore } from '../context/StoreContext';
 
 export default function Login() {
   const { user, loading, login, register, google } = useAuth();
   const { settings } = useStore();
-  // Where to go next comes from in-app state, never from the URL, so a link cannot send people elsewhere.
-  const from = useLocation().state?.from;
+  // Where to go next: in-app state, or ?next= after a session ended. Only paths on this site are followed.
+  const location = useLocation();
+  const from = safeNext(location.state?.from) || safeNext(new URLSearchParams(location.search).get('next'));
   const [mode, setMode] = useState('login');
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);

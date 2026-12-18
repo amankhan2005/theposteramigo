@@ -42,9 +42,9 @@ export default function Settings() {
 
   const submit = async (e) => {
     e.preventDefault();
-    const { prices, compareAt, offers, minOrder, paper, announcementText, contactEmail, replyTime, delivery, polaroids, collab } = form;
+    const { prices, compareAt, offers, minOrder, paper, announcementText, contactEmail, replyTime, delivery, polaroids, collab, websiteOrdersEnabled, polaroidsEnabled } = form;
     setBusy(true);
-    const res = await attempt(() => api.put('/admin/settings', { prices, compareAt, offers, minOrder, paper, announcementText, contactEmail, replyTime, delivery, polaroids, collab }), 'Settings saved');
+    const res = await attempt(() => api.put('/admin/settings', { prices, compareAt, offers, minOrder, paper, announcementText, contactEmail, replyTime, delivery, polaroids, collab, websiteOrdersEnabled, polaroidsEnabled }), 'Settings saved');
     setBusy(false);
     if (res) { setForm(res.settings); reloadSettings(); }
   };
@@ -52,6 +52,20 @@ export default function Settings() {
     <>
       <Title>Settings</Title>
       <form onSubmit={submit} className="max-w-2xl space-y-9">
+        <section>
+          <h2 className="text-xl">What the shop offers</h2>
+          <p className="mt-1 text-ink-soft">Switching something off hides it everywhere. Nothing is deleted, so switching it back on brings it back as it was.</p>
+          <div className="card mt-4 divide-y divide-line">
+            <div className="p-4">
+              <Check label="Take orders on the website" checked={Boolean(form.websiteOrdersEnabled)} onChange={(e) => set({ websiteOrdersEnabled: e.target.checked })} />
+              <p className="mt-1 text-sm text-ink-soft">{form.websiteOrdersEnabled ? 'Customers check out and pay on the website.' : 'Off: the cart has an Order on Instagram button that copies the order, and checkout is closed, also to the API.'}</p>
+            </div>
+            <div className="p-4">
+              <Check label="Sell custom polaroids" checked={Boolean(form.polaroidsEnabled)} onChange={(e) => set({ polaroidsEnabled: e.target.checked })} />
+              <p className="mt-1 text-sm text-ink-soft">{form.polaroidsEnabled ? 'The polaroid page, menu links, questions and Polaroid samples are shown.' : 'Off: no page, link, question or home section about polaroids is shown, and packs cannot be ordered.'}</p>
+            </div>
+          </div>
+        </section>
         <section>
           <h2 className="text-xl">Prices in ₹</h2>
           <p className="mt-1 text-ink-soft">Orders already placed keep their old price. The old price is shown struck through with a Sale badge, only when it is higher than the price. Use a price you really sold at.</p>

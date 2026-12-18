@@ -6,6 +6,7 @@ import { ScrollToTop } from '../../components/Layout';
 import Seo from '../../components/Seo';
 import { EmptyState, ErrorBoundary, Spinner } from '../../components/States';
 import { useAuth } from '../../context/AuthContext';
+import { useStore } from '../../context/StoreContext';
 import { useFetch } from '../../hooks/useFetch';
 import Categories from './Categories';
 import Collections from './Collections';
@@ -28,6 +29,7 @@ const NAV = [['', 'Dashboard'], ['orders', 'Orders'], ['products', 'Products'], 
 
 export default function Admin() {
   const { user, loading, logout } = useAuth();
+  const { settings } = useStore(); // Polaroid samples is listed only while polaroids are switched on
   const { pathname } = useLocation();
   const isAdmin = user?.role === 'admin';
   const badges = useFetch(isAdmin ? '/admin/badges' : null); // how many are waiting
@@ -38,7 +40,7 @@ export default function Admin() {
     if (open) nav.current.scrollTo({ left: open.offsetLeft - 16 });
   }, [pathname, isAdmin]);
   if (loading) return <Spinner />;
-  if (!user) return <Navigate to="/login" state={{ from: pathname }} replace />;
+  if (!user) return <Navigate to={`/login?next=${encodeURIComponent(pathname)}`} replace />;
   // The server checks the role on every admin request too. This only keeps the screen tidy.
   if (!isAdmin) {
     return <EmptyState title="Admins only" action={<Link to="/" className="btn-primary">Back to the shop</Link>}>Your account does not have admin access.</EmptyState>;
@@ -56,7 +58,7 @@ export default function Admin() {
           </div>
         </div>
         <nav ref={nav} aria-label="Admin" className="no-scrollbar relative mt-2 flex gap-1 overflow-x-auto px-3 pb-2 lg:mt-6 lg:max-h-[calc(100vh-14rem)] lg:flex-col lg:gap-0.5 lg:overflow-y-auto">
-          {NAV.map(([to, label]) => (
+          {NAV.filter(([to]) => settings.polaroidsEnabled || to !== 'polaroid-samples').map(([to, label]) => (
             <NavLink key={label} to={to ? `/admin/${to}` : '/admin'} end={!to} className={({ isActive }) => `flex shrink-0 items-center justify-between gap-2 rounded-lg px-3 py-2 font-medium transition ${isActive ? 'bg-brand text-ink' : 'hover:bg-white/10'}`}>
               {({ isActive }) => <>{label}{badges.data?.[to] > 0 && <span className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs font-bold tabular-nums ${isActive ? 'bg-ink text-white' : 'bg-brand text-ink'}`} aria-label={`${badges.data[to]} new`}>{badges.data[to]}</span>}</>}
             </NavLink>

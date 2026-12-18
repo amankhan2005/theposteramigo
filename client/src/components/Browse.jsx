@@ -50,7 +50,7 @@ export function FilterBar({ browse, kinds = false }) {
   const { sort, usual, vibe, size, type, search, update } = browse;
   const { hasSplits } = useStore();
   return (
-    <div className="no-scrollbar -mx-4 flex items-center gap-2 overflow-x-auto px-4 py-3 sm:-mx-6 sm:px-6" role="group" aria-label="Filters">
+    <div className="no-scrollbar -mx-4 flex items-center gap-2 scroll-row px-4 py-3 sm:-mx-6 sm:px-6" role="group" aria-label="Filters">
       {search && <button type="button" className="chip gap-1.5" onClick={() => update({ search: '' })}>Clear search <X size={16} aria-hidden="true" /></button>}
       <Pick id="vibe" label="Vibe" width="max-sm:w-[6.5rem]" value={vibe} onChange={(v) => update({ vibe: v })}>
         <option value="">Any vibe</option>

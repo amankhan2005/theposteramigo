@@ -27,7 +27,7 @@ export default function HomeFaq() {
           <h2 className="section-title">Questions? <span className="mark">Answered.</span></h2>
           <p className="mt-3 text-ink-soft">Pick a topic. Most answers are one line long.</p>
         </Reveal>
-        <div className="no-scrollbar -mx-4 mt-6 flex gap-2 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-wrap lg:px-0" role="group" aria-label="Topics">
+        <div className="no-scrollbar -mx-4 mt-6 flex gap-2 scroll-row px-4 pb-1 sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-wrap lg:px-0" role="group" aria-label="Topics">
           {topics.map((t) => <button key={t.key} type="button" aria-pressed={t === topic} onClick={() => setChosen(t.key)} className={`chip ${t === topic ? 'chip-on' : ''}`}>{t.short}</button>)}
         </div>
         <HelpCard className="mt-8 hidden lg:block" />

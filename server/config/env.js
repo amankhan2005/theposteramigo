@@ -2,6 +2,12 @@ import 'dotenv/config';
 
 const isProd = process.env.NODE_ENV === 'production';
 const list = (v) => (v || '').split(',').map((s) => s.trim().replace(/\/$/, '')).filter(Boolean);
+/** A site on https://www.example.com is also reached as https://example.com (and the other way round): allow both. */
+const withTwins = (urls) => [...new Set(urls.flatMap((u) => {
+  const m = /^https:\/\/(www\.)?([^/:]+)$/.exec(u);
+  if (!m || m[2] === 'localhost' || /^[\d.]+$/.test(m[2])) return [u];
+  return [u, `https://${m[1] ? '' : 'www.'}${m[2]}`];
+}))];
 
 export const env = {
   isProd,
@@ -9,7 +15,7 @@ export const env = {
   mongoUri: process.env.MONGO_URI,
   jwtSecret: process.env.JWT_SECRET,
   // Comma-separated so both the apex and www domains can be allowed.
-  clientUrls: list(process.env.CLIENT_URL),
+  clientUrls: withTwins(list(process.env.CLIENT_URL)),
   cloudinary: {
     cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
     api_key: process.env.CLOUDINARY_API_KEY,

@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import Settings from '../models/Settings.js';
+import { ApiError } from '../utils/ApiError.js';
 import * as auth from '../controllers/auth.js';
 import * as catalogue from '../controllers/catalogue.js';
 import { apply } from '../controllers/creators.js';
@@ -16,6 +18,12 @@ import { schemas as s } from '../utils/schemas.js';
 import adminRoutes from './admin.js';
 
 const router = Router();
+
+/** Polaroid photos are only taken while polaroids are switched on in Admin > Settings. */
+async function polaroidsOn(_req, _res, next) {
+  if (!(await Settings.get()).polaroidsEnabled) throw new ApiError(403, 'Custom polaroids are not available right now.');
+  next();
+}
 
 router.get('/health', (_req, res) => res.json({ ok: true }));
 
@@ -39,12 +47,12 @@ router.get('/products/:slug/picks', validate({ params: s.slug }), catalogue.comb
 router.get('/products/:slug', validate({ params: s.slug }), catalogue.getProduct);
 
 router.post('/upload/custom', uploadLimiter, uploadImage('custom-prints', { isPrivate: true }), saveUpload('custom'));
-router.post('/upload/polaroid', packLimiter, uploadImage(polaroidFolder, { isPrivate: true, small: true }), saveUpload('polaroid'));
+router.post('/upload/polaroid', polaroidsOn, packLimiter, uploadImage(polaroidFolder, { isPrivate: true, small: true }), saveUpload('polaroid'));
 router.post('/upload/review', uploadLimiter, uploadImage('reviews'), saveUpload('review'));
 
 router.post('/cart/price', validate({ body: s.cart }), orders.cartPrice);
-router.post('/orders', orderLimiter, validate({ body: s.createOrder }), orders.createOrder);
-router.post('/orders/verify', validate({ body: s.verifyPayment }), orders.verifyPayment);
+router.post('/orders', orders.ordersOn, orderLimiter, validate({ body: s.createOrder }), orders.createOrder);
+router.post('/orders/verify', orders.ordersOn, validate({ body: s.verifyPayment }), orders.verifyPayment);
 router.get('/orders/mine', requireUser, orders.myOrders);
 router.post('/orders/track', trackLimiter, validate({ body: s.track }), orders.trackOrder);
 

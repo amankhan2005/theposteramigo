@@ -47,7 +47,7 @@ export default function MobileMenu({ onClose, user }) {
   const ref = useDialog(true, onClose);
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const { collections, hasSplits } = useStore();
+  const { collections, hasSplits, settings } = useStore();
   // Start with the collection of the page you are on
   const [open, setOpen] = useState(() => collections.find((c) => pathname === `/collections/${c.slug}` || c.categories.some((x) => pathname === `/category/${x.slug}`))?.slug);
   const search = (e) => {
@@ -56,7 +56,7 @@ export default function MobileMenu({ onClose, user }) {
     if (q) navigate(`/shop?search=${encodeURIComponent(q)}`);
     onClose();
   };
-  const pages = [...(hasSplits ? [['/split-posters', 'Split Posters']] : []), ['/custom-print', 'Custom Print'], ['/polaroids', 'Polaroids'], ['/collab', 'Creator collab'], ['/track-order', 'Track Order'], ['/account', user ? 'Account' : 'Log in'], ['/faq', 'FAQ'], ['/contact', 'Contact']];
+  const pages = [...(hasSplits ? [['/split-posters', 'Split Posters']] : []), ['/custom-print', 'Custom Print'], ...(settings.polaroidsEnabled ? [['/polaroids', 'Polaroids']] : []), ['/collab', 'Creator collab'], ['/track-order', 'Track Order'], ['/account', user ? 'Account' : 'Log in'], ['/faq', 'FAQ'], ['/contact', 'Contact']];
   const underline = (on) => `border-b-[3px] ${on ? 'border-brand font-semibold' : 'border-transparent'}`;
 
   return (

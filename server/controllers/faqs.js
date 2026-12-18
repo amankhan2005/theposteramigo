@@ -1,11 +1,14 @@
 import Faq, { FAQ_TOPICS } from '../models/Faq.js';
+import Settings from '../models/Settings.js';
 import { ApiError } from '../utils/ApiError.js';
 
 const sorted = () => Faq.find().sort({ sortOrder: 1, createdAt: 1 }).lean();
 
 /** Every topic with its questions, for the shop. */
 export async function listFaqs(_req, res) {
-  const all = await sorted();
+  const [found, { polaroidsEnabled }] = await Promise.all([sorted(), Settings.get()]);
+  // While polaroids are off, no topic or question about them is shown. They stay in the database.
+  const all = polaroidsEnabled ? found : found.filter((q) => q.topic !== 'polaroids' && !/polaroid/i.test(`${q.question} ${q.answer}`));
   res.json({
     topics: FAQ_TOPICS.map((t) => ({
       ...t, questions: all.filter((q) => q.topic === t.key).map(({ _id, question, answer, showOnHome }) => ({ _id, question, answer, showOnHome })),

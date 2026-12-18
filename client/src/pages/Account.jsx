@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import { Package } from 'lucide-react';
+import { Package, Plus } from 'lucide-react';
 import toast from 'react-hot-toast';
 import AddressFields, { EMPTY_ADDRESS, validateAddress } from '../components/AddressFields';
 import { OrderItems, orderLine, StatusTimeline } from '../components/OrderView';
+import Modal from '../components/Modal';
 import { Reveal } from '../components/Motion';
 import PageLayout from '../components/PageLayout';
 import { EmptyState, ErrorState, Spinner } from '../components/States';
@@ -14,7 +15,7 @@ import { paymentLabel, STATUS_LABEL } from '../utils/format';
 export default function Account() {
   const { user, loading, logout } = useAuth();
   if (loading) return <Spinner />;
-  if (!user) return <Navigate to="/login" state={{ from: '/account' }} replace />;
+  if (!user) return <Navigate to={`/login?next=${encodeURIComponent('/account')}`} replace />;
   return (
     <PageLayout
       crumbs={[['My account', '/account']]} title={`Hi, ${user.name.split(' ')[0]}`} text={user.email} seo={{ title: 'My account', noindex: true }}
@@ -34,7 +35,7 @@ function Orders() {
     <Reveal as="section" className="mt-10">
       <h2 className="text-2xl">Your orders</h2>
       {loading && <div className="skeleton mt-4 h-24" />}
-      {error && <ErrorState error={error} onRetry={reload} />}
+      {error && error.status !== 401 && <ErrorState error={error} onRetry={reload} />}
       {data?.orders.length === 0 && <EmptyState icon={Package} title="No orders yet" action={<Link to="/shop" className="btn-primary">Shop posters</Link>}>Orders you place while logged in show up here.</EmptyState>}
       <ul className="mt-4 space-y-3">
         {data?.orders.map((o) => (
@@ -60,47 +61,79 @@ function Orders() {
 
 function Addresses() {
   const { user, updateProfile } = useAuth();
-  const [draft, setDraft] = useState(null);
+  const [draft, setDraft] = useState(null); // the address in the dialog; _id is set when editing one
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
+  const [removing, setRemoving] = useState(null);
 
   const save = async (addresses, message) => {
     setBusy(true);
     try {
       await updateProfile({ addresses: addresses.map(({ _id, ...a }) => ({ ...a, email: a.email || user.email })) });
       setDraft(null);
+      setRemoving(null);
       toast.success(message);
     } catch (err) {
-      toast.error(err.message);
+      if (err.status !== 401) toast.error(err.message); // 401: the session ended, and the login page says so
     } finally {
       setBusy(false);
     }
+  };
+  const open = (address) => {
+    setErrors({});
+    setDraft(address ? { ...EMPTY_ADDRESS, ...address } : { ...EMPTY_ADDRESS, name: user.name, email: user.email, phone: user.phone || '' });
   };
   const submit = (e) => {
     e.preventDefault();
     const problems = validateAddress(draft);
     setErrors(problems);
-    if (!Object.keys(problems).length) save([...user.addresses, draft], 'Address saved');
+    if (Object.keys(problems).length) {
+      e.currentTarget.querySelector('[aria-invalid="true"]')?.focus();
+      return;
+    }
+    const editing = draft._id;
+    save(editing ? user.addresses.map((a) => (a._id === editing ? draft : a)) : [...user.addresses, draft], editing ? 'Address updated' : 'Address saved');
   };
   return (
     <Reveal as="section" className="mt-12">
       <h2 className="text-2xl">Saved addresses</h2>
+      {user.addresses.length === 0 && <p className="mt-2 text-ink-soft">Save an address and it is filled in for you next time.</p>}
       <ul className="mt-4 grid gap-3 sm:grid-cols-2">
         {user.addresses.map((a) => (
           <li key={a._id} className="card p-4 sm:p-5">
             <p className="font-semibold">{a.name}</p>
             <p className="break-words text-ink-soft">{a.address}<br />{a.landmark && <>{a.landmark}<br /></>}{a.city}, {a.state} {a.pincode}<br />{a.phone}</p>
-            <button className="link mt-2 text-sm" disabled={busy} onClick={() => save(user.addresses.filter((x) => x._id !== a._id), 'Address removed')} aria-label={`Remove address for ${a.name} in ${a.city}`}>Remove</button>
+            {removing === a._id ? (
+              <p className="mt-3 flex flex-wrap items-center gap-3 text-sm" role="group" aria-label="Remove this address?">
+                <span className="font-medium">Remove this address?</span>
+                <button className="btn-dark btn-sm" disabled={busy} onClick={() => save(user.addresses.filter((x) => x._id !== a._id), 'Address removed')}>Remove</button>
+                <button className="link" onClick={() => setRemoving(null)}>Keep it</button>
+              </p>
+            ) : (
+              <p className="mt-3 flex gap-5 text-sm">
+                <button className="link" onClick={() => open(a)} aria-label={`Edit address for ${a.name} in ${a.city}`}>Edit</button>
+                <button className="link" onClick={() => setRemoving(a._id)} aria-label={`Remove address for ${a.name} in ${a.city}`}>Remove</button>
+              </p>
+            )}
           </li>
         ))}
       </ul>
-      {draft ? (
-        <form onSubmit={submit} noValidate className="card mt-4 space-y-5 p-5">
-          <AddressFields value={draft} onChange={setDraft} errors={errors} setErrors={setErrors} />
-          <div className="flex gap-3"><button className="btn-primary" disabled={busy}>Save address</button><button type="button" className="btn-outline" onClick={() => setDraft(null)}>Cancel</button></div>
-        </form>
-      ) : (
-        <button className="btn-outline mt-4" onClick={() => { setErrors({}); setDraft({ ...EMPTY_ADDRESS, name: user.name, email: user.email, phone: user.phone || '' }); }}>Add an address</button>
+      {user.addresses.length < 10 && <button className="btn-outline mt-4" onClick={() => open(null)}><Plus size={16} aria-hidden="true" /> Add an address</button>}
+      {draft && (
+        <Modal
+          title={draft._id ? 'Edit address' : 'Add an address'}
+          onClose={() => !busy && setDraft(null)}
+          footer={
+            <div className="flex gap-3">
+              <button form="address-form" className="btn-primary flex-1 sm:flex-none" disabled={busy}>{busy ? 'Saving…' : 'Save address'}</button>
+              <button type="button" className="btn-outline" onClick={() => setDraft(null)} disabled={busy}>Cancel</button>
+            </div>
+          }
+        >
+          <form id="address-form" onSubmit={submit} noValidate className="space-y-5">
+            <AddressFields value={draft} onChange={setDraft} errors={errors} setErrors={setErrors} />
+          </form>
+        </Modal>
       )}
     </Reveal>
   );

@@ -17,6 +17,8 @@ const FALLBACK = {
   delivery: null,
   polaroids: null,
   collab: null,
+  polaroidsEnabled: false,
+  websiteOrdersEnabled: false,
 };
 
 export function StoreProvider({ children }) {

@@ -162,6 +162,26 @@
   .on-dark .skeleton::after { opacity: .15; }
   .no-scrollbar { scrollbar-width: none; }
   .no-scrollbar::-webkit-scrollbar { display: none; }
+
+  /* A row that scrolls sideways. It must never scroll up and down as well: a row that is even 1px taller inside
+     than outside becomes a hidden vertical scroller, and the wheel or finger then moves the row instead of the page.
+     overflow-y: hidden stops that. Sideways swipes stay in the row and never go Back in the browser. */
+  .scroll-row { overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; touch-action: pan-x pan-y; scrollbar-width: none; }
+  .scroll-row::-webkit-scrollbar { display: none; }
+
+  /* The Aesthetic strip under the banner (components/AestheticStrip.jsx) */
+  .strip { @apply overflow-hidden py-2 lg:py-4; touch-action: pan-y; }
+  .strip-row { @apply overflow-hidden pb-2 pt-1; }
+  .strip-row-2 { @apply hidden lg:block; }
+  .strip-track { @apply flex w-max; animation: marquee var(--strip-time, 60s) linear infinite; will-change: transform; }
+  .strip-track > li, .strip-track > span { @apply pr-3 lg:pr-4; } /* space after each poster, not between, so half the track is exactly one loop */
+  .strip-row-2 .strip-track { animation-direction: reverse; }
+  .strip:hover .strip-track, .strip:focus-within .strip-track, .strip-paused .strip-track { animation-play-state: paused; }
+  .strip-poster { @apply block aspect-a4 w-28 overflow-hidden rounded-lg bg-line shadow-paper sm:w-36 lg:w-44; }
+  .strip-poster img { @apply h-full w-full object-cover transition-transform duration-300; }
+  .strip-poster:hover img { transform: scale(1.04); }
+  .strip-still .strip-row { @apply px-4 sm:px-6; overflow-x: auto; overscroll-behavior-x: contain; touch-action: pan-x pan-y; scrollbar-width: none; }
+  .strip-still .strip-track { animation: none; }
 }
 
 @keyframes dashes { to { stroke-dashoffset: -18; } }

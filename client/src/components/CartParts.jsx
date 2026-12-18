@@ -1,9 +1,14 @@
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Pencil, Plus, ShoppingBag, Trash2, Truck } from 'lucide-react';
+import { Copy, Info, Pencil, Plus, ShoppingBag, Trash2, Truck } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { useAuth } from '../context/AuthContext';
 import { productToCartItem, useCart } from '../context/CartContext';
+import { useStore } from '../context/StoreContext';
 import { useFetch } from '../hooks/useFetch';
-import { plural, rupees } from '../utils/format';
+import { INSTAGRAM, plural, rupees, whatsappLink } from '../utils/format';
+import { copyText, INSTAGRAM_DM, INSTAGRAM_HANDLE, ORDERS_NOTE, orderMessage } from '../utils/instagramOrder';
+import { InstagramIcon, WhatsAppIcon } from './BrandIcons';
 import { imageUrl } from '../utils/image';
 import { PACK } from '../utils/polaroid';
 import { sizeLabel } from '../utils/sizes';
@@ -12,6 +17,7 @@ import QtyStepper from './QtyStepper';
 
 export function CartLines({ onNavigate }) {
   const { items, totals, setQty, remove } = useCart();
+  const { settings } = useStore();
   return (
     <ul className="divide-y divide-line">
       {items.map((item) => {
@@ -30,8 +36,8 @@ export function CartLines({ onNavigate }) {
                   ) : (
                     <p className="font-semibold leading-snug">{title}</p>
                   )}
-                  <p className="text-sm text-ink-soft">{sizeLabel(item)} · {rupees(price)}</p>
-                  {item.packId && <Link to={`/polaroids?edit=${item.packId}`} onClick={onNavigate} className="link mt-1 inline-flex items-center gap-1.5 text-sm"><Pencil size={16} aria-hidden="true" /> Edit pack</Link>}
+                  <p className="text-sm text-ink-soft">{sizeLabel(item)} · {rupees(price)}{line?.code && <span className="ml-1.5 whitespace-nowrap text-xs tracking-wide">· {line.code}</span>}</p>
+                  {item.packId && settings.polaroidsEnabled && <Link to={`/polaroids?edit=${item.packId}`} onClick={onNavigate} className="link mt-1 inline-flex items-center gap-1.5 text-sm"><Pencil size={16} aria-hidden="true" /> Edit pack</Link>}
                 </div>
                 <button className="icon-btn -mr-2 -mt-2 shrink-0 text-ink-soft" onClick={() => remove(item.key)} aria-label={`Remove ${title}, ${sizeLabel(item)}`}>
                   <Trash2 size={16} />
@@ -78,6 +84,7 @@ export function OfferNudge() {
 /** Shown while the cart is below the minimum order. The server decides how much is missing. */
 export function MinimumOrder({ onNavigate, compact = false }) {
   const { items, totals } = useCart();
+  const { settings } = useStore();
   if (!totals?.minimum.add) return null;
   const { amount, add, posters } = totals.minimum;
   return (
@@ -87,7 +94,7 @@ export function MinimumOrder({ onNavigate, compact = false }) {
       <div className={`flex flex-wrap ${compact ? 'mt-2' : 'mt-3'} items-center justify-between gap-x-4 gap-y-2`}>
         {posters > 0 && <p className="text-sm text-ink-soft">{compact ? plural(posters, 'more A4 poster') : `${plural(posters, 'more A4 poster')} will do it, offers included.`}</p>}
         <span className="flex flex-wrap gap-x-4 gap-y-2">
-          {items.some((i) => i.packId) && <Link to="/polaroids#builder" onClick={onNavigate} className={compact ? 'link text-sm' : 'btn-outline btn-sm'}>Add another polaroid pack</Link>}
+          {settings.polaroidsEnabled && items.some((i) => i.packId) && <Link to="/polaroids#builder" onClick={onNavigate} className={compact ? 'link text-sm' : 'btn-outline btn-sm'}>Add another polaroid pack</Link>}
           <Link to="/shop" onClick={onNavigate} className={compact ? 'link text-sm' : 'btn-outline btn-sm'}>Continue shopping</Link>
         </span>
       </div>
@@ -126,26 +133,102 @@ export function Suggestions({ onNavigate, compact = false }) {
   );
 }
 
-/** Never greyed out. If the cart cannot be ordered yet, it says why and shows what to do about it. */
-export function CheckoutButton({ onNavigate, explain = false }) {
+/** Why the cart cannot be ordered yet, or null. The same rules for checkout and for Instagram. */
+function useOrderProblem(action) {
   const { totals } = useCart();
-  const navigate = useNavigate();
-  const [asked, setAsked] = useState(explain ? 1 : 0);
+  const [asked, setAsked] = useState(0);
   const problem = totals?.unavailable
-    ? 'Something in your cart is not available any more. Remove it to check out.'
+    ? `Something in your cart is not available any more. Remove it to ${action}.`
     : totals?.minimum.add
-      ? `Our minimum order is ${rupees(totals.minimum.amount)} after offers. Add ${rupees(totals.minimum.add)} more and you can check out.`
+      ? `Our minimum order is ${rupees(totals.minimum.amount)} after offers. Add ${rupees(totals.minimum.add)} more to ${action}.`
       : null;
+  /** Say why, and bring what fixes it into view. */
+  const explain = (e) => {
+    setAsked((n) => n + 1);
+    const target = e.currentTarget.closest('[role=dialog], main')?.querySelector(totals.unavailable ? '[data-problem]' : '[data-suggestions]');
+    target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    target?.focus?.({ preventScroll: true });
+  };
+  return { problem, asked, setAsked, explain };
+}
+
+/** Checkout while website orders are on, otherwise the Instagram order. */
+export function OrderButton(props) {
+  const { settings } = useStore();
+  return settings.websiteOrdersEnabled ? <CheckoutButton {...props} /> : <InstagramOrder {...props} />;
+}
+
+/** One quiet line where people decide: in the cart, on the product page and in the bar at the top. */
+export const OrdersNote = ({ className = '' }) => (
+  <p className={`flex items-start gap-2 text-sm text-ink-soft ${className}`}><Info size={16} className="mt-0.5 shrink-0" aria-hidden="true" />{ORDERS_NOTE}</p>
+);
+
+/**
+ * Order on Instagram: the tap copies the order (with codes, sizes, offers and the total from the server)
+ * and opens our DMs in a new tab. The message stays on screen with Copy again, in case copying was blocked.
+ */
+export function InstagramOrder({ explain: startExplained = false }) {
+  const { items, totals, pricing } = useCart();
+  const { user } = useAuth();
+  const { settings } = useStore();
+  const { problem, asked, setAsked, explain } = useOrderProblem('order');
+  const [sent, setSent] = useState(false);
+  if (startExplained && !asked && problem) setAsked(1);
+  const message = orderMessage({ items, totals, name: user?.name });
+  const ready = Boolean(totals) && !pricing && !problem;
+
+  const copy = async (again = false) => {
+    const ok = await copyText(message);
+    if (ok) toast.success(again ? 'Copied again.' : 'Order copied. Paste it in our Instagram DM.', { id: 'order-copied' });
+    else toast.error('Copying did not work here. Select the message below and copy it yourself.', { id: 'order-copied' });
+  };
+  const press = (e) => {
+    if (!ready) {
+      e.preventDefault(); // the link does not open until the order can be sent
+      if (problem) explain(e);
+      return;
+    }
+    copy();
+    setSent(true); // the link itself opens Instagram in a new tab
+  };
+  const wa = whatsappLink(settings.whatsappNumber, message);
+  return (
+    <div className="min-w-0 space-y-2.5">
+      {asked > 0 && problem && <p key={asked} role="alert" className="notice-error animate-shake font-medium">{problem}</p>}
+      <a href={INSTAGRAM_DM} target="_blank" rel="noreferrer" onClick={press} aria-disabled={!ready || undefined} className={`btn-primary min-h-[3.25rem] w-full text-lg ${ready ? '' : 'opacity-60'}`}>
+        <InstagramIcon size={20} /> Order on Instagram
+      </a>
+      {wa && (
+        <a href={wa} target="_blank" rel="noreferrer" onClick={(e) => (ready ? setSent(true) : (e.preventDefault(), problem && explain(e)))} className="btn-outline w-full">
+          <WhatsAppIcon size={20} /> Order on WhatsApp
+        </a>
+      )}
+      {sent && (
+        <div className="animate-rise rounded-xl border border-line bg-white p-3.5">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-sm font-semibold">Your order message</p>
+            <button type="button" className="btn-outline btn-sm !min-h-[2.25rem] shrink-0 whitespace-nowrap" onClick={() => copy(true)}><Copy size={16} aria-hidden="true" /> Copy again</button>
+          </div>
+          <pre className="mt-2 max-h-40 select-all overflow-y-auto whitespace-pre-wrap break-words font-sans text-sm text-ink-soft">{message}</pre>
+          <p className="mt-2 text-sm text-ink-soft">Instagram did not open? Message us at <a href={INSTAGRAM} target="_blank" rel="noreferrer" className="link">{INSTAGRAM_HANDLE}</a>.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Never greyed out. If the cart cannot be ordered yet, it says why and shows what to do about it. */
+export function CheckoutButton({ onNavigate, explain: startExplained = false }) {
+  const navigate = useNavigate();
+  const { problem, asked, setAsked, explain } = useOrderProblem('check out');
+  if (startExplained && !asked && problem) setAsked(1);
   const press = (e) => {
     if (!problem) {
       onNavigate?.();
       navigate('/checkout');
       return;
     }
-    setAsked((n) => n + 1);
-    const target = e.currentTarget.closest('[role=dialog], main')?.querySelector(totals.unavailable ? '[data-problem]' : '[data-suggestions]');
-    target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    target?.focus?.({ preventScroll: true });
+    explain(e);
   };
   return (
     <div className="min-w-0">

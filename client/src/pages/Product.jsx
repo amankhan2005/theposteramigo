@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { RefreshCcw, Ruler, ShieldCheck, Star, Truck } from 'lucide-react';
 import BottomBar from '../components/BottomBar';
+import { InstagramIcon } from '../components/BrandIcons';
+import { OrdersNote } from '../components/CartParts';
 import Breadcrumb from '../components/Breadcrumb';
 import { Reveal } from '../components/Motion';
 import Price, { CountUp } from '../components/Price';
@@ -68,6 +70,9 @@ function ProductView({ product, related }) {
     add(productToCartItem(product, { qty, size }), { open: false });
     navigate('/checkout', { state: { buyNow: true } });
   };
+  // Orders on Instagram: the poster goes in the cart, and the cart opens on its Order on Instagram button
+  const orderOnInstagram = (e) => add(productToCartItem(product, { qty, size }), { from: e.currentTarget });
+  const instagram = !settings.websiteOrdersEnabled;
 
   return (
     <div className="wrap pb-16 pt-5 lg:pb-24 lg:pt-8" data-poster>
@@ -93,6 +98,7 @@ function ProductView({ product, related }) {
 
         <Reveal className="min-w-0">
           <h1 className="display text-[clamp(1.75rem,4vw,2.75rem)] leading-[1.1]">{title}</h1>
+          {product.code && <p className="mt-1.5 text-xs tracking-wide text-ink-soft">Code <span className="select-all font-semibold text-ink">{product.code}</span></p>}
           {rating && (
             <p className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1">
               <Star size={20} className="fill-brand text-ink" aria-hidden="true" />
@@ -128,10 +134,15 @@ function ProductView({ product, related }) {
 
           <div ref={buttons} className="mt-7 grid gap-3">
             <button type="button" className="btn-dark min-h-[3.5rem] w-full text-lg" disabled={soldOut} onClick={addToCart}>{soldOut ? 'Sold out' : <span>Add to cart · <CountUp value={total} /></span>}</button>
-            <button type="button" className="btn-primary min-h-[3.5rem] w-full text-lg" disabled={soldOut} onClick={buyNow}>Buy now</button>
+            {instagram ? (
+              <button type="button" className="btn-primary min-h-[3.5rem] w-full text-lg" disabled={soldOut} onClick={orderOnInstagram}><InstagramIcon size={20} /> Order on Instagram</button>
+            ) : (
+              <button type="button" className="btn-primary min-h-[3.5rem] w-full text-lg" disabled={soldOut} onClick={buyNow}>Buy now</button>
+            )}
           </div>
+          {instagram && <OrdersNote className="mt-3" />}
           <ul className="mt-5 grid grid-cols-3 gap-2 text-center text-xs sm:text-sm">
-            {TRUST.map(([Icon, text]) => <li key={text} className="flex flex-col items-center gap-1.5"><Icon size={20} aria-hidden="true" /> {text}</li>)}
+            {(instagram ? TRUST_INSTAGRAM : TRUST).map(([Icon, text]) => <li key={text} className="flex flex-col items-center gap-1.5"><Icon size={20} aria-hidden="true" /> {text}</li>)}
           </ul>
 
           <DeliveryCheck />
@@ -183,6 +194,7 @@ function ProductView({ product, related }) {
 }
 
 const TRUST = [[Truck, 'Free delivery'], [ShieldCheck, 'Secure payment'], [RefreshCcw, 'Replacement if damaged']];
+const TRUST_INSTAGRAM = [[Truck, 'Free delivery'], [InstagramIcon, 'Order in our DMs'], [RefreshCcw, 'Replacement if damaged']];
 
 const Detail = ({ name, children }) => (
   <div className="grid grid-cols-[7rem_1fr] gap-4 py-3"><dt className="font-medium">{name}</dt><dd className="text-ink-soft">{children}</dd></div>

@@ -1,5 +1,15 @@
 import { useEffect, useRef } from 'react';
 
+// How many dialogs are open. The page only scrolls again when the last one closes, in whatever order they close.
+let locks = 0;
+function lockPage() {
+  if (locks++ === 0) document.body.style.overflow = 'hidden';
+}
+function unlockPage() {
+  locks = Math.max(0, locks - 1);
+  if (locks === 0) document.body.style.overflow = '';
+}
+
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
 
 /** Make a panel behave like a dialog: Escape closes it, Tab stays inside, the page behind does not scroll. */
@@ -11,8 +21,7 @@ export function useDialog(open, onClose) {
   useEffect(() => {
     if (!open) return undefined;
     const previous = document.activeElement;
-    const { overflow } = document.body.style;
-    document.body.style.overflow = 'hidden';
+    lockPage();
     const first = ref.current?.querySelector('[data-autofocus]') || ref.current?.querySelector(FOCUSABLE);
     first?.focus();
 
@@ -27,7 +36,7 @@ export function useDialog(open, onClose) {
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = overflow;
+      unlockPage();
       previous?.focus?.();
     };
   }, [open]);

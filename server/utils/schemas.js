@@ -190,6 +190,7 @@ export const schemas = {
   adminFaqOrder: z.object({ topic: z.enum(FAQ_TOPICS.map((t) => t.key)), ids: z.array(objectId).min(1).max(200) }),
   adminSample: z.object({ alt: z.string().trim().max(120).optional(), isHidden: z.boolean().optional(), framed: z.boolean().optional() }),
   packLine: z.object({ id: objectId, line: z.coerce.number().int().min(0).max(99) }),
+  adminHomeRows: z.object({ rows: z.array(z.object({ kind: z.enum(['collection', 'category']), id: objectId, visible: z.boolean() })).max(300) }),
   adminHomeLayout: z.object({ sections: z.array(z.object({ key: z.enum(SECTION_KEYS), visible: z.boolean() })).max(50) }),
 
   adminProduct: z.object({
@@ -269,6 +270,8 @@ export const schemas = {
       )
       .max(20),
     minOrder: rupees('Minimum order').min(0).max(100000),
+    polaroidsEnabled: z.boolean().optional(),
+    websiteOrdersEnabled: z.boolean().optional(),
     announcementText: z.string().trim().max(160),
     contactEmail: email,
     replyTime: z.string().trim().max(80, 'Reply time is too long').default(''),

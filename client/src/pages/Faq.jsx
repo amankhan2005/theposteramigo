@@ -62,7 +62,7 @@ export default function Faq() {
   return (
     <PageLayout
       crumbs={[['FAQ', '/faq']]} title="Questions and answers" text="Orders, delivery, sizes, your own photos, offers and returns." side={<HeaderIcon icon={CircleHelp} />}
-      seo={{ title: 'FAQ', description: 'Answers about orders, payment, delivery, poster sizes, custom photo posters, polaroids, offers and returns at The Poster Amigo.', jsonLd }}
+      seo={{ title: 'FAQ', description: `Answers about orders, payment, delivery, poster sizes, custom photo posters, ${settings.polaroidsEnabled ? 'polaroids, ' : ''}offers and returns at The Poster Amigo.`, jsonLd }}
       chips={found.length > 0 ? <SectionChips label="Topics" items={found.map((t) => [t.key, t.name])} /> : <div className="min-h-[4rem]" />}
     >
       <div className="wrap grid gap-10 pt-7 lg:grid-cols-[1fr_20rem] lg:gap-16 lg:pt-10">

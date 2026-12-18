@@ -1,6 +1,7 @@
 import { Fragment, lazy, Suspense } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ImagePlus, PackageCheck, ShoppingBag } from 'lucide-react';
+import AestheticStrip from '../components/AestheticStrip';
 import BuildYourWall from '../components/BuildYourWall';
 import CollabStrip from '../components/CollabStrip';
 import CollectionTile from '../components/CollectionTile';
@@ -25,15 +26,16 @@ import { priceFrom } from '../utils/sizes';
 const HomePhotoTool = lazy(() => import('../components/custom/HomePhotoTool'));
 
 /** The order while the page loads, and when the server cannot be reached. Admin > Home layout decides the rest. */
-const USUAL = ['hero', 'newPosters', 'polaroids'];
+const USUAL = ['hero', 'aestheticStrip', 'newPosters'];
 
 export default function Home() {
   const { settings, hasSplits } = useStore();
   const { data, ...home } = useFetch('/home');
   const sections = {
     hero: () => <Hero />,
+    aestheticStrip: () => <AestheticStrip data={data ? data.aesthetic : undefined} />,
     newPosters: () => <NewPosters products={data?.newest} {...home} />,
-    polaroids: () => <HomePolaroids samples={data?.samples} />,
+    polaroids: () => settings.polaroidsEnabled && <HomePolaroids samples={data?.samples} />,
     spotlight: () => data?.spotlight && <GalleryWall spotlight={data.spotlight} />,
     featured: () => <Rows rows={data?.rows} />,
     collections: () => <Collections />,
@@ -88,24 +90,24 @@ function Collections() {
   );
 }
 
-/** A row of posters for each collection and category marked "Row on the home page" in the admin. */
+/**
+ * One section per collection or category chosen in Admin > Home layout, in that order: a heading, View all and a row.
+ * The server leaves out rows without live posters.
+ */
 function Rows({ rows }) {
   if (!rows?.length) return null;
-  return (
-    <section className="on-dark bg-ink text-white">
-      <div className="wrap section grid grid-cols-1 gap-12 lg:gap-16">
-        <h2 className="sr-only">Featured posters</h2>
-        {rows.map((r) => <PosterRow key={r.to} title={r.name} to={r.to} products={r.products} />)}
-      </div>
-    </section>
-  );
+  return rows.map((r) => (
+    <div key={r.to} className="wrap py-8 md:py-10 lg:py-12">
+      <PosterRow light title={r.name} to={r.to} products={r.products} />
+    </div>
+  ));
 }
 
 function Vibes() {
   return (
     <section className="wrap section">
       <SectionHead title="Shop by vibe" text="Pick a mood. We look at the colours of every poster." />
-      <ul className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+      <ul className="no-scrollbar -mx-4 flex gap-3 scroll-row px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
         {VIBES.map(([value, name], i) => (
           <Reveal as="li" order={i} key={value} className="shrink-0 lg:flex-1">
             <Link to={`/shop?vibe=${value}`} className="pressable group flex items-center justify-between gap-5 rounded-full border border-ink bg-white px-6 py-4 hover:bg-brand">

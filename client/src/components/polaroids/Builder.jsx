@@ -74,7 +74,7 @@ export default function Builder() {
     <section id="builder" ref={top} className="wrap scroll-mt-20 pt-8 lg:scroll-mt-24 lg:pt-12" aria-label="Your polaroid pack" {...area}>
       {field}
       {(packs.packs.length > 1 || (!empty && count >= packSize)) && (
-        <div className="no-scrollbar -mx-4 mb-5 flex items-center gap-2 overflow-x-auto px-4 sm:-mx-6 sm:px-6" role="tablist" aria-label="Packs">
+        <div className="no-scrollbar -mx-4 mb-5 flex items-center gap-2 scroll-row px-4 sm:-mx-6 sm:px-6" role="tablist" aria-label="Packs">
           {packs.packs.map((p, i) => <button key={p.id} type="button" role="tab" aria-selected={p.id === pack.id} onClick={() => packs.open(p.id)} className={`chip gap-1.5 ${p.id === pack.id ? 'chip-on' : ''}`}>Pack {i + 1} <span className="font-normal tabular-nums">({countOf(p)}/{packSize})</span></button>)}
           {!empty && <button type="button" onClick={packs.startNew} className="chip gap-1.5 !border-dashed"><Plus size={16} aria-hidden="true" /> New pack</button>}
         </div>

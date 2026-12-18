@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import { LINE_SIZES } from '../utils/sizes.js';
 
 /** Raised when stored settings need a one-off change. See utils/upgrade.js. */
-export const SETTINGS_VERSION = 5;
+export const SETTINGS_VERSION = 6;
 
 const days = (value) => ({ type: Number, default: value, min: 0 });
 const email = (subject, body) => ({ on: { type: Boolean, default: false }, subject: { type: String, default: subject }, body: { type: String, default: body } });
@@ -65,6 +65,9 @@ const settingsSchema = new mongoose.Schema(
       captions: { type: Boolean, default: true },
       captionMax: { type: Number, default: 25 },
     },
+    // Switches. Everything stays in the database while a switch is off, so it can come back as it was.
+    polaroidsEnabled: { type: Boolean, default: false }, // custom polaroid packs: pages, menus, questions and orders
+    websiteOrdersEnabled: { type: Boolean, default: false }, // false = customers send their cart on Instagram instead of checking out
     homeSections: [{ _id: false, key: String, visible: Boolean }], // empty = the order in utils/homeLayout.js
     collab: {
       perks: {

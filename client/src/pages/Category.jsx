@@ -35,7 +35,7 @@ export default function Category() {
       {others.length > 0 && (
         <section className="wrap pt-16 lg:pt-24">
           <Reveal as="h2" className="section-title mb-7">You may also like</Reveal>
-          <ul className="no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:scroll-px-6 sm:gap-4 sm:px-6 lg:mx-0 lg:gap-6 lg:px-0">
+          <ul className="no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-3 scroll-row px-4 pb-1 sm:-mx-6 sm:scroll-px-6 sm:gap-4 sm:px-6 lg:mx-0 lg:gap-6 lg:px-0">
             {others.map((c, i) => (
               <Reveal as="li" order={i % 6} key={c.slug} className="w-[42vw] max-w-[12rem] shrink-0 snap-start lg:w-0 lg:max-w-[18rem] lg:flex-1">
                 <Link to={`/category/${c.slug}`} className="group flex h-full flex-col items-center rounded-2xl bg-surface px-4 pb-5 pt-7 text-center">

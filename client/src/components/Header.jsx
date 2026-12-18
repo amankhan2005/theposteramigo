@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Menu, Search, ShoppingBag, User, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -7,6 +7,7 @@ import { useStore } from '../context/StoreContext';
 import { useScrolled } from '../hooks/useScrolled';
 import { useDialog } from '../hooks/useDialog';
 import { fillIn } from '../utils/tokens';
+import { ORDERS_NOTE } from '../utils/instagramOrder';
 import { useFitCount } from '../hooks/useFitCount';
 import CategoryChips from './CategoryChips';
 import Logo from './Logo';
@@ -18,8 +19,8 @@ const DIRECT_LINKS = 4;
 /** The first collections as direct links. The ones that do not fit drop off the row: everything is in the Shop menu. */
 function DesktopNav() {
   const { pathname } = useLocation();
-  const { collections, shopReady, offline, hasSplits } = useStore();
-  const pages = [...(hasSplits ? [['/split-posters', 'Split Posters']] : []), ['/custom-print', 'Custom Print'], ['/polaroids', 'Polaroids']];
+  const { collections, shopReady, offline, hasSplits, settings } = useStore();
+  const pages = [...(hasSplits ? [['/split-posters', 'Split Posters']] : []), ['/custom-print', 'Custom Print'], ...(settings.polaroidsEnabled ? [['/polaroids', 'Polaroids']] : [])];
   const featured = collections.filter((c) => c.showInNav).slice(0, DIRECT_LINKS);
   const { room, ruler, count } = useFitCount([featured.map((c) => c.name).join(), hasSplits]);
   const shown = featured.slice(0, count);
@@ -45,16 +46,32 @@ function DesktopNav() {
 
 const OFFER_WORDS = /(buy \d+ get \d+ free|free (?:delivery|shipping)|₹[\d,]+)/i;
 
-/** The offer words are yellow, the rest is white. */
+const highlight = (text) => text.split(OFFER_WORDS).map((part, i) => (i % 2 ? <span key={i} className="font-bold text-brand">{part}</span> : part));
+
+/**
+ * The offer words are yellow, the rest is white. While orders are taken on Instagram, that line takes turns
+ * with the usual one every 6 seconds. Both sit in the same spot, so the bar keeps the height of the longer one.
+ */
 function Announcement() {
   const { settings, settingsReady, offline } = useStore();
+  const usual = settingsReady && fillIn(settings.announcementText, settings);
+  const lines = settingsReady ? [!settings.websiteOrdersEnabled && ORDERS_NOTE, usual].filter(Boolean) : [];
+  const [at, setAt] = useState(0);
+  useEffect(() => {
+    if (lines.length < 2) return undefined;
+    const timer = setInterval(() => setAt((n) => (n + 1) % lines.length), 6000);
+    return () => clearInterval(timer);
+  }, [lines.length]);
   // Hold the space while the text loads, so the page does not jump
-  const text = (settingsReady && fillIn(settings.announcementText, settings)) || (settingsReady || offline ? '' : '\u00a0');
-  if (!text) return null;
+  if (!lines.length) return settingsReady || offline ? null : <p className="bg-ink px-4 py-2 text-xs">{'\u00a0'}</p>;
   return (
-    <p className="bg-ink px-4 py-2 text-center text-xs text-white">
-      {text.split(OFFER_WORDS).map((part, i) => (i % 2 ? <span key={i} className="font-bold text-brand">{part}</span> : part))}
-    </p>
+    <div className="grid bg-ink px-4 py-2 text-center text-xs text-white" aria-live="off">
+      {lines.map((text, i) => (
+        <p key={i} className={`[grid-area:1/1] transition-[opacity,transform] duration-300 ${i === at % lines.length ? '' : 'pointer-events-none translate-y-1 opacity-0'}`} aria-hidden={i !== at % lines.length || undefined}>
+          {highlight(text)}
+        </p>
+      ))}
+    </div>
   );
 }
 

@@ -28,7 +28,7 @@ export default function Footer() {
         <div className="col-span-2 md:col-span-4 lg:col-span-1">
           <Logo variant="light" loading="lazy" className="h-20" />
         </div>
-        <Links title="Shop" links={SHOP.filter(([to]) => hasSplits || to !== '/split-posters')} />
+        <Links title="Shop" links={SHOP.filter(([to]) => (hasSplits || to !== '/split-posters') && (settings.polaroidsEnabled || to !== '/polaroids'))} />
         <Links title="Help" links={HELP} />
         <Links title="Policies" links={POLICIES} />
         <div className="max-md:col-span-2">

@@ -10,10 +10,11 @@ const STATIC_PATHS = ['/', '/shop', '/new', '/polaroids', '/custom-print', '/faq
   '/policies/shipping', '/policies/refunds', '/policies/privacy', '/policies/terms'];
 
 export async function sitemap(_req, res) {
-  const [products, categories, collections] = await Promise.all([
+  const [products, categories, collections, { polaroidsEnabled }] = await Promise.all([
     Product.find({ isActive: true }).select('slug updatedAt type category categories').lean(),
     Category.find({ collectionId: { $ne: null } }).select('slug collectionId').lean(),
     Collection.find().select('slug').lean(),
+    Settings.get(),
   ]);
   const used = new Set(products.flatMap((p) => [p.category, ...(p.categories || [])].map(String)));
   const stocked = categories.filter((c) => used.has(String(c._id)));
@@ -21,7 +22,7 @@ export async function sitemap(_req, res) {
   const url = (path, lastmod) =>
     `<url><loc>${escapeHtml(env.siteUrl + path)}</loc>${lastmod ? `<lastmod>${lastmod.toISOString()}</lastmod>` : ''}</url>`;
   const urls = [
-    ...STATIC_PATHS.map((p) => url(p)),
+    ...STATIC_PATHS.filter((p) => polaroidsEnabled || p !== '/polaroids').map((p) => url(p)),
     ...(products.some((p) => p.type === 'split') ? [url('/split-posters')] : []),
     ...collections.filter((c) => open.has(String(c._id))).map((c) => url(`/collections/${c.slug}`)),
     ...stocked.map((c) => url(`/category/${c.slug}`)),
