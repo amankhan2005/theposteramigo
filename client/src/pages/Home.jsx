@@ -2,7 +2,7 @@ import { Fragment, lazy, Suspense } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ImagePlus, PackageCheck, ShoppingBag } from 'lucide-react';
 import AestheticStrip from '../components/AestheticStrip';
-// import BuildYourWall from '../components/BuildYourWall';
+import BuildYourWall from '../components/BuildYourWall';
 import CollabStrip from '../components/CollabStrip';
 import CollectionTile from '../components/CollectionTile';
 import GalleryWall from '../components/GalleryWall';
@@ -41,7 +41,7 @@ export default function Home() {
     collections: () => <Collections />,
     customPhoto: () => <CustomPrint />,
     bestSellers: () => <BestSellers />,
-    // buildWall: () => <BuildYourWall />,
+    buildWall: () => <BuildYourWall />,
     offers: () => <Offers />,
     reviews: () => <Reviews />,
     faq: () => <HomeFaq />,
