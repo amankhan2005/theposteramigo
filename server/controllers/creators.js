@@ -3,7 +3,9 @@ import Review from '../models/Review.js';
 import Settings from '../models/Settings.js';
 import { env } from '../config/env.js';
 import { ApiError } from '../utils/ApiError.js';
-import { button, details, emailPage, mailReady, paragraph, sendMail } from '../utils/mail.js';
+import OrderRequest from '../models/OrderRequest.js';
+import { sendEmail } from '../utils/emailService.js';
+import { mailReady } from '../utils/mail.js';
 import { escapeHtml, escapeRegex } from '../utils/misc.js';
 
 const AGAIN_AFTER = 30 * 24 * 3600 * 1000;
@@ -24,41 +26,12 @@ export async function apply(req, res) {
   return res.status(201).json({ ok: true, emailed: mailReady });
 }
 
+/** The creator's "we got it" and the admin alert: logged, retried, each once, each switchable in Settings > Emails. */
 async function sendFirstEmails(a) {
-  const { collab, contactEmail } = await Settings.get();
-  const days = `${collab.replyDays} working day${collab.replyDays === 1 ? '' : 's'}`;
-  const own = [
-    ['Name', a.name], ['Email', a.email], ['WhatsApp', `+91 ${a.phone}`], ['City', a.city], ['Main platform', a.platform], ['Profile', a.profile], ['Followers', a.followers],
-    ['Other platforms', others(a)], ['Average views', a.averageViews], ['Content', a.contentTypes.join(', ')], ['Your ideas', a.idea],
-  ];
-  const toCreator = await sendMail({
-    to: a.email,
-    replyTo: contactEmail,
-    subject: 'We got your collab application',
-    text: `Hi ${firstName(a.name)},\n\nThank you for applying to work with The Poster Amigo. We review every application and will contact you on WhatsApp or email within ${days}.\n\nWhat you sent us:\n${own.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join('\n')}\n\nInstagram: https://www.instagram.com/theposteramigo/`,
-    html: emailPage({
-      title: `Thank you, ${firstName(a.name)}`,
-      preview: `We review every application and will contact you within ${days}.`,
-      body: paragraph('We got your application to work with The Poster Amigo.')
-        + paragraph(`We review every application and will contact you on WhatsApp or email within <strong>${days}</strong>.`)
-        + paragraph('<strong>What you sent us</strong>') + details(own)
-        + paragraph('Something not right? Reply to this email and tell us.'),
-    }),
-  });
-  const toAdmin = await sendMail({
-    to: collab.alertEmail || contactEmail,
-    replyTo: a.email,
-    subject: `New creator application: ${a.name}, ${a.platform} ${a.followers}`,
-    text: `${own.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join('\n')}\n\n${env.adminUrl}/creators/${a._id}`,
-    html: emailPage({
-      title: 'New creator application',
-      preview: `${a.name}, ${a.platform}, ${a.followers} followers`,
-      instagram: false,
-      body: details(own.map(([k, v]) => [k === 'Your ideas' ? 'Ideas' : k, v])) + button(`${env.adminUrl}/creators/${a._id}`, 'Open the application'),
-    }),
-  });
+  const [toCreator, toAdmin] = [await sendEmail(a, 'creator_received', { auto: true }), await sendEmail(a, 'admin_new_creator', { auto: true })];
   const at = new Date();
-  await CreatorApplication.updateOne({ _id: a._id }, { $push: { emails: { $each: [{ kind: 'confirmation', at, sent: toCreator }, { kind: 'alert', at, sent: toAdmin }] } } });
+  const sent = (log) => Boolean(log && ['sent', 'delivered'].includes(log.status));
+  await CreatorApplication.updateOne({ _id: a._id }, { $push: { emails: { $each: [{ kind: 'confirmation', at, sent: sent(toCreator) }, { kind: 'alert', at, sent: sent(toAdmin) }] } } });
 }
 
 // ---------- Admin
@@ -93,25 +66,21 @@ const find = async (req) => {
 };
 export const getApplication = async (req, res) => res.json({ application: await find(req), mailReady });
 
-const fill = (text, a) => text.replaceAll('{{first name}}', firstName(a.name)).replaceAll('{{name}}', a.name);
-
 export async function setStatus(req, res) {
   const a = await find(req);
   const { status } = req.valid.body;
   if (status !== a.status) {
     a.status = status;
     a.history.push({ status, at: new Date(), by: req.user.name });
-    const { collab, contactEmail } = await Settings.get();
-    const mail = collab[status]; // only "approved" and "rejected" have one
-    if (mail?.on) {
-      const body = fill(mail.body, a);
-      const sent = await sendMail({
-        to: a.email, replyTo: contactEmail, subject: fill(mail.subject, a), text: body,
-        html: emailPage({ title: fill(mail.subject, a), body: body.split(/\n{2,}/).map((p) => paragraph(escapeHtml(p).replace(/\n/g, '<br>'))).join('') }),
-      });
-      a.emails.push({ kind: status, at: new Date(), sent });
-    }
     await a.save();
+    // Approved and rejected each send their email (Settings > Collab), once per decision
+    if (status === 'approved' || status === 'rejected') {
+      const log = await sendEmail(a, `creator_${status}`, { auto: true, event: String(a.history.length), by: req.user._id, byName: req.user.name });
+      if (log) {
+        a.emails.push({ kind: status, at: new Date(), sent: ['sent', 'delivered'].includes(log.status) });
+        await a.save();
+      }
+    }
   }
   res.json({ application: a, mailReady });
 }
@@ -147,6 +116,6 @@ export async function exportApplications(req, res) {
 
 /** The numbers next to the menu in the admin. */
 export async function badges(_req, res) {
-  const [creators, reviews] = await Promise.all([CreatorApplication.countDocuments({ status: 'new' }), Review.countDocuments({ isApproved: false })]);
-  res.json({ creators, reviews });
+  const [creators, reviews, requests] = await Promise.all([CreatorApplication.countDocuments({ status: 'new' }), Review.countDocuments({ isApproved: false }), OrderRequest.countDocuments({ status: 'request' })]);
+  res.json({ creators, reviews, requests, orders: requests }); // the menu shows waiting requests next to Orders
 }

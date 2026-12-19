@@ -20,7 +20,7 @@ const GROUPS = [
  * Every print that is waiting, one line per poster, grouped by paper size. A wall becomes one line per spot,
  * and a set one line per set in the size of its posters.
  */
-function printsOf(order) {
+export function printsOf(order) {
   const base = { orderId: order._id, orderNumber: order.orderNumber, status: order.orderStatus, customer: order.shippingAddress?.name };
   return order.items.flatMap((item, line) => {
     if (item.extra) return [];
@@ -32,7 +32,7 @@ function printsOf(order) {
   });
 }
 
-const waitingOrders = (ids) => Order.find({ $and: [CONFIRMED, { orderStatus: { $in: WAITING } }, ...(ids?.length ? [{ _id: { $in: ids } }] : [])] }).sort({ createdAt: 1 }).lean().then((orders) => orders.map(normalizeOrder));
+export const waitingOrders = (ids) => Order.find({ $and: [CONFIRMED, { orderStatus: { $in: WAITING } }, ...(ids?.length ? [{ _id: { $in: ids } }] : [])] }).sort({ createdAt: 1 }).lean().then((orders) => orders.map(normalizeOrder));
 
 export async function printQueue(_req, res) {
   const prints = (await waitingOrders()).flatMap(printsOf);
@@ -53,7 +53,7 @@ const DPI = 300;
 const pt = (inches) => inches * 72;
 
 /** The picture of a shop poster at print size, cut to fill the pocket shape from the middle. */
-async function posterPicture(url) {
+export async function posterPicture(url) {
   let buffer;
   if (url.startsWith('/uploads/')) buffer = await fs.readFile(path.join(UPLOAD_DIR, url.slice('/uploads/'.length)));
   else {
@@ -70,8 +70,21 @@ async function posterPicture(url) {
  */
 export async function pocketSheets(req, res) {
   const ids = req.valid.query.ids;
-  const prints = (await waitingOrders(ids)).flatMap(printsOf).filter((p) => p.size === 'pocket').flatMap((p) => Array(p.qty).fill(p));
+  const prints = (await waitingOrders(ids)).flatMap(printsOf).filter((p) => p.size === 'pocket');
   if (!prints.length) throw new ApiError(404, 'No pocket posters are waiting to be printed');
+  await writePocketSheets(res, prints, () => {
+    // Only once every picture opened, so a failure still gets a proper error message
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `${req.valid.query.download ? 'attachment' : 'inline'}; filename="pocket-posters-${new Date().toISOString().slice(0, 10)}.pdf"`);
+  });
+}
+
+/** The pocket lines of one order, as printsOf gives them: for "Download print file". */
+export const pocketPrintsOf = (order) => printsOf(normalizeOrder(order)).filter((p) => p.size === 'pocket');
+
+/** Writes the pocket sheets PDF of these prints (from printsOf; qty repeats them) to a stream. */
+export async function writePocketSheets(out, lines, ready = () => {}) {
+  const prints = lines.flatMap((p) => Array(p.qty).fill(p));
 
   // Each picture once, even when it is printed many times
   const pictures = new Map();
@@ -85,10 +98,9 @@ export async function pocketSheets(req, res) {
     }
   }));
 
+  ready();
   const doc = new PDFDocument({ autoFirstPage: false, size: [pt(A4.w), pt(A4.h)], margin: 0, info: { Title: 'Pocket posters', Author: 'The Poster Amigo' } });
-  res.setHeader('Content-Type', 'application/pdf');
-  res.setHeader('Content-Disposition', `${req.valid.query.download ? 'attachment' : 'inline'}; filename="pocket-posters-${new Date().toISOString().slice(0, 10)}.pdf"`);
-  doc.pipe(res);
+  doc.pipe(out);
   doc.registerFont('sans', FONTS.sans);
   const opened = new Map();
   const sheets = Math.ceil(prints.length / 4);

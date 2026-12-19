@@ -148,3 +148,52 @@ test('a failed email is retried 3 times with backoff, then marked failed; Retry 
   const retried = await emails.retryEmail(failed._id);
   assert.equal(retried.status, 'sent');
 });
+
+const skip = { skip: !uri && 'no TEST_MONGO_URI' };
+const admin = { _id: new (await import('mongoose')).default.Types.ObjectId(), name: 'Tester' };
+
+test('cancelling: status, the CANCELLED invoice, both emails once, undo within 24 hours', skip, async () => {
+  let order = await makeOrder({ payments: [{ kind: 'payment', amount: 178, date: new Date(), method: 'upi' }], amountPaid: 178, paymentStatus: 'paid' });
+  ({ order } = await ops.afterOrderConfirmed(order._id));
+  const { order: cancelled, emails: sent } = await ops.cancelOrder(order, { reason: 'Out of stock' }, admin);
+  assert.equal(cancelled.orderStatus, 'cancelled');
+  assert.equal(cancelled.cancellation.refundLater, true);
+  assert.equal(sent.customer.status, 'sent');
+  assert.equal(sent.admin.status, 'sent');
+  const inv = await invoice.invoiceFor(cancelled);
+  assert.equal(inv.cancelled, true);
+  assert.equal(inv.number, order.invoice.number, 'the number is kept');
+  assert.equal(inv.due, 0);
+  await assert.rejects(ops.cancelOrder(cancelled, { reason: 'Other', note: 'again' }, admin), /already cancelled/);
+  // Undo, then cancel again: new emails for the new cancellation
+  const back = await ops.undoCancel(cancelled, admin);
+  assert.equal(back.orderStatus, 'new');
+  assert.equal((await invoice.invoiceFor(back)).cancelled, false);
+  const again = await ops.cancelOrder(back, { reason: 'Customer asked', refund: { amount: 178, method: 'upi', reference: 'R1' } }, admin);
+  assert.equal(again.order.paymentStatus, 'refunded');
+  assert.match(ops.undoCancelProblem(again.order), /refund/);
+  assert.equal(await EmailLog.countDocuments({ order: order._id, type: 'cancelled' }), 2);
+  // Shipped orders cannot be cancelled
+  const shipped = await makeOrder({ orderStatus: 'shipped' });
+  await assert.rejects(ops.cancelOrder(shipped, { reason: 'Customer asked' }, admin), /Returned/);
+});
+
+test('an automatic email switched off in Settings is not sent or logged', skip, async () => {
+  await Settings.updateOne({ key: 'store' }, { $set: { 'emails.shipped': false } }, { upsert: true });
+  const order = await makeOrder();
+  const { email } = await ops.changeStatus(order, 'shipped', { shipping: { courier: 'Delhivery' }, sendEmail: true, user: admin });
+  assert.equal(email, null);
+  assert.equal(await EmailLog.countDocuments({ order: order._id, type: 'shipped' }), 0);
+  await Settings.updateOne({ key: 'store' }, { $set: { 'emails.shipped': true } });
+});
+
+test('a payment email goes once per payment', skip, async () => {
+  let order = await makeOrder();
+  order = await ops.addPayment(order, { amount: 100, date: new Date(), method: 'upi' }, admin);
+  const p = order.payments[0];
+  const [a, b] = await Promise.all([ops.emailPayment(order, p, admin), ops.emailPayment(order, p, admin)]);
+  assert.equal([a, b].filter(Boolean).length, 1);
+  order = await ops.addPayment(order, { amount: 78, date: new Date(), method: 'upi' }, admin);
+  assert.ok(await ops.emailPayment(order, order.payments[1], admin), 'the second payment has its own email');
+  assert.equal(await EmailLog.countDocuments({ order: order._id, type: 'payment' }), 2);
+});

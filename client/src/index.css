@@ -50,6 +50,9 @@
   .btn-dark { @apply btn bg-ink text-white hover:bg-ink/85; }
   .btn-outline { @apply btn border-ink bg-white text-ink hover:bg-ink hover:text-white; }
   .btn-pop { @apply hover:shadow-lift; }
+  /* Cancelling an order: red outline, and red when it is the final step */
+  .btn-danger { @apply btn border-error bg-white text-error hover:bg-error hover:text-white; }
+  .btn-danger-solid { @apply btn bg-error text-white hover:opacity-90; }
   .btn-on-dark { @apply btn border-white bg-transparent text-white hover:bg-white hover:text-ink; }
   .btn-sm { @apply min-h-[2.25rem] px-4 py-1.5 text-sm; }
   .icon-btn { @apply inline-flex h-11 w-11 items-center justify-center rounded-full transition hover:bg-ink/5; }

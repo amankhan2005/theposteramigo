@@ -4,6 +4,7 @@ import mjml2html from 'mjml';
 import { env } from '../config/env.js';
 import { balanceOf, inr } from './money.js';
 import { escapeHtml as esc } from './misc.js';
+import { lineThumb } from './emailThumbs.js';
 import { addWorkingDays } from './workingDays.js';
 
 const INK = '#111111';
@@ -20,11 +21,15 @@ export const EMAIL_NAMES = {
   shipped: 'Shipped',
   delivered: 'Delivered',
   cancelled: 'Cancelled',
+  payment: 'Payment received',
   refunded: 'Refunded',
   invoice: 'Invoice',
   custom: 'Custom message',
   admin_new_order: 'New order alert (to you)',
+  admin_cancelled: 'Cancelled order alert (to you)',
 };
+/** The emails the admin can send by hand from an order page. */
+export const MANUAL_EMAILS = ['confirmed', 'shipped', 'delivered', 'cancelled', 'refunded', 'invoice', 'custom'];
 
 export const METHOD_LABEL = { upi: 'UPI', cash: 'Cash', bank: 'Bank transfer', razorpay: 'Paid online (Razorpay)', cod: 'Cash on Delivery', other: 'Other' };
 export const PAYMENT_LABEL = { unpaid: 'Not paid yet', partial: 'Partly paid', paid: 'Paid', refunded: 'Refunded' };
@@ -37,12 +42,21 @@ const paragraphs = (text = '') => text.split(/\n{2,}/).map((p) => p.trim()).filt
 const lines = (text = '') => text.split('\n').map((l) => l.trim()).filter(Boolean);
 const sizeOf = (item) => (item.extra ? '' : SIZE_LABEL[item.size] || (item.type === 'split' ? 'Split set' : 'A4'));
 
-/** A small, light copy of a poster for the email. Cloudinary makes it; customers' own photos already come small. */
-function thumb(url) {
-  if (!url) return '';
-  if (url.startsWith('/')) return `${env.siteUrl}${url}`;
-  return url.includes('/image/upload/') ? url.replace('/image/upload/', '/image/upload/f_jpg,q_80,c_fill,w_112,h_150/') : url;
-}
+
+export { INSTAGRAM, firstName, day };
+/** In the cancelled email: why, in words for the customer. The note is added when there is one. */
+const CANCEL_WORDS = {
+  'Customer asked': 'We cancelled it as you asked.',
+  'Out of stock': 'We are sorry: a poster in it is out of stock, so we could not complete it.',
+  'Payment not received': 'We did not receive the payment for it.',
+  'Duplicate order': 'It was a copy of another order you placed, which goes ahead as normal.',
+  'Address issue': 'We could not deliver to the address given.',
+  Other: '',
+};
+const sentence = (s) => (s && !/[.!?]$/.test(s.trim()) ? `${s.trim()}.` : s?.trim());
+export const cancelReasonText = (c = {}) => [CANCEL_WORDS[c.reason] ?? '', c.note && `Note: ${sentence(c.note)}`].filter(Boolean).join(' ');
+const refundsSince = (order, at) => (order.payments || []).filter((p) => p.kind === 'refund' && (!at || new Date(p.createdAt || p.date) >= new Date(at).getTime() - 60e3));
+const paymentById = (order, id) => (id ? (order.payments || []).find((p) => String(p._id) === String(id)) : null);
 
 export const paymentText = (order) => {
   const { due } = balanceOf(order);
@@ -75,23 +89,28 @@ function dispatchText(order, settings) {
 
 // ---------- MJML pieces
 
-const text = (html, attrs = '') => `<mj-text ${attrs}>${html}</mj-text>`;
-const heading = (title) => `<mj-text font-family="${DISPLAY}" font-size="32px" line-height="1.1" padding-bottom="14px" css-class="title">${esc(title)}</mj-text>`;
-const small = (title) => `<mj-text font-size="13px" font-weight="700" color="${GREY}" padding-top="20px" padding-bottom="6px" text-transform="uppercase" letter-spacing="1px">${esc(title)}</mj-text>`;
-const button = (href, label) => `<mj-button href="${esc(href)}" background-color="${YELLOW}" color="${INK}" font-weight="700" font-size="16px" border-radius="999px" inner-padding="14px 28px" align="left">${esc(label)}</mj-button>`;
-const divider = () => `<mj-divider border-color="${LINE}" border-width="1px" padding="18px 25px" />`;
+export const text = (html, attrs = '') => `<mj-text ${attrs}>${html}</mj-text>`;
+export const heading = (title) => `<mj-text font-family="${DISPLAY}" font-size="32px" line-height="1.1" padding-bottom="14px" css-class="title">${esc(title)}</mj-text>`;
+export const small = (title) => `<mj-text font-size="13px" font-weight="700" color="${GREY}" padding-top="20px" padding-bottom="6px" text-transform="uppercase" letter-spacing="1px">${esc(title)}</mj-text>`;
+export const button = (href, label) => `<mj-button href="${esc(href)}" background-color="${YELLOW}" color="${INK}" font-weight="700" font-size="16px" border-radius="999px" inner-padding="14px 28px" align="left">${esc(label)}</mj-button>`;
+export const divider = () => `<mj-divider border-color="${LINE}" border-width="1px" padding="18px 25px" />`;
 
 /** [[label, value]] as two columns. Values are plain text. */
-const facts = (rows) => `<mj-table padding-top="4px" padding-bottom="4px">${rows
+export const facts = (rows) => `<mj-table padding-top="4px" padding-bottom="4px">${rows
   .filter(([, v]) => v)
   .map(([k, v]) => `<tr><td style="padding:7px 12px 7px 0;color:${GREY};font-size:14px;vertical-align:top;width:40%;border-bottom:1px solid ${LINE}">${esc(k)}</td><td style="padding:7px 0;font-size:15px;color:${INK};vertical-align:top;border-bottom:1px solid ${LINE};word-break:break-word">${esc(v).replace(/\n/g, '<br>')}</td></tr>`)
   .join('')}</mj-table>`;
 
-function itemRows(order, { pictures = true } = {}) {
+/**
+ * The lines with a small watermarked picture each (utils/emailThumbs.js). The pictures are never links: nothing in
+ * an email leads to a full-size file.
+ */
+export function itemRows(order, { pictures = true } = {}) {
   return `<mj-table padding-top="0" padding-bottom="0">${order.items
     .map((i) => {
-      const picture = pictures && i.image && !i.extra
-        ? `<td style="width:64px;padding:10px 12px 10px 0;vertical-align:top"><img src="${esc(thumb(i.image))}" width="56" height="75" alt="" style="display:block;width:56px;height:75px;object-fit:cover;border-radius:6px;background:${PAPER}"></td>`
+      const src = pictures ? lineThumb(i) : '';
+      const picture = src
+        ? `<td style="width:64px;padding:10px 12px 10px 0;vertical-align:top"><img src="${esc(src)}" width="56" alt="${esc(i.title)}" style="display:block;width:56px;max-width:56px;height:auto;border-radius:4px;background:${PAPER};border:0;outline:none;text-decoration:none"></td>`
         : pictures ? `<td style="width:64px;padding:10px 12px 10px 0"></td>` : '';
       const about = [i.code, sizeOf(i), `${inr(i.price)} × ${i.qty}`].filter(Boolean).join(' · ');
       return `<tr style="border-bottom:1px solid ${LINE}">${picture}<td style="padding:10px 0;vertical-align:top;font-size:15px;line-height:1.4;color:${INK}"><strong>${esc(i.title)}</strong><br><span style="font-size:13px;color:${GREY}">${esc(about)}</span></td><td style="padding:10px 0 10px 12px;vertical-align:top;text-align:right;font-size:15px;white-space:nowrap;color:${INK}">${inr(i.price * i.qty)}</td></tr>`;
@@ -113,14 +132,14 @@ export function totalRows(order) {
   ].filter(Boolean);
 }
 
-const totals = (order) => `<mj-table padding-top="8px">${totalRows(order)
+export const totals = (order) => `<mj-table padding-top="8px">${totalRows(order)
   .map(([k, v, strong]) => `<tr><td style="padding:4px 0;font-size:${strong ? 17 : 15}px;${strong ? 'font-weight:700;' : ''}color:${strong ? INK : GREY}">${esc(k)}</td><td style="padding:4px 0;text-align:right;font-size:${strong ? 17 : 15}px;${strong ? 'font-weight:700;' : ''}color:${INK};white-space:nowrap">${esc(v)}</td></tr>`)
   .join('')}</mj-table>`;
 
-const address = (order) => text(addressLines(order.shippingAddress).map(esc).join('<br>'), 'font-size="15px" line-height="1.6"');
+export const address = (order) => text(addressLines(order.shippingAddress).map(esc).join('<br>'), 'font-size="15px" line-height="1.6"');
 
 /** Where to ask for help: from Settings and the WhatsApp number on Render. */
-function support(settings) {
+export function support(settings) {
   const email = settings.contactEmail;
   const wa = env.whatsappNumber;
   return [
@@ -128,13 +147,27 @@ function support(settings) {
     settings.replyTime ? `We reply ${esc(settings.replyTime.charAt(0).toLowerCase() + settings.replyTime.slice(1))}.` : '',
   ].filter(Boolean).join(' ');
 }
-const supportText = (settings) => [
+export const supportText = (settings) => [
   `Questions? Reply to this email${settings.contactEmail ? ` or write to ${settings.contactEmail}` : ''}${env.whatsappNumber ? `, or message us on WhatsApp: https://wa.me/${env.whatsappNumber}` : ''}.`,
 ].join('\n');
 
-/** The frame every order email has: black header with the logo, a yellow line, white page, black footer. */
-function frame({ preview, body, settings }) {
+/** Why someone gets an email, in the footer. */
+export const REASONS = {
+  order: 'You are receiving this because you placed an order with The Poster Amigo.',
+  request: 'You are receiving this because you sent an order request to The Poster Amigo.',
+  creator: 'You are receiving this because you applied to collaborate with The Poster Amigo.',
+  admin: 'You are receiving this because you look after orders at The Poster Amigo.',
+  account: 'You are receiving this because of a change to your account at The Poster Amigo.',
+};
+const businessAddress = (settings) => (settings.business?.address || '').split('\n').map((l) => l.trim()).filter(Boolean).join(', ');
+
+/**
+ * The frame every email has: black header with the logo (client/public/brand/email-logo.png, served by the shop),
+ * a yellow line, white page, black footer with the address, Instagram, the website and why they get it.
+ */
+export function frame({ preview, body, settings, reason = 'order' }) {
   const site = env.siteUrl.replace(/^https?:\/\//, '');
+  const where = businessAddress(settings);
   return `<mjml lang="en-IN">
 <mj-head>
   <mj-title>${esc(preview)}</mj-title>
@@ -154,7 +187,7 @@ function frame({ preview, body, settings }) {
 <mj-body background-color="${PAPER}" width="600px">
   <mj-wrapper padding="20px 10px">
     <mj-section background-color="${INK}" border-radius="16px 16px 0 0" padding="20px 0">
-      <mj-column><mj-image src="${esc(env.siteUrl)}/brand/email-logo.png" alt="The Poster Amigo" width="130px" height="54px" align="left" padding="0 28px" href="${esc(env.siteUrl)}" /></mj-column>
+      <mj-column><mj-image src="${esc(env.siteUrl)}/brand/email-logo.png" alt="The Poster Amigo" width="130px" height="54px" align="left" padding="0 28px" /></mj-column>
     </mj-section>
     <mj-section background-color="${YELLOW}" padding="0"><mj-column><mj-spacer height="6px" /></mj-column></mj-section>
     <mj-section background-color="#FFFFFF" padding="30px 0 24px">
@@ -162,7 +195,8 @@ function frame({ preview, body, settings }) {
     </mj-section>
     <mj-section background-color="${INK}" border-radius="0 0 16px 16px" padding="20px 0">
       <mj-column>
-        <mj-text color="#BDBDBD" font-size="14px" line-height="1.6">${esc(settings.business?.name || 'The Poster Amigo')}<br>Follow us on Instagram: <a href="${INSTAGRAM}" style="color:${YELLOW};font-weight:700;text-decoration:none">@theposteramigo</a><br><a href="${esc(env.siteUrl)}" style="color:#FFFFFF">${esc(site)}</a></mj-text>
+        <mj-text color="#BDBDBD" font-size="14px" line-height="1.6"><strong style="color:#FFFFFF">${esc(settings.business?.name || 'The Poster Amigo')}</strong>${where ? `<br>${esc(where)}` : ''}<br>Instagram: <a href="${INSTAGRAM}" style="color:${YELLOW};font-weight:700;text-decoration:none">@theposteramigo</a> &middot; <a href="${esc(env.siteUrl)}" style="color:#FFFFFF">${esc(site)}</a></mj-text>
+        <mj-text color="#8A8A8A" font-size="12px" line-height="1.5" padding-top="10px">${esc(REASONS[reason] || REASONS.order)}</mj-text>
       </mj-column>
     </mj-section>
   </mj-wrapper>
@@ -170,9 +204,9 @@ function frame({ preview, body, settings }) {
 </mjml>`;
 }
 
-const textFrame = (blocks, settings) => [...blocks.filter(Boolean), '--', settings.business?.name || 'The Poster Amigo', `Instagram: ${INSTAGRAM}`, env.siteUrl].join('\n\n');
-const itemsText = (order) => order.items.map((i, n) => `${n + 1}. ${i.title}${i.code ? ` (${i.code})` : ''}${sizeOf(i) ? ` – ${sizeOf(i)}` : ''} × ${i.qty} – ${inr(i.price * i.qty)}`).join('\n');
-const totalsText = (order) => totalRows(order).map(([k, v]) => `${k}: ${v}`).join('\n');
+export const textFrame = (blocks, settings, reason = 'order') => [...blocks.filter(Boolean), '--', [settings.business?.name || 'The Poster Amigo', businessAddress(settings)].filter(Boolean).join('\n'), `Instagram: ${INSTAGRAM}\n${env.siteUrl}`, REASONS[reason] || REASONS.order].join('\n\n');
+export const itemsText = (order) => order.items.map((i, n) => `${n + 1}. ${i.title}${i.code ? ` (${i.code})` : ''}${sizeOf(i) ? ` – ${sizeOf(i)}` : ''} × ${i.qty} – ${inr(i.price * i.qty)}`).join('\n');
+export const totalsText = (order) => totalRows(order).map(([k, v]) => `${k}: ${v}`).join('\n');
 const orderLink = (order) => (order.user ? `${env.siteUrl}/account` : `${env.siteUrl}/track-order`);
 
 // ---------- The emails
@@ -259,21 +293,58 @@ const TEMPLATES = {
 
   cancelled(order, settings) {
     const name = firstName(order.shippingAddress.name);
+    const c = order.cancellation || {};
+    const why = cancelReasonText(c);
+    const refunds = refundsSince(order, c.at);
+    const refunded = refunds.reduce((n, r) => n + r.amount, 0);
     const { net } = balanceOf(order);
-    const money = net > 0 ? `You paid ${inr(net)}. We will send it back to you and email you when the refund is on its way.` : 'Nothing was charged for this order.';
+    const last = refunds[refunds.length - 1];
+    const money = refunded > 0
+      ? `We have refunded ${inr(refunded)} by ${METHOD_LABEL[last.method] || last.method}${last.reference ? ` (reference ${last.reference})` : ''}. Bank and UPI refunds usually show in your account within 5 to 7 working days.`
+      : net > 0
+        ? `You paid ${inr(net)}. We will refund it the same way you paid, usually within 5 to 7 working days, and email you when it is sent.`
+        : 'Nothing was charged for this order, so there is nothing to pay.';
     return {
       subject: `Your order ${order.orderNumber} was cancelled`,
-      preview: money,
-      body: [heading('Your order was cancelled'), text(`Hi ${esc(name)}, your order <strong>${esc(order.orderNumber)}</strong> has been cancelled.`), text(esc(money)), small('The order'), itemRows(order), totals(order), divider(), text(support(settings), 'font-size="14px" color="#6B6B6B"')].join(''),
-      text: [`Hi ${name},`, `Your order ${order.orderNumber} has been cancelled.`, money, `The order:\n${itemsText(order)}`, totalsText(order), supportText(settings)],
+      preview: why || money,
+      body: [
+        heading('Your order was cancelled'),
+        text(`Hi ${esc(name)}, your order <strong>${esc(order.orderNumber)}</strong> has been cancelled.`),
+        why ? text(esc(why), 'padding-top="10px"') : '',
+        small('Your money'), text(esc(money)),
+        small('The order'), itemRows(order), totals(order),
+        divider(), text(`Changed your mind, or something not right? ${support(settings)}`, 'font-size="14px" color="#6B6B6B"'),
+      ].join(''),
+      text: [`Hi ${name},`, `Your order ${order.orderNumber} has been cancelled.`, why, `Your money: ${money}`, `The order:\n${itemsText(order)}`, totalsText(order), supportText(settings)],
     };
   },
 
-  refunded(order, settings) {
+  payment(order, settings, { event } = {}) {
+    const name = firstName(order.shippingAddress.name);
+    const p = paymentById(order, event) || (order.payments || []).filter((x) => x.kind === 'payment').at(-1);
+    const { due } = balanceOf(order);
+    const how = p ? `${METHOD_LABEL[p.method] || p.method}${p.reference ? `, reference ${p.reference}` : ''}` : '';
+    const left = due > 0 ? `${inr(due)} is still to pay.` : 'Your order is fully paid. Thank you.';
+    return {
+      subject: `Payment received for order ${order.orderNumber}`,
+      preview: `We received ${p ? inr(p.amount) : 'your payment'}. ${left}`,
+      body: [
+        heading('Thank you for your payment'),
+        text(`Hi ${esc(name)}, we received your payment for order <strong>${esc(order.orderNumber)}</strong>.`),
+        facts([['Order ID', order.orderNumber], p && ['Amount', inr(p.amount)], p && ['Paid by', how], p && ['Date', day(p.date)], ['Order total', inr(order.total)], ['Still to pay', due > 0 ? inr(due) : 'Nothing']].filter(Boolean)),
+        text(esc(left)),
+        button(orderLink(order), order.user ? 'See your orders' : 'Track your order'),
+        divider(), text(support(settings), 'font-size="14px" color="#6B6B6B"'),
+      ].join(''),
+      text: [`Hi ${name},`, `We received your payment for order ${order.orderNumber}.`, p && `Amount: ${inr(p.amount)}\nPaid by: ${how}\nDate: ${day(p.date)}`, `Order total: ${inr(order.total)}`, left, supportText(settings)],
+    };
+  },
+
+  refunded(order, settings, { event } = {}) {
     const name = firstName(order.shippingAddress.name);
     const refunds = (order.payments || []).filter((p) => p.kind === 'refund');
-    const last = refunds[refunds.length - 1];
-    const amount = refunds.reduce((n, r) => n + r.amount, 0);
+    const last = paymentById(order, event) || refunds[refunds.length - 1];
+    const amount = last ? last.amount : 0;
     const how = last ? `${METHOD_LABEL[last.method] || last.method}${last.reference ? `, reference ${last.reference}` : ''}` : '';
     return {
       subject: `Your refund for order ${order.orderNumber}`,
@@ -319,14 +390,44 @@ const TEMPLATES = {
       text: [`New order ${order.orderNumber} (${order.source})`, `Customer: ${a.name}, ${a.phone}${a.email ? `, ${a.email}` : ''}`, `Payment: ${paymentText(order)}`, `Items:\n${itemsText(order)}`, totalsText(order), `Ship to:\n${addressLines(a).join('\n')}`, `Open the order: ${link}`],
     };
   },
+
+  admin_cancelled(order) {
+    const a = order.shippingAddress;
+    const c = order.cancellation || {};
+    const link = `${env.adminUrl}/orders/${order._id}`;
+    const { net } = balanceOf(order);
+    const refunded = refundsSince(order, c.at).reduce((n, r) => n + r.amount, 0);
+    const money = refunded > 0 ? `Refunded ${inr(refunded)}` : net > 0 ? `${inr(net)} paid, refund still to do` : 'Nothing was paid';
+    return {
+      subject: `Cancelled: ${order.orderNumber}, ${inr(order.total)} from ${a.name}`,
+      preview: `${c.reason || 'Cancelled'}. ${money}.`,
+      body: [
+        heading('Order cancelled'),
+        facts([['Order ID', order.orderNumber], ['Reason', [c.reason, c.note].filter(Boolean).join(': ')], ['Cancelled by', c.byName], ['Money', money], ['Customer', `${a.name}\n${a.phone}${a.email ? `\n${a.email}` : ''}`]]),
+        button(link, 'Open the order'),
+        small('Items'), itemRows(order), totals(order),
+      ].join(''),
+      text: [`Order ${order.orderNumber} was cancelled.`, `Reason: ${[c.reason, c.note].filter(Boolean).join(': ')}`, c.byName && `Cancelled by: ${c.byName}`, `Money: ${money}`, `Items:\n${itemsText(order)}`, totalsText(order), `Open the order: ${link}`],
+    };
+  },
 };
 
-/** { subject, html, text } for one email about an order. extra: { subject, message } for a custom message. */
+/** Turns MJML into HTML. Warnings are logged, never shown to anyone. */
+export async function compile(mjml, name) {
+  const { html, errors } = await mjml2html(mjml, { validationLevel: 'soft', minify: false, keepComments: false });
+  if (errors?.length) console.warn(`Email "${name}" has MJML warnings:`, errors.map((e) => e.formattedMessage).join('; '));
+  return html;
+}
+
+/**
+ * { subject, html, text } for one email about an order. extra: { subject, message } for a custom message,
+ * { event } for a payment or refund (the payment's id).
+ */
 export async function renderOrderEmail(type, order, settings, extra = {}) {
   const make = TEMPLATES[type];
   if (!make) throw new Error(`Unknown email: ${type}`);
+  const reason = type.startsWith('admin_') ? 'admin' : 'order';
   const { subject, preview, body, text: blocks } = make(order, settings, extra);
-  const { html, errors } = await mjml2html(frame({ preview, body, settings }), { validationLevel: 'soft', minify: false, keepComments: false });
-  if (errors?.length) console.warn(`Email "${type}" has MJML warnings:`, errors.map((e) => e.formattedMessage).join('; '));
-  return { subject, html, text: type === 'admin_new_order' ? blocks.filter(Boolean).join('\n\n') : textFrame(blocks, settings) };
+  const html = await compile(frame({ preview, body, settings, reason }), type);
+  return { subject, html, text: textFrame(blocks, settings, reason) };
 }

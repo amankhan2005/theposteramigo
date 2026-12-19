@@ -10,6 +10,8 @@ export const CLOSED_STATUSES = ['delivered', 'cancelled', 'returned'];
 /** Items, address and prices can be changed until the order leaves. */
 export const EDITABLE_STATUSES = ['new', 'confirmed', 'printing', 'packed'];
 export const PAYMENT_STATUSES = ['unpaid', 'partial', 'paid', 'refunded'];
+/** Why an order is cancelled. Other needs a note. */
+export const CANCEL_REASONS = ['Customer asked', 'Out of stock', 'Payment not received', 'Duplicate order', 'Address issue', 'Other'];
 export const PAYMENT_METHODS = ['upi', 'cash', 'bank', 'razorpay', 'cod', 'other'];
 
 // The part of the customer's photo to print. x, y, w and h are shares (0 to 1) of the photo after turning it.
@@ -108,6 +110,14 @@ const orderSchema = new mongoose.Schema(
     deliveredAt: Date,
     closedAt: Date, // when it was delivered, cancelled or returned. The customer's photos are deleted some time after
     photosRemovedAt: Date,
+
+    // Why and when it was cancelled. from is the status it had, for "Undo cancel" (24 hours, nothing refunded).
+    cancellation: {
+      type: { _id: false, reason: String, note: String, at: Date, by, byName: String, from: String, refundLater: Boolean, undoneAt: Date },
+      default: undefined,
+    },
+    // Made from an Instagram or WhatsApp order request (models/OrderRequest.js)
+    requestCode: String,
 
     // The invoice number stays with the order. Each change to the order makes a new version (see models/Invoice.js).
     invoice: { type: { _id: false, number: String, date: Date, version: Number }, default: undefined },

@@ -69,6 +69,9 @@ export function invoiceSnapshot(doc, settings, { number, version, date }) {
     paymentStatus: order.paymentStatus,
     paymentMethod: order.paymentMethod,
     tax,
+    // A cancelled order keeps its number (never given to another order); the invoice is stamped CANCELLED.
+    cancelled: order.orderStatus === 'cancelled',
+    cancelledAt: order.orderStatus === 'cancelled' ? order.cancellation?.at || new Date() : undefined,
   };
 }
 
@@ -104,7 +107,8 @@ export async function invoiceFor(order, version) {
   const saved = await Invoice.findOne({ order: order._id, ...(version ? { version } : {}) }).sort({ version: -1 }).lean();
   if (!saved) return null;
   const { net, due } = balanceOf(order);
-  return { ...saved.snapshot, paid: net, due, paymentStatus: order.paymentStatus, paymentMethod: order.paymentMethod };
+  // A cancelled order owes nothing
+  return { ...saved.snapshot, paid: net, due: saved.snapshot.cancelled ? 0 : due, paymentStatus: order.paymentStatus, paymentMethod: order.paymentMethod };
 }
 
 export const invoiceFileName = (inv) => `Invoice ${inv.number.replace(/\//g, '-')}${inv.version > 1 ? ` v${inv.version}` : ''}.pdf`;
@@ -147,6 +151,13 @@ export function drawInvoice(doc, inv) {
   doc.font('display').fontSize(26).fillColor(INK).text(b.gstin ? 'TAX INVOICE' : 'INVOICE', L, 40, { width: W, align: 'right' });
   const meta = [['Invoice no.', inv.number], ['Invoice date', longDate(inv.date)], ['Order ID', inv.orderNumber], ['Order date', longDate(inv.orderDate)]];
   if (inv.version > 1) meta.push(['Version', `${inv.version} (revised)`]);
+  if (inv.cancelled) {
+    meta.push(['Status', 'CANCELLED'], ['Cancelled on', longDate(inv.cancelledAt || inv.date)]);
+    // A big red stamp across the page, under the text
+    doc.save().rotate(-24, { origin: [doc.page.width / 2, 330] });
+    doc.font('display').fontSize(78).fillColor('#C62828').opacity(0.16).text('CANCELLED', 0, 290, { width: doc.page.width, align: 'center' });
+    doc.restore().opacity(1);
+  }
   let y = 78;
   for (const [k, v] of meta) {
     doc.font('sans').fontSize(9).fillColor(GREY).text(k, R - 230, y, { width: 90, align: 'right' });

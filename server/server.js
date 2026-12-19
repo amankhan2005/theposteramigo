@@ -16,6 +16,7 @@ import routes from './routes/index.js';
 import { UPLOAD_DIR } from './utils/storage.js';
 import { startCleanup } from './utils/cleanup.js';
 import { startEmailRetries } from './utils/emailService.js';
+import { startRequestExpiry } from './controllers/requests.js';
 import { mailProvider } from './utils/mail.js';
 import { upgradeStore } from './utils/upgrade.js';
 
@@ -55,6 +56,7 @@ const server = app.listen(env.port, () => {
 });
 startCleanup();
 startEmailRetries();
+startRequestExpiry();
 startRepeats();
 server.on('error', (err) => {
   console.error(err.code === 'EADDRINUSE' ? `Port ${env.port} is already in use. Set PORT in .env.` : err);

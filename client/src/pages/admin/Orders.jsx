@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Download, FileArchive, Plus, Printer, SlidersHorizontal, X } from 'lucide-react';
+import { Download, FileArchive, Images, Plus, Printer, SlidersHorizontal, X, XCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api, { API_URL } from '../../api/client';
 import Modal from '../../components/Modal';
@@ -10,6 +10,8 @@ import { useFetch } from '../../hooks/useFetch';
 import { ADMIN } from '../../utils/adminHost';
 import { plural } from '../../utils/format';
 import { attempt, Check, METHODS, OrderRows, PAYMENT, STATUS, Title } from './ui';
+import { CancelDialog, downloadFiles } from './OrderTools';
+import Requests from './Requests';
 
 const SORTS = [['newest', 'Newest first'], ['oldest', 'Oldest first'], ['total_desc', 'Highest total'], ['total_asc', 'Lowest total'], ['due_desc', 'Most still owed']];
 const FILTER_KEYS = ['payment', 'method', 'source', 'from', 'to'];
@@ -17,7 +19,28 @@ const FILTER_KEYS = ['payment', 'method', 'source', 'from', 'to'];
 /** Opens a PDF or file from the API in a new tab. The login cookie goes with it. */
 export const openFile = (path) => window.open(`${API_URL}${path}`, '_blank', 'noopener');
 
-export default function Orders() {
+/** Orders, and the requests from Instagram and WhatsApp that are not orders yet. */
+export default function OrdersPage() {
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') === 'requests' ? 'requests' : 'orders';
+  const waiting = useFetch('/admin/badges').data?.requests || 0;
+  const go = (t) => setParams(t === 'requests' ? { tab: 'requests' } : {});
+  return (
+    <>
+      <Title action={<Link to={`${ADMIN}/orders/new`} className="btn-primary"><Plus size={18} aria-hidden="true" /> New order</Link>}>Orders</Title>
+      <div className="mb-5 flex gap-1 border-b border-line" role="tablist" aria-label="Orders or requests">
+        {[['orders', 'Orders'], ['requests', 'Requests']].map(([t, label]) => (
+          <button key={t} type="button" role="tab" aria-selected={tab === t} className={`-mb-px border-b-2 px-4 py-2.5 font-semibold ${tab === t ? 'border-ink text-ink' : 'border-transparent text-ink-soft hover:text-ink'}`} onClick={() => go(t)}>
+            {label}{t === 'requests' && waiting > 0 && <span className="ml-2 rounded-full bg-brand px-2 py-0.5 text-xs tabular-nums text-ink">{waiting}</span>}
+          </button>
+        ))}
+      </div>
+      {tab === 'requests' ? <Requests /> : <Orders />}
+    </>
+  );
+}
+
+function Orders() {
   const [params, setParams] = useSearchParams();
   const status = params.get('status') || '';
   const page = Number(params.get('page')) || 1;
@@ -52,7 +75,6 @@ export default function Orders() {
   const chips = [['', 'All'], ...Object.entries(STATUS), ['abandoned', 'Unfinished online']];
   return (
     <>
-      <Title action={<Link to={`${ADMIN}/orders/new`} className="btn-primary"><Plus size={18} aria-hidden="true" /> New order</Link>}>Orders</Title>
       <form role="search" className="mb-4 flex gap-2" onSubmit={(e) => { e.preventDefault(); update({ search: new FormData(e.currentTarget).get('q').trim() }); }}>
         <input name="q" type="search" defaultValue={params.get('search') || ''} placeholder="Order ID, name, phone, email, poster code" aria-label="Search orders" className="input max-w-md" />
         <button className="btn-dark shrink-0">Search</button>
@@ -115,11 +137,14 @@ export default function Orders() {
             <button className="btn-on-dark btn-sm" onClick={() => setDialog('ship')}>Mark shipped</button>
             <button className="btn-on-dark btn-sm" onClick={() => setDialog('labels')}><Printer size={16} aria-hidden="true" /> Labels</button>
             <button className="btn-on-dark btn-sm" onClick={() => openFile(`/admin/orders/invoices.zip?ids=${ids.join(',')}`)}><FileArchive size={16} aria-hidden="true" /> Invoices (ZIP)</button>
+            <button className="btn-on-dark btn-sm" onClick={() => (ids.length > 100 ? toast.error('Choose at most 100 orders for one ZIP.') : downloadFiles(ids))}><Images size={16} aria-hidden="true" /> Print files (ZIP)</button>
             <a className="btn-on-dark btn-sm" href={`${API_URL}/admin/orders/export?ids=${ids.join(',')}&format=csv`}><Download size={16} aria-hidden="true" /> CSV</a>
+            <button className="btn-sm btn border-error bg-transparent text-white hover:bg-error" onClick={() => setDialog('cancel')}><XCircle size={16} aria-hidden="true" /> Cancel orders</button>
           </div>
         </div>
       )}
       {dialog === 'ship' && <ShipMany count={ids.length} couriers={settings?.couriers || []} onClose={() => setDialog(null)} onSave={(body) => bulk({ status: 'shipped', ...body }, 'marked as shipped')} />}
+      {dialog === 'cancel' && <CancelDialog count={ids.length} onClose={() => setDialog(null)} onSave={(body) => bulk({ status: 'cancelled', ...body }, 'cancelled')} />}
       {dialog === 'labels' && <PrintLabels ids={ids} onClose={() => setDialog(null)} onPacked={() => bulk({ status: 'packed' }, 'marked as packed')} />}
     </>
   );

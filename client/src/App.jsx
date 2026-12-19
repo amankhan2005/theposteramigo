@@ -20,6 +20,7 @@ const PocketPosters = lazy(() => import('./pages/PocketPosters'));
 const CheckoutLayout = lazy(() => import('./components/checkout/CheckoutLayout'));
 const Checkout = lazy(() => import('./pages/Checkout'));
 const OrderSuccess = lazy(() => import('./pages/OrderSuccess'));
+const RequestSent = lazy(() => import('./pages/RequestSent'));
 const TrackOrder = lazy(() => import('./pages/TrackOrder'));
 const Login = lazy(() => import('./pages/Login'));
 const Account = lazy(() => import('./pages/Account'));
@@ -81,6 +82,7 @@ export default function App() {
         <Route path="polaroids" element={<Switch on="polaroidsEnabled" otherwise="/"><Polaroids /></Switch>} />
         <Route path="cart" element={<Cart />} />
         <Route path="order-success" element={<OrderSuccess />} />
+        <Route path="request-sent" element={<RequestSent />} />
         <Route path="track-order" element={<TrackOrder />} />
         <Route path="login" element={<Login />} />
         <Route path="account" element={<Account />} />

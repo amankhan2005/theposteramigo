@@ -1,13 +1,12 @@
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Copy, Info, Pencil, Plus, ShoppingBag, Trash2, Truck } from 'lucide-react';
-import toast from 'react-hot-toast';
-import { useAuth } from '../context/AuthContext';
+import { Info, Pencil, Plus, ShoppingBag, Trash2, Truck } from 'lucide-react';
 import { productToCartItem, useCart } from '../context/CartContext';
 import { useStore } from '../context/StoreContext';
 import { useFetch } from '../hooks/useFetch';
-import { INSTAGRAM, plural, rupees, whatsappLink } from '../utils/format';
-import { copyText, INSTAGRAM_DM, INSTAGRAM_HANDLE, ORDERS_NOTE, orderMessage } from '../utils/instagramOrder';
+import { plural, rupees } from '../utils/format';
+import { ORDERS_NOTE } from '../utils/instagramOrder';
+import RequestForm from './request/RequestForm';
 import { InstagramIcon, WhatsAppIcon } from './BrandIcons';
 import { imageUrl } from '../utils/image';
 import { PACK } from '../utils/polaroid';
@@ -167,55 +166,35 @@ export const OrdersNote = ({ className = '' }) => (
 );
 
 /**
- * Order on Instagram: the tap copies the order (with codes, sizes, offers and the total from the server)
- * and opens our DMs in a new tab. The message stays on screen with Copy again, in case copying was blocked.
+ * Order on Instagram (or WhatsApp): a short form first, then the cart is saved as a request with a code
+ * (components/request/RequestForm.jsx) and the chat opens.
  */
 export function InstagramOrder({ explain: startExplained = false }) {
-  const { items, totals, pricing } = useCart();
-  const { user } = useAuth();
+  const { totals, pricing } = useCart();
   const { settings } = useStore();
   const { problem, asked, setAsked, explain } = useOrderProblem('order');
-  const [sent, setSent] = useState(false);
+  const [channel, setChannel] = useState(null);
   if (startExplained && !asked && problem) setAsked(1);
-  const message = orderMessage({ items, totals, name: user?.name });
   const ready = Boolean(totals) && !pricing && !problem;
-
-  const copy = async (again = false) => {
-    const ok = await copyText(message);
-    if (ok) toast.success(again ? 'Copied again.' : 'Order copied. Paste it in our Instagram DM.', { id: 'order-copied' });
-    else toast.error('Copying did not work here. Select the message below and copy it yourself.', { id: 'order-copied' });
-  };
-  const press = (e) => {
+  const start = (which) => (e) => {
     if (!ready) {
-      e.preventDefault(); // the link does not open until the order can be sent
       if (problem) explain(e);
       return;
     }
-    copy();
-    setSent(true); // the link itself opens Instagram in a new tab
+    setChannel(which);
   };
-  const wa = whatsappLink(settings.whatsappNumber, message);
   return (
     <div className="min-w-0 space-y-2.5">
       {asked > 0 && problem && <p key={asked} role="alert" className="notice-error animate-shake font-medium">{problem}</p>}
-      <a href={INSTAGRAM_DM} target="_blank" rel="noreferrer" onClick={press} aria-disabled={!ready || undefined} className={`btn-primary min-h-[3.25rem] w-full text-lg ${ready ? '' : 'opacity-60'}`}>
+      <button type="button" onClick={start('instagram')} aria-disabled={!ready || undefined} className={`btn-primary min-h-[3.25rem] w-full text-lg ${ready ? '' : 'opacity-60'}`}>
         <InstagramIcon size={20} /> Order on Instagram
-      </a>
-      {wa && (
-        <a href={wa} target="_blank" rel="noreferrer" onClick={(e) => (ready ? setSent(true) : (e.preventDefault(), problem && explain(e)))} className="btn-outline w-full">
+      </button>
+      {settings.whatsappNumber && (
+        <button type="button" onClick={start('whatsapp')} aria-disabled={!ready || undefined} className="btn-outline w-full">
           <WhatsAppIcon size={20} /> Order on WhatsApp
-        </a>
+        </button>
       )}
-      {sent && (
-        <div className="animate-rise rounded-xl border border-line bg-white p-3.5">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-sm font-semibold">Your order message</p>
-            <button type="button" className="btn-outline btn-sm !min-h-[2.25rem] shrink-0 whitespace-nowrap" onClick={() => copy(true)}><Copy size={16} aria-hidden="true" /> Copy again</button>
-          </div>
-          <pre className="mt-2 max-h-40 select-all overflow-y-auto whitespace-pre-wrap break-words font-sans text-sm text-ink-soft">{message}</pre>
-          <p className="mt-2 text-sm text-ink-soft">Instagram did not open? Message us at <a href={INSTAGRAM} target="_blank" rel="noreferrer" className="link">{INSTAGRAM_HANDLE}</a>.</p>
-        </div>
-      )}
+      {channel && <RequestForm channel={channel} onClose={() => setChannel(null)} />}
     </div>
   );
 }

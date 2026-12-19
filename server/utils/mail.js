@@ -79,7 +79,7 @@ export const details = (rows) => `<table role="presentation" width="100%" cellpa
   .join('')}</table>`;
 
 /** The frame every email has: logo, title, text, footer. body is HTML made with the helpers above. */
-export function emailPage({ title, preview = '', body, instagram = true }) {
+export function emailPage({ title, preview = '', body, instagram = true, reason = 'You are receiving this because of a change to your account at The Poster Amigo.' }) {
   return `<!doctype html><html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light"><title>${escapeHtml(title)}</title></head>
 <body style="margin:0;padding:0;background:#F4F4F0"><div style="display:none;max-height:0;overflow:hidden">${escapeHtml(preview)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F4F4F0"><tr><td align="center" style="padding:24px 12px">
@@ -87,6 +87,6 @@ export function emailPage({ title, preview = '', body, instagram = true }) {
 <tr><td style="background:${INK};padding:22px 32px"><img src="${escapeHtml(env.siteUrl)}/brand/email-logo.png" width="130" height="54" alt="The Poster Amigo" style="display:block;border:0;color:#FFFFFF;${FONT};font-weight:700;font-size:18px"></td></tr>
 <tr><td style="height:6px;line-height:6px;background:${YELLOW}">&nbsp;</td></tr>
 <tr><td style="padding:32px"><h1 style="margin:0 0 18px;${DISPLAY};font-size:34px;line-height:1.1;color:${INK}">${escapeHtml(title)}</h1>${body}</td></tr>
-<tr><td style="background:${INK};padding:22px 32px;${FONT};font-size:14px;line-height:1.6;color:#BDBDBD">${instagram ? `Follow us on Instagram: <a href="https://www.instagram.com/theposteramigo/" style="color:${YELLOW};font-weight:700;text-decoration:none">@theposteramigo</a><br>` : ''}<a href="${escapeHtml(env.siteUrl)}" style="color:#FFFFFF;text-decoration:underline">${escapeHtml(env.siteUrl.replace(/^https?:\/\//, ''))}</a></td></tr>
+<tr><td style="background:${INK};padding:22px 32px;${FONT};font-size:14px;line-height:1.6;color:#BDBDBD">${instagram ? `Follow us on Instagram: <a href="https://www.instagram.com/theposteramigo/" style="color:${YELLOW};font-weight:700;text-decoration:none">@theposteramigo</a><br>` : ''}<a href="${escapeHtml(env.siteUrl)}" style="color:#FFFFFF;text-decoration:underline">${escapeHtml(env.siteUrl.replace(/^https?:\/\//, ''))}</a>${reason ? `<br><span style="font-size:12px;color:#8A8A8A">${escapeHtml(reason)}</span>` : ''}</td></tr>
 </table></td></tr></table></body></html>`;
 }

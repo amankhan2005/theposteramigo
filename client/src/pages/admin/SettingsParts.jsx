@@ -1,7 +1,11 @@
+import { useState } from 'react';
 import { Trash2 } from 'lucide-react';
+import toast from 'react-hot-toast';
+import api from '../../api/client';
 import Field from '../../components/Field';
 import Polaroid from '../../components/polaroids/Polaroid';
-import { Check } from './ui';
+import { useFetch } from '../../hooks/useFetch';
+import { attempt, Check, EMAIL_NAMES } from './ui';
 
 const number = { type: 'number', inputMode: 'numeric', required: true, min: 1 };
 const SHAPES = [['1', 'Square'], ['0.8', 'Upright, 4 : 5'], ['0.75', 'Upright, 3 : 4'], ['1.25', 'Wide, 5 : 4'], ['1.3333', 'Wide, 4 : 3']];
@@ -66,7 +70,7 @@ export function CollabFields({ value, onChange, contactEmail }) {
       {(value.perks?.length ?? 0) < 4 && <button type="button" className="btn-outline btn-sm" onClick={() => onChange({ perks: [...(value.perks ?? []), { title: '', text: '' }] })}>Add a card</button>}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="You reply within, in working days" {...number} max={60} value={value.replyDays} onChange={(e) => onChange({ replyDays: e.target.value })} />
-        <Field label="Send new applications to" type="email" placeholder={contactEmail} value={value.alertEmail || ''} onChange={(e) => onChange({ alertEmail: e.target.value })} hint="Empty: your contact email" />
+        <Field label="Send new applications to" type="email" placeholder={contactEmail} value={value.alertEmail || ''} onChange={(e) => onChange({ alertEmail: e.target.value })} hint="Empty: the admin email (ADMIN_EMAIL), like the other alerts" />
       </div>
       {EMAILS.map(([key, label]) => (
         <div key={key} className="card space-y-3 p-4">
@@ -113,7 +117,7 @@ export function OrderEmailFields({ value, onChange }) {
   return (
     <section className="space-y-4">
       <h2 className="text-xl">Order emails</h2>
-      <p className="-mt-3 text-ink-soft">Sent with Resend. The confirmation goes when an order is made, Shipped and Delivered when you mark an order so. Every email shows the contact email and the reply time above.</p>
+      <p className="-mt-3 text-ink-soft">Text in the order emails. Every email shows the contact email and the reply time below, and the business address in its footer.</p>
       <Field label="What happens next (in the confirmation)" as="textarea" rows={3} maxLength={600} value={v.nextSteps || ''} onChange={(e) => onChange({ nextSteps: e.target.value })} hint="The dispatch time from Delivery is added after it." />
       <Field label="Care tips (in the Delivered email)" as="textarea" rows={4} maxLength={1000} value={v.careTips || ''} onChange={(e) => onChange({ careTips: e.target.value })} hint="One tip per line" />
       <Field label="Review link (in the Delivered email)" type="url" placeholder="https://" value={v.reviewUrl || ''} onChange={(e) => onChange({ reviewUrl: e.target.value })} hint="A Google review link, for example. Empty = the shop's home page." />
@@ -140,6 +144,100 @@ export function ListFields({ value, onChange }) {
           <Field key={key} label={label} as="textarea" rows={6} hint={hint || undefined} defaultValue={(value[key] || []).join('\n')} onChange={(e) => onChange({ [key]: toList(e.target.value) })} />
         ))}
       </div>
+    </section>
+  );
+}
+
+const AUDIENCE = { customer: 'To the customer', creator: 'To creators', admin: 'To you' };
+const PROVIDER = { resend: 'Sending with Resend', outbox: 'Not sending: saved in server/outbox (development)', none: 'Not sending: RESEND_API_KEY or MAIL_FROM is missing on Render' };
+
+/**
+ * Settings > Emails: is sending set up, a switch for each automatic email, a sample of every email to look at,
+ * and "Send test email", which sends every one of them to the admin email (ADMIN_EMAIL on Render).
+ */
+export function EmailSettings({ value, onChange }) {
+  const { data } = useFetch('/admin/emails/setup');
+  const [results, setResults] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState(null);
+  const v = value || {};
+  const setup = data;
+  const test = async () => {
+    setBusy(true);
+    setResults(null);
+    const res = await attempt(() => api.post('/admin/emails/test', {}, { timeout: 120000 }));
+    setBusy(false);
+    if (res) {
+      setResults(res);
+      const failed = res.results.filter((r) => !r.ok).length;
+      if (failed) toast.error(`${failed} of ${res.results.length} test emails failed. See the list.`);
+      else toast.success(`${res.results.length} test emails sent to ${res.to.join(', ')}`);
+    }
+  };
+  const show = async (type) => {
+    if (!type) return setPreview(null);
+    setPreview({ loading: true });
+    try {
+      setPreview(await api.get(`/admin/emails/test/${type}`));
+    } catch (err) {
+      setPreview({ error: err.message });
+    }
+  };
+  return (
+    <section id="emails" className="space-y-4">
+      <h2 className="text-xl">Emails</h2>
+      {setup && (
+        <div className={`rounded-xl border p-4 text-sm ${setup.provider === 'resend' && setup.adminEmail ? 'border-line' : 'border-error/50 bg-error/5'}`}>
+          <p className="font-semibold">{PROVIDER[setup.provider] || setup.provider}</p>
+          <dl className="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-[10rem_1fr]">
+            <dt className="text-ink-soft">From</dt><dd className="break-all">{setup.from || 'MAIL_FROM is not set'}</dd>
+            <dt className="text-ink-soft">Replies go to</dt><dd className="break-all">{setup.replyTo || 'the contact email below (MAIL_REPLY_TO is not set)'}</dd>
+            <dt className="text-ink-soft">Alerts and tests go to</dt><dd className="break-all">{setup.adminEmails?.length ? setup.adminEmails.join(', ') : 'ADMIN_EMAIL is not set on Render'}</dd>
+            <dt className="text-ink-soft">Delivery reports</dt><dd>{setup.webhook ? 'On (Resend webhook)' : 'Off (RESEND_WEBHOOK_SECRET is not set)'}</dd>
+          </dl>
+          <p className="mt-2 text-ink-soft">The sending domain must be verified in Resend, or Resend refuses every email. Send a test to check: the list below shows Resend&rsquo;s exact answer.</p>
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className="btn-dark" disabled={busy || !setup?.adminEmail} onClick={test}>{busy ? 'Sending… (about 10 seconds)' : 'Send test email'}</button>
+        <label className="sr-only" htmlFor="email-preview">Look at an email</label>
+        <select id="email-preview" className="select-pill" defaultValue="" onChange={(e) => show(e.target.value)}>
+          <option value="">Look at an email…</option>
+          {Object.entries(EMAIL_NAMES).filter(([k]) => k !== 'invoice').map(([k, name]) => <option key={k} value={k}>{name}</option>)}
+        </select>
+      </div>
+      <p className="-mt-2 text-sm text-ink-soft">The test sends a sample of every email, with &ldquo;[Test]&rdquo; in the subject, to the address above. Nothing is sent to customers.</p>
+      {results && (
+        <ul className="divide-y divide-line rounded-xl border border-line text-sm">
+          {results.results.map((r) => (
+            <li key={r.type} className="flex flex-wrap justify-between gap-2 px-3 py-2"><span>{r.name}</span><span className={r.ok ? 'text-success' : 'font-semibold text-error'}>{r.ok ? 'Sent' : r.error}</span></li>
+          ))}
+        </ul>
+      )}
+      {preview && (
+        <div className="rounded-xl border border-line">
+          {preview.loading ? <p className="p-4 text-ink-soft">Loading…</p> : preview.error ? <p className="p-4 text-error">{preview.error}</p> : (
+            <>
+              <p className="border-b border-line px-3 py-2 text-sm"><strong>Subject:</strong> {preview.subject}</p>
+              <iframe title="Email preview" srcDoc={preview.html} sandbox="" className="h-[36rem] w-full rounded-b-xl bg-white" />
+            </>
+          )}
+        </div>
+      )}
+      <fieldset className="space-y-4">
+        <legend className="mb-2 font-semibold">Automatic emails</legend>
+        <p className="-mt-2 text-sm text-ink-soft">Each one goes once per event (an order, a payment, a cancellation), is retried if sending fails, and shows in Admin &gt; Emails. Untick one to stop it. The creator Approved and Not this time emails are switched in Collab above.</p>
+        {Object.entries(AUDIENCE).map(([who, title]) => (
+          <div key={who}>
+            <p className="mb-1.5 text-sm font-semibold text-ink-soft">{title}</p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {(setup?.switches || []).filter((s) => s.to === who).map((s) => (
+                <Check key={s.key} label={s.name} checked={v[s.key] !== false} onChange={(e) => onChange({ [s.key]: e.target.checked })} />
+              ))}
+            </div>
+          </div>
+        ))}
+      </fieldset>
     </section>
   );
 }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ChevronDown, Download, FileArchive, FileText, Mail, Pencil, Printer, RotateCw, Trash2 } from 'lucide-react';
+import { ChevronDown, Download, FileArchive, FileText, Mail, Pencil, Printer, RotateCw, Trash2, Undo2, XCircle } from 'lucide-react';
 import { InstagramIcon } from '../../components/BrandIcons';
 import toast from 'react-hot-toast';
 import api, { API_URL } from '../../api/client';
@@ -20,7 +20,8 @@ import { normalizeOrderView } from '../../utils/orderShape';
 import { FILTERS, PACK } from '../../utils/polaroid';
 import { sizeLabel, sizeOf } from '../../utils/sizes';
 import { openFile, PrintLabels } from './Orders';
-import { attempt, Check, FLOW, METHODS, PaymentBadge, STATUS, StatusBadge, Title } from './ui';
+import { CancelDialog, downloadFile, downloadFiles } from './OrderTools';
+import { attempt, Check, EMAIL_NAMES, FLOW, METHODS, PaymentBadge, STATUS, StatusBadge, Title } from './ui';
 
 export const EMAILS = [['confirmed', 'Order confirmed'], ['invoice', 'Invoice'], ['shipped', 'Shipped'], ['delivered', 'Delivered'], ['cancelled', 'Cancelled'], ['refunded', 'Refunded'], ['custom', 'Custom message']];
 const EMAIL_STATUS = { queued: 'Waiting', sending: 'Sending', retrying: 'Will retry', sent: 'Sent', failed: 'Failed', skipped: 'Not sent', delivered: 'Delivered', bounced: 'Bounced', complained: 'Marked as spam' };
@@ -42,7 +43,7 @@ function OrderDetail() {
 
   if (error) return <ErrorState error={error} onRetry={reload} />;
   if (!view) return <Spinner />;
-  const { order, emails, invoices } = view;
+  const { order, emails, invoices, files } = view;
   const a = order.shippingAddress ?? {};
   const close = () => setDialog(null);
   /** Run a change; the answer is the whole order again. */
@@ -58,7 +59,8 @@ function OrderDetail() {
   const next = FLOW[FLOW.indexOf(order.orderStatus) + 1];
   const firstName = (a.name || '').split(' ')[0];
   const changeTo = (status) => {
-    if (['shipped', 'delivered', 'cancelled'].includes(status)) return setDialog({ kind: 'status', status });
+    if (status === 'cancelled') return setDialog({ kind: 'cancel' });
+    if (['shipped', 'delivered'].includes(status)) return setDialog({ kind: 'status', status });
     run(() => api.post(`/admin/orders/${id}/status`, { status }), `Marked as ${STATUS[status].toLowerCase()}`);
   };
   const waMessage = `Hi ${firstName}, an update on your Poster Amigo order ${order.orderNumber}: ${(STATUS[order.orderStatus] || order.orderStatus || '').toLowerCase()}.${order.trackingId ? ` Tracking ID: ${order.trackingId}` : ''}${order.trackingUrl ? ` ${order.trackingUrl}` : ''}`;
@@ -80,7 +82,7 @@ function OrderDetail() {
         <label className="sr-only" htmlFor="status">Change status</label>
         <select id="status" className="select-pill" value="" onChange={(e) => e.target.value && changeTo(e.target.value)}>
           <option value="">Change status…</option>
-          {Object.entries(STATUS).filter(([v]) => v !== order.orderStatus).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          {Object.entries(STATUS).filter(([v]) => v !== order.orderStatus && (v !== 'cancelled' || order.cancellable)).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
         <Menu label={<><Mail size={16} aria-hidden="true" /> Send email</>}>
           {EMAILS.map(([type, name]) => <button key={type} role="menuitem" className="block w-full px-4 py-2.5 text-left hover:bg-surface" onClick={() => setDialog({ kind: 'email', type })}>{name}</button>)}
@@ -92,11 +94,20 @@ function OrderDetail() {
         </Menu>
         <button className="btn-outline btn-sm" onClick={() => setDialog({ kind: 'labels' })}><Printer size={16} aria-hidden="true" /> Label</button>
         {order.editable && <Link to={`${ADMIN}/orders/${id}/edit`} className="btn-outline btn-sm"><Pencil size={16} aria-hidden="true" /> Edit order</Link>}
+        {files.length > 0 && <button type="button" className="btn-outline btn-sm" onClick={() => downloadFiles([id])}><FileArchive size={16} aria-hidden="true" /> Download all (ZIP)</button>}
+        {order.cancellable && <button type="button" className="btn-danger btn-sm sm:ml-auto" onClick={() => setDialog({ kind: 'cancel' })}><XCircle size={16} aria-hidden="true" /> Cancel order</button>}
+        {order.undoCancel && <button type="button" className="btn-outline btn-sm sm:ml-auto" onClick={() => window.confirm('Bring this order back to the status it had? The invoice gets a new version without the Cancelled stamp.') && run(() => api.post(`/admin/orders/${id}/uncancel`), 'The order is back')}><Undo2 size={16} aria-hidden="true" /> Undo cancel</button>}
       </div>
+      {order.orderStatus === 'cancelled' && order.cancellation?.at && (
+        <p className="mb-6 rounded-xl border border-line bg-surface p-4">
+          <strong>Cancelled</strong> {formatDateTime(order.cancellation.at)}{order.cancellation.byName && ` by ${order.cancellation.byName}`}: {order.cancellation.reason}{order.cancellation.note && ` (${order.cancellation.note})`}.
+          {order.cancellation.refundLater && order.balance?.net > 0 && <> {rupees(order.balance.net)} is still to refund: use Record payment &gt; Refund.</>}
+        </p>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
         <div className="min-w-0 space-y-6">
-          <PartBoundary name="items"><Items order={order} /></PartBoundary>
+          <PartBoundary name="items"><Items order={order} files={files} /></PartBoundary>
           <PartBoundary name="payments"><Payments order={order} onAdd={(kind) => setDialog({ kind: 'payment', payment: kind })} onRemove={(p) => window.confirm(`Remove this ${p.kind} of ${rupees(p.amount)}? It is kept in the activity log.`) && run(() => api.delete(`/admin/orders/${id}/payments/${p._id}`), 'Removed')} /></PartBoundary>
           <PartBoundary name="emails"><Emails emails={emails} onRetry={(e) => attempt(() => api.post(`/admin/emails/${e._id}/retry`)).then((r) => { if (r) { toast[r.email.status === 'sent' ? 'success' : 'error'](r.email.status === 'sent' ? 'Email sent' : `Still failing: ${r.email.error}`); reload(); } })} /></PartBoundary>
           <PartBoundary name="timeline"><Timeline order={order} /></PartBoundary>
@@ -120,6 +131,7 @@ function OrderDetail() {
       {dialog?.kind === 'status' && <StatusDialog order={order} status={dialog.status} couriers={settings?.couriers || []} onClose={close} onSave={async (body) => (await run(() => api.post(`/admin/orders/${id}/status`, body), `Marked as ${STATUS[body.status].toLowerCase()}`)) && close()} />}
       {dialog?.kind === 'payment' && <PaymentDialog order={order} kind={dialog.payment} onClose={close} onSave={async (body) => (await run(() => api.post(`/admin/orders/${id}/payments`, body), body.kind === 'refund' ? 'Refund recorded' : 'Payment recorded')) && close()} />}
       {dialog?.kind === 'email' && <EmailDialog order={order} type={dialog.type} onClose={close} onSent={(res) => { setView(normalizeOrderView(res)); close(); }} />}
+      {dialog?.kind === 'cancel' && <CancelDialog order={order} onClose={close} onSave={async (body) => (await run(() => api.post(`/admin/orders/${id}/cancel`, body), 'Order cancelled')) && close()} />}
       {dialog?.kind === 'labels' && <PrintLabels ids={[id]} onClose={close} onPacked={async () => { await run(() => api.post(`/admin/orders/${id}/status`, { status: 'packed' }), 'Marked as packed'); close(); }} />}
     </>
   );
@@ -145,7 +157,7 @@ function Menu({ label, children, disabled }) {
   );
 }
 
-function Items({ order }) {
+function Items({ order, files = [] }) {
   return (
     <section className="card p-5" aria-label="Items">
       <ul className="divide-y divide-line">
@@ -156,6 +168,7 @@ function Items({ order }) {
               <p className="font-semibold">{i.title}{i.code && <span className="ml-2 text-sm font-normal text-ink-soft">{i.code}</span>}</p>
               <p className="text-sm text-ink-soft">{!i.extra && <><strong className="text-ink">{sizeLabel(i, { long: true })}</strong> · </>}{rupees(i.price)} × <strong className="text-ink">{i.qty}</strong> = {rupees(i.price * i.qty)}</p>
               {i.size === PACK ? <PackFiles item={i} line={n} order={order} /> : i.isCustom && <CustomImage item={i} orderNumber={order.orderNumber} />}
+              <LineFiles files={files.filter((f) => f.line === n + 1)} orderId={order._id} />
               {i.wall && (
                 <div className="mt-2">
                   <p className="text-sm text-ink-soft">{i.wall.name}{i.wall.fullPrice > i.price && <> · full price <s>{rupees(i.wall.fullPrice)}</s></>}</p>
@@ -189,6 +202,20 @@ function Items({ order }) {
         <Row className="text-lg font-bold" label="Total" value={rupees(order.total)} />
       </dl>
     </section>
+  );
+}
+
+/** "Download print file": the full-size files of one line, each from a signed link that lasts 30 minutes. */
+function LineFiles({ files, orderId }) {
+  const [open, setOpen] = useState(false);
+  if (!files.length) return null;
+  const [first, ...more] = files;
+  const button = (f) => <button key={f.key} type="button" className="btn-outline btn-sm" title={f.name} onClick={() => downloadFile(orderId, f.key)}><Download size={16} aria-hidden="true" /> {f === first && more.length === 0 ? 'Download print file' : f.label}</button>;
+  return (
+    <div className="mt-2.5 flex flex-wrap gap-2">
+      {button(first)}
+      {more.length > 0 && (open ? more.map(button) : <button type="button" className="link text-sm" onClick={() => setOpen(true)}>{more.length} more file{more.length === 1 ? '' : 's'}</button>)}
+    </div>
   );
 }
 
@@ -238,7 +265,7 @@ function Emails({ emails, onRetry }) {
             return (
               <li key={e._id} className="flex items-start justify-between gap-3 py-2.5 text-sm">
                 <span className="min-w-0">
-                  <strong>{EMAILS.find(([t]) => t === e.type)?.[1] || 'New order alert'}</strong>{e.auto ? '' : ' (sent by hand)'} · <span className={bad ? 'font-semibold text-error' : ''}>{EMAIL_STATUS[e.status]}</span>
+                  <strong>{EMAIL_NAMES[e.type] || e.type}</strong>{e.auto ? '' : ' (sent by hand)'} · <span className={bad ? 'font-semibold text-error' : ''}>{EMAIL_STATUS[e.status]}</span>
                   <span className="block break-all text-ink-soft">{e.to || 'no address'} · {formatDateTime(e.sentAt || e.createdAt)}</span>
                   {e.error && <span className="block text-error">{e.error}</span>}
                 </span>
@@ -339,7 +366,7 @@ function StatusDialog({ order, status, couriers, onClose, onSave }) {
 function PaymentDialog({ order, kind, onClose, onSave }) {
   const refund = kind === 'refund';
   const [form, setForm] = useState({ amount: String(refund ? order.balance?.net : order.balance?.due || ''), date: today(), method: refund && order.paymentMethod === 'cod' ? 'upi' : order.paymentMethod, reference: '', note: '' });
-  const [sendEmail, setSendEmail] = useState(false);
+  const [sendEmail, setSendEmail] = useState(Boolean(order.shippingAddress?.email));
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const submit = async (e) => {
@@ -356,7 +383,7 @@ function PaymentDialog({ order, kind, onClose, onSave }) {
         <Field label="Method" as="select" value={form.method} onChange={set('method')}>{Object.entries(METHODS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Field>
         <Field label="Reference or UTR" value={form.reference} onChange={set('reference')} />
         <Field className="sm:col-span-2" label="Note" value={form.note} onChange={set('note')} />
-        {refund && <div className="sm:col-span-2"><Check label="Send the Refunded email to the customer" checked={sendEmail} disabled={!order.shippingAddress.email} onChange={(e) => setSendEmail(e.target.checked)} /></div>}
+        <div className="sm:col-span-2"><Check label={refund ? 'Send the Refund email to the customer' : 'Send the Payment received email to the customer'} checked={sendEmail} disabled={!order.shippingAddress.email} onChange={(e) => setSendEmail(e.target.checked)} /></div>
       </form>
     </Modal>
   );

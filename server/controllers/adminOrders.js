@@ -16,9 +16,10 @@ import { escapeRegex, newOrderNumber, startOfTodayIST } from '../utils/misc.js';
 import { monthMoney } from './finance.js';
 import { balanceOf, inr, orderTotals, paymentTotals } from '../utils/money.js';
 import { EMAIL_NAMES, METHOD_LABEL, PAYMENT_LABEL } from '../utils/orderEmails.js';
-import { actor, addPayment, afterOrderConfirmed, applyPayments, audit, changeStatus, removePayment, STATUS_NAMES } from '../utils/orderOps.js';
+import { actor, addPayment, afterOrderConfirmed, applyPayments, audit, cancelOrder, changeStatus, emailPayment, removePayment, STATUS_NAMES, undoCancel, undoCancelProblem } from '../utils/orderOps.js';
 import { forShop, offerKind, priceCart } from '../utils/priceCart.js';
 import { printFiles } from '../utils/storage.js';
+import { checkToken, contentType, DOWNLOAD_MINUTES, downloadToken, fileList, filesOf, MAX_ZIP_ORDERS, sendZip } from '../utils/orderFiles.js';
 import { csv, xlsx } from '../utils/sheets.js';
 
 const found = (doc, what = 'Order') => {
@@ -95,7 +96,58 @@ async function orderView(id) {
     EmailLog.find({ order: order._id }).sort({ createdAt: -1 }).lean(),
     Invoice.find({ order: order._id }).select('number version createdAt').sort({ version: -1 }).lean(),
   ]);
-  return { order: { ...withPrintFiles(order), balance: balanceOf(order), confirmed: isConfirmed(order), editable: EDITABLE_STATUSES.includes(order.orderStatus) }, emails, invoices };
+  const files = await fileList(order).catch(() => []);
+  return {
+    order: { ...withPrintFiles(order), balance: balanceOf(order), confirmed: isConfirmed(order), editable: EDITABLE_STATUSES.includes(order.orderStatus), cancellable: EDITABLE_STATUSES.includes(order.orderStatus), undoCancel: order.orderStatus === 'cancelled' && !undoCancelProblem(order) },
+    emails, invoices, files,
+  };
+}
+
+// ---------- Print files: signed links that last 30 minutes, for the admin who asked
+
+/** A download link for one or more orders (the order page, the orders list, the print queue). */
+export async function downloadLink(req, res) {
+  const ids = req.valid.body.ids;
+  if (ids.length > MAX_ZIP_ORDERS) throw new ApiError(400, `Choose at most ${MAX_ZIP_ORDERS} orders for one ZIP.`);
+  const count = await Order.countDocuments({ _id: { $in: ids } });
+  if (!count) throw new ApiError(404, 'Order not found');
+  await audit(req.user, 'order.files', 'order', { label: `Print files of ${ids.length} order${ids.length === 1 ? '' : 's'}`, after: { ids } });
+  res.json({ token: downloadToken(req.user, ids), minutes: DOWNLOAD_MINUTES });
+}
+
+export async function downloadFile(req, res) {
+  const { id, key } = req.valid.params;
+  checkToken(req.valid.query.t, req.user, id);
+  const order = normalizeOrder(found(await Order.findById(id).lean()));
+  const file = found((await filesOf(order)).find((f) => f.key === key), 'File');
+  let buffer;
+  try {
+    buffer = await file.read();
+  } catch (err) {
+    console.error(`Print file ${file.name} failed:`, err.message);
+    throw new ApiError(502, 'We could not open this file. Please try again in a minute.');
+  }
+  res.set({ 'Content-Type': contentType(file.name), 'Content-Disposition': `attachment; filename="${file.name}"`, 'Cache-Control': 'private, no-store' });
+  res.send(buffer);
+}
+
+export async function downloadOrderZip(req, res) {
+  const { id } = req.valid.params;
+  checkToken(req.valid.query.t, req.user, id);
+  const order = normalizeOrder(found(await Order.findById(id).lean()));
+  const files = await filesOf(order);
+  if (!files.length) throw new ApiError(404, 'This order has no print files.');
+  await sendZip(res, `${order.orderNumber} print files.zip`, files);
+}
+
+/** Every chosen order in one ZIP, a folder per order. */
+export async function downloadOrdersZip(req, res) {
+  const ids = checkToken(req.valid.query.t, req.user);
+  const orders = (await Order.find({ _id: { $in: ids } }).sort({ createdAt: 1 }).lean()).map(normalizeOrder);
+  const files = [];
+  for (const o of orders) files.push(...(await filesOf(o)).map((f) => ({ ...f, folder: o.orderNumber })));
+  if (!files.length) throw new ApiError(404, 'These orders have no print files.');
+  await sendZip(res, `Print files ${orders.length} orders ${new Date().toISOString().slice(0, 10)}.zip`, files);
 }
 
 export async function getOrder(req, res) {
@@ -227,12 +279,29 @@ export async function saveNotes(req, res) {
 // ---------- Status, shipping and payments
 
 export async function setStatus(req, res) {
-  const { status, sendEmail, ...shipping } = req.valid.body;
+  const { status, sendEmail, reason, note, ...shipping } = req.valid.body;
   const order = found(await Order.findById(req.valid.params.id));
+  if (status === 'cancelled') {
+    const { emails } = await cancelOrder(order, { reason: reason || 'Other', note: note || (reason ? '' : 'Cancelled from the status menu'), sendEmail }, req.user);
+    return res.json({ ...(await orderView(order._id)), email: emails.customer && { status: emails.customer.status, error: emails.customer.error } });
+  }
   // An online order that was never paid can only be cancelled
-  if (!isConfirmed(order) && status !== 'cancelled') throw new ApiError(409, 'This online payment was never finished. Record a payment first, or cancel it.');
+  if (!isConfirmed(order)) throw new ApiError(409, 'This online payment was never finished. Record a payment first, or cancel it.');
   const { email } = await changeStatus(order, status, { shipping, sendEmail, user: req.user });
   res.json({ ...(await orderView(order._id)), email: email && { status: email.status, error: email.error } });
+}
+
+/** Cancel with a reason, an optional refund and the emails (utils/orderOps.js cancelOrder). */
+export async function cancel(req, res) {
+  const order = found(await Order.findById(req.valid.params.id));
+  const { emails } = await cancelOrder(order, req.valid.body, req.user);
+  res.json({ ...(await orderView(order._id)), email: emails.customer && { status: emails.customer.status, error: emails.customer.error } });
+}
+
+export async function uncancel(req, res) {
+  const order = found(await Order.findById(req.valid.params.id));
+  await undoCancel(order, req.user);
+  res.json(await orderView(order._id));
 }
 
 /** Courier and tracking, changed without changing the status. */
@@ -252,9 +321,11 @@ export async function recordPayment(req, res) {
   const wasConfirmed = isConfirmed(order);
   order = await addPayment(order, payment, req.user);
   // An online order that is paid by another way is real now: invoice and emails
-  if (!wasConfirmed && isConfirmed(order)) await afterOrderConfirmed(order._id, { user: req.user });
+  const confirmedNow = !wasConfirmed && isConfirmed(order);
+  if (confirmedNow) await afterOrderConfirmed(order._id, { user: req.user });
+  // The payment or refund email (the confirmed email already says the order is paid)
   let email = null;
-  if (payment.kind === 'refund' && sendEmail && order.shippingAddress?.email) email = await sendOrderEmail(order, 'refunded', { ...actor(req.user) });
+  if (sendEmail && !confirmedNow) email = await emailPayment(order, order.payments[order.payments.length - 1], req.user);
   res.status(201).json({ ...(await orderView(order._id)), email: email && { status: email.status, error: email.error } });
 }
 
@@ -295,7 +366,7 @@ export async function listEmails(req, res) {
   const { status, page, limit } = req.valid.query;
   const filter = status === 'problem' ? { status: { $in: ['failed', 'retrying', 'bounced', 'complained'] } } : status ? { status } : {};
   const [emails, total] = await Promise.all([
-    EmailLog.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).populate('order', 'orderNumber').lean(),
+    EmailLog.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).populate('order', 'orderNumber').populate('request', 'code').populate('creator', 'name').lean(),
     EmailLog.countDocuments(filter),
   ]);
   res.json({ emails, total, page, pages: Math.ceil(total / limit) });
@@ -345,11 +416,16 @@ export async function labels(req, res) {
 // ---------- Many orders at once
 
 export async function bulkStatus(req, res) {
-  const { ids, status, courier, sendEmail } = req.valid.body;
+  const { ids, status, courier, sendEmail, reason, note } = req.valid.body;
   const results = [];
   for (const order of await chosen(ids)) {
     try {
-      if (!isConfirmed(order) && status !== 'cancelled') throw new ApiError(409, 'online payment never finished');
+      if (status === 'cancelled') {
+        const { emails } = await cancelOrder(order, { reason: reason || 'Other', note: note || (reason ? '' : 'Cancelled with other orders'), sendEmail }, req.user);
+        results.push({ id: order._id, orderNumber: order.orderNumber, ok: true, email: emails.customer?.status });
+        continue;
+      }
+      if (!isConfirmed(order)) throw new ApiError(409, 'online payment never finished');
       const { email } = await changeStatus(order, status, { shipping: courier ? { courier } : {}, sendEmail, user: req.user });
       results.push({ id: order._id, orderNumber: order.orderNumber, ok: true, email: email?.status });
     } catch (err) {

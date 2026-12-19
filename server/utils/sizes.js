@@ -35,3 +35,10 @@ export const LINE_SIZES = [...SIZE_KEYS, ...SPLIT_SIZES, SET, WALL];
  * "include in combo offers" is on. Polaroid packs, sets and walls never have one.
  */
 export const kindOf = (size) => (size === PACK ? 'pack' : SPLIT_SIZES.includes(size) ? 'split' : size === POCKET ? 'pocket' : size === SET ? 'set' : size === WALL ? 'wall' : 'single');
+
+/** A line's size in words: "A3", "Split, 3 × A4", "Set", "Wall". */
+export function sizeName(size) {
+  if (SIZES[size]) return SIZES[size].long;
+  if (PANEL_OF[size]) return `Split, 3 × ${SIZES[PANEL_OF[size]].name}`;
+  return { set: 'Set', wall: 'Wall', [PACK]: 'Polaroid pack' }[size] || '';
+}

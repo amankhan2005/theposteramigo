@@ -1,4 +1,5 @@
 import Order, { CLOSED_STATUSES, CONFIRMED } from '../models/Order.js';
+import OrderRequest from '../models/OrderRequest.js';
 import Upload from '../models/Upload.js';
 import { deleteImage } from './storage.js';
 
@@ -6,7 +7,8 @@ const DAY = 24 * 3600 * 1000;
 /** Days that customers' own photos are kept. The privacy policy and the FAQ show these numbers. */
 export const KEEP_PHOTOS = { unordered: 7, finished: 60 };
 
-const photosIn = (order) => order.items.flatMap((i) => [i.customImage?.public_id, ...(i.pack?.prints || []).map((p) => p.photo?.public_id)]).filter(Boolean);
+const photosIn = (order) => order.items.flatMap((i) => [i.customImage?.public_id, ...(i.pack?.prints || []).map((p) => p.photo?.public_id), ...(i.wall?.slots || []).map((s) => s.customImage?.public_id)]).filter(Boolean);
+const WITH_PHOTOS = { $or: [{ 'items.isCustom': true }, { 'items.wall.slots.isCustom': true }] };
 
 /**
  * Deletes photos that were uploaded but never ordered, and the photos of orders that were delivered or cancelled long ago.
@@ -14,15 +16,17 @@ const photosIn = (order) => order.items.flatMap((i) => [i.customImage?.public_id
  */
 export async function cleanPhotos(now = Date.now()) {
   const ago = (days) => new Date(now - days * DAY);
-  const orders = await Order.find({ 'items.isCustom': true, photosRemovedAt: null })
-    .select('items.customImage items.pack.prints.photo orderStatus paymentMethod paymentStatus source closedAt updatedAt createdAt')
+  const orders = await Order.find({ ...WITH_PHOTOS, photosRemovedAt: null })
+    .select('items.customImage items.pack.prints.photo items.wall.slots.customImage orderStatus paymentMethod paymentStatus source closedAt updatedAt createdAt')
     .lean();
-  const confirmed = new Set((await Order.find({ 'items.isCustom': true, ...CONFIRMED }).distinct('_id')).map(String));
+  const confirmed = new Set((await Order.find({ $and: [WITH_PHOTOS, CONFIRMED] }).distinct('_id')).map(String));
   const isOpen = (o) => {
     if (!confirmed.has(String(o._id))) return o.createdAt > ago(KEEP_PHOTOS.unordered); // an online payment that was never finished
     return !CLOSED_STATUSES.includes(o.orderStatus) || (o.closedAt || o.updatedAt) > ago(KEEP_PHOTOS.finished);
   };
-  const needed = new Set(orders.filter(isOpen).flatMap(photosIn));
+  // Order requests still waiting for the admin keep their photos too
+  const requests = await OrderRequest.find({ status: 'request' }).select('items').lean();
+  const needed = new Set([...orders.filter(isOpen), ...requests].flatMap(photosIn));
 
   let removed = 0;
   const old = Upload.find({ kind: { $in: ['custom', 'polaroid'] }, createdAt: { $lt: ago(KEEP_PHOTOS.unordered) } }).lean().cursor();

@@ -5,6 +5,7 @@ import Settings from '../models/Settings.js';
 import { env } from '../config/env.js';
 import { ApiError } from '../utils/ApiError.js';
 import { invoiceFileName, invoiceFor, invoicePdf } from '../utils/invoice.js';
+import { lineThumb, watermarkUrl } from '../utils/emailThumbs.js';
 import { normalizeOrder } from '../utils/orderShape.js';
 import { newOrderNumber } from '../utils/misc.js';
 import { afterOrderConfirmed } from '../utils/orderOps.js';
@@ -170,11 +171,17 @@ const summary = (doc) => summaryOf(normalizeOrder(doc));
 const summaryOf = (o) => ({
   orderNumber: o.orderNumber,
   createdAt: o.createdAt,
-  items: o.items.map(({ title, code, size, type, image, isCustom, extra, crop, price, qty, pack, wall, count }) => ({
-    title, code, size, type, image, isCustom, extra, crop, price, qty, count,
-    pack: pack?.prints?.length ? stack(pack) : undefined,
-    wall: wall ? { name: wall.name, fullPrice: wall.fullPrice, slots: wall.slots.map(({ n, size: s, title: t, code: c, image: i, isCustom: own }) => ({ n, size: s, title: t, code: c, image: own ? undefined : i, isCustom: own })) } : undefined,
-  })),
+  // Pictures are small watermarked copies (utils/emailThumbs.js), never the full-size files, as in the emails
+  items: o.items.map((item) => {
+    const { title, code, size, type, image, isCustom, extra, crop, price, qty, pack, wall, count } = item;
+    const thumb = pack?.prints?.length ? '' : lineThumb(item);
+    return {
+      title, code, size, type, isCustom, extra, price, qty, count, thumb,
+      ...(thumb ? {} : { image, crop }), // a pack shows the customer's own photos as a small pile
+      pack: pack?.prints?.length ? stack(pack) : undefined,
+      wall: wall ? { name: wall.name, fullPrice: wall.fullPrice, slots: wall.slots.map(({ n, size: s, title: t, code: c, image: i, isCustom: own }) => ({ n, size: s, title: t, code: c, image: own ? undefined : watermarkUrl(i) || undefined, isCustom: own })) } : undefined,
+    };
+  }),
   subtotal: o.subtotal,
   discount: o.discount,
   extraDiscount: o.extraDiscount,

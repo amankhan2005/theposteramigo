@@ -1,6 +1,8 @@
 import { z } from 'zod';
-import { ORDER_STATUSES, PAYMENT_METHODS, PAYMENT_STATUSES } from '../models/Order.js';
+import { CANCEL_REASONS, ORDER_STATUSES, PAYMENT_METHODS, PAYMENT_STATUSES } from '../models/Order.js';
 import { EMAIL_TYPES } from '../models/EmailLog.js';
+import { REQUEST_STATUSES } from '../models/OrderRequest.js';
+import { AUTO_EMAILS } from '../models/Settings.js';
 import { CONTENT_TYPES, CREATOR_STATUSES, FOLLOWERS, PLATFORMS } from '../models/CreatorApplication.js';
 import { FAQ_TOPICS } from '../models/Faq.js';
 import { VIBES } from './analyse.js';
@@ -95,6 +97,7 @@ const from = (low, high, message) => [(d) => d[low] === null || d[high] === null
 const statusEmail = z.object({ on: z.boolean(), subject: text('Subject', 150), body: text('Email text', 4000) });
 
 // ---------- Orders, money and emails in the admin panel
+const instagramHandle = z.string().trim().max(31, 'That username is too long').regex(/^@?[A-Za-z0-9._]*$/, 'Use your Instagram username, like @theposteramigo').transform((v) => v.replace(/^@/, '').toLowerCase());
 const amount = (label, max = 10000000) => z.coerce.number({ error: `${label} must be a number` }).min(0, `${label} cannot be below zero`).max(max, `${label} is too large`).transform((n) => Math.round(n * 100) / 100);
 const dateInput = (label) => z.coerce.date({ error: `Enter a valid ${label}` }).refine((d) => d.getTime() > Date.UTC(2020, 0, 1) && d.getTime() < Date.now() + 366 * 24 * 3600e3, `Enter a valid ${label}`);
 const optionalText = (max) => z.string().trim().max(max).optional().default('');
@@ -349,6 +352,7 @@ export const schemas = {
       gstRate: z.coerce.number().min(0).max(28).default(12),
       hsn: z.string().trim().max(10).default('4911'),
     }).optional(),
+    emails: z.object(Object.fromEntries(AUTO_EMAILS.map(([key]) => [key, z.boolean().default(true)]))).optional(),
     orderEmails: z.object({
       nextSteps: z.string().trim().max(600).default(''),
       careTips: z.string().trim().max(1000).default(''),
@@ -400,14 +404,63 @@ export const schemas = {
     sendEmail: z.boolean().default(true),
   }),
   adminEditOrder: z.object(orderFields),
-  adminOrderStatus: z.object({ status: z.enum(ORDER_STATUSES), ...shipping, sendEmail: z.boolean().default(false) }),
+  adminOrderStatus: z.object({ status: z.enum(ORDER_STATUSES), ...shipping, sendEmail: z.boolean().default(false), reason: z.enum(CANCEL_REASONS).optional(), note: optionalText(300) }),
+  adminCancel: z.object({
+    reason: z.enum(CANCEL_REASONS, { error: 'Choose a reason' }),
+    note: optionalText(300),
+    sendEmail: z.boolean().default(true),
+    refund: z.object({ amount: amount('Refund').refine((n) => n > 0, 'Refund must be more than zero'), method: z.enum(PAYMENT_METHODS, { error: 'Choose how it was refunded' }), reference: optionalText(100), date: dateInput('refund date').optional() }).optional(),
+  }),
   adminOrderShipping: z.object(shipping),
   adminOrderNotes: z.object({ notes: optionalText(2000) }),
-  adminBulkStatus: z.object({ ids, status: z.enum(ORDER_STATUSES), courier: z.string().trim().max(60).optional(), sendEmail: z.boolean().default(false) }),
+  adminBulkStatus: z.object({ ids, status: z.enum(ORDER_STATUSES), courier: z.string().trim().max(60).optional(), sendEmail: z.boolean().default(false), reason: z.enum(CANCEL_REASONS).optional(), note: optionalText(300) }),
   adminBulkIds: z.object({ ids: z.union([ids, z.string().transform((v) => v.split(',')).pipe(ids)]), format: z.enum(['4x6', 'a4']).catch('4x6'), slip: z.union([z.boolean(), z.enum(['true', 'false']).transform((v) => v === 'true')]).catch(false) }),
-  adminPayment: z.object({ kind: z.enum(['payment', 'refund']).default('payment'), amount: amount('Amount').refine((n) => n > 0, 'Amount must be more than zero'), date: dateInput('date'), method: z.enum(PAYMENT_METHODS), reference: optionalText(100), note: optionalText(300), sendEmail: z.boolean().default(false) }),
+  adminPayment: z.object({ kind: z.enum(['payment', 'refund']).default('payment'), amount: amount('Amount').refine((n) => n > 0, 'Amount must be more than zero'), date: dateInput('date'), method: z.enum(PAYMENT_METHODS), reference: optionalText(100), note: optionalText(300), sendEmail: z.boolean().default(true) }),
   paymentParams: z.object({ id: objectId, paymentId: objectId }),
   emailParams: z.object({ id: objectId, type: z.enum(EMAIL_TYPES) }),
+  orderRequest: z.object({
+    channel: z.enum(['instagram', 'whatsapp']),
+    items: items.min(1, 'Your cart is empty'),
+    customer: z.object({
+      name: text('Name', 80),
+      phone,
+      instagramHandle: instagramHandle.default(''),
+      city: z.string().trim().max(80, 'City is too long').default(''),
+      pincode: z.union([z.literal(''), z.string().trim().regex(/^[1-9]\d{5}$/, 'Enter a valid 6-digit pincode')]).default(''),
+    }),
+    note: optionalText(500),
+    expectedTotal: z.number().optional(),
+  }).refine((r) => r.channel !== 'instagram' || r.customer.instagramHandle, { path: ['customer', 'instagramHandle'], message: 'Enter your Instagram username' }),
+  adminRequestQuery: z.object({
+    status: z.enum(REQUEST_STATUSES).optional().catch(undefined),
+    search: z.string().trim().max(80).optional(),
+    page,
+    limit: z.coerce.number().int().min(1).max(100).catch(25),
+  }),
+  adminRequestEdit: z.object({
+    customer: z.object({
+      name: text('Name', 80),
+      phone,
+      instagramHandle: instagramHandle.default(''),
+      email: email.or(z.literal('')).default(''),
+      city: z.string().trim().max(80).default(''),
+      pincode: z.union([z.literal(''), z.string().trim().regex(/^[1-9]\d{5}$/, 'Enter a valid 6-digit pincode')]).default(''),
+    }),
+    note: optionalText(500),
+  }),
+  adminRequestConfirm: z.object({
+    shippingAddress: address.extend({ email: email.or(z.literal('')).default('') }),
+    paymentMethod: z.enum(PAYMENT_METHODS, { error: 'Choose how they pay' }),
+    payment: z.object({ status: z.enum(['unpaid', 'partial', 'paid']), amount: amount('Amount paid').optional(), date: dateInput('payment date').optional(), reference: optionalText(100) }).default({ status: 'unpaid' }),
+    sendEmail: z.boolean().default(true),
+    notes: optionalText(2000),
+  }),
+  adminRequestReject: z.object({ message: optionalText(1000) }),
+  adminDownloadLink: z.object({ ids }),
+  fileParams: z.object({ id: objectId, key: z.string().regex(/^[\w-]{1,60}$/, 'Invalid file') }),
+  downloadQuery: z.object({ t: z.string().min(10).max(8000) }),
+  adminTestEmails: z.object({ types: z.array(z.enum(EMAIL_TYPES)).max(30).optional() }),
+  testEmailParams: z.object({ type: z.enum(EMAIL_TYPES) }),
   adminSendEmail: z.object({ type: z.enum(EMAIL_TYPES), to: email.optional().or(z.literal('').transform(() => undefined)), subject: z.string().trim().max(150).optional(), message: z.string().trim().max(5000).optional() })
     .refine((m) => m.type !== 'custom' || (m.subject && m.message), { message: 'Write a subject and a message', path: ['message'] }),
   emailPreviewQuery: z.object({ subject: z.string().max(150).optional(), message: z.string().max(5000).optional() }),

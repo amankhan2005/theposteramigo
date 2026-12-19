@@ -2,10 +2,34 @@ import mongoose from 'mongoose';
 import { LINE_SIZES } from '../utils/sizes.js';
 
 /** Raised when stored settings need a one-off change. See utils/upgrade.js. */
-export const SETTINGS_VERSION = 9;
+export const SETTINGS_VERSION = 10;
+
+/** The automatic emails that can be switched off, with who gets them, in the order Settings shows them. */
+export const AUTO_EMAILS = [
+  ['confirmed', 'customer', 'Order received and confirmed'],
+  ['payment', 'customer', 'Payment recorded'],
+  ['refunded', 'customer', 'Refund recorded'],
+  ['shipped', 'customer', 'Shipped'],
+  ['delivered', 'customer', 'Delivered'],
+  ['cancelled', 'customer', 'Order cancelled'],
+  ['creator_received', 'creator', 'Application received'],
+  ['admin_new_order', 'admin', 'New order'],
+  ['admin_new_request', 'admin', 'New Instagram or WhatsApp order request'],
+  ['admin_new_creator', 'admin', 'New creator application'],
+  ['admin_cancelled', 'admin', 'Order cancelled'],
+];
+
+export const COLLAB_APPROVED = {
+  subject: 'Congratulations, {{first name}}: you are in',
+  body: 'Hi {{first name}},\n\nCongratulations: we would love to work with you on a collab.\n\nWhat happens next:\n1. We message you on WhatsApp within 2 working days to agree on the posters and the content.\n2. Pick the posters you like on theposteramigo.shop and send us their codes (like TPA-0123).\n3. We ship them to you for free. Put them up, post your setup and tag @theposteramigo.\n\nQuestions? Just reply to this email.\n\nThe Poster Amigo',
+};
+export const COLLAB_REJECTED = {
+  subject: 'About your collab application',
+  body: 'Hi {{first name}},\n\nThank you for applying to work with The Poster Amigo, and for the time you put into your application.\n\nWe are sorry, but we cannot take it forward this time. We get many more applications than we can take on, and this is not a judgement of your content.\n\nPlease stay in touch: follow @theposteramigo on Instagram, and you are welcome to apply again after 3 months.\n\nThe Poster Amigo',
+};
 
 const days = (value) => ({ type: Number, default: value, min: 0 });
-const email = (subject, body) => ({ on: { type: Boolean, default: false }, subject: { type: String, default: subject }, body: { type: String, default: body } });
+const email = (subject, body) => ({ on: { type: Boolean, default: true }, subject: { type: String, default: subject }, body: { type: String, default: body } });
 
 const settingsSchema = new mongoose.Schema(
   {
@@ -98,6 +122,9 @@ const settingsSchema = new mongoose.Schema(
       default: ['Printing & paper', 'Ink', 'Packaging', 'Courier/Shipping', 'Ads & marketing', 'Software & hosting', 'Equipment', 'Creator collabs', 'Other'],
     },
     couriers: { type: [String], default: ['Delhivery', 'DTDC', 'India Post', 'Blue Dart', 'Shiprocket', 'Hand delivery'] },
+    // Automatic emails, each one can be switched off in Admin > Settings > Emails. The collab approved and rejected
+    // emails have their own switch in collab below.
+    emails: Object.fromEntries(AUTO_EMAILS.map(([key]) => [key, { type: Boolean, default: true }])),
     // Text in the order emails
     orderEmails: {
       nextSteps: { type: String, default: 'We check every order and print it on our own paper. When it ships, we email you the courier and tracking link.' },
@@ -116,8 +143,8 @@ const settingsSchema = new mongoose.Schema(
       },
       replyDays: { type: Number, default: 7, min: 1 }, // working days
       alertEmail: { type: String, default: '' }, // who hears about a new application. Empty = the contact email
-      approved: email('You are in, {{first name}}', 'Hi {{first name}},\n\nGood news: we would love to work with you. We will message you on WhatsApp or email with the next steps.\n\nThe Poster Amigo'),
-      rejected: email('About your collab application', 'Hi {{first name}},\n\nThank you for applying and for the time you put into it. We cannot take this one forward right now.\n\nYou are welcome to apply again later.\n\nThe Poster Amigo'),
+      approved: email(COLLAB_APPROVED.subject, COLLAB_APPROVED.body),
+      rejected: email(COLLAB_REJECTED.subject, COLLAB_REJECTED.body),
     },
   },
   { timestamps: true }

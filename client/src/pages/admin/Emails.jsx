@@ -7,13 +7,12 @@ import { ErrorState, Spinner } from '../../components/States';
 import { useFetch } from '../../hooks/useFetch';
 import { ADMIN } from '../../utils/adminHost';
 import { formatDateTime } from '../../utils/format';
-import { attempt, Title } from './ui';
+import { attempt, EMAIL_NAMES as NAMES, Title } from './ui';
 
-const NAMES = { confirmed: 'Order confirmed', shipped: 'Shipped', delivered: 'Delivered', cancelled: 'Cancelled', refunded: 'Refunded', invoice: 'Invoice', custom: 'Custom message', admin_new_order: 'New order alert' };
 const STATUS = { queued: 'Waiting', sending: 'Sending', retrying: 'Will retry', sent: 'Sent', failed: 'Failed', skipped: 'Not sent', delivered: 'Delivered', bounced: 'Bounced', complained: 'Marked as spam' };
 const FILTERS = [['', 'All'], ['problem', 'Problems'], ['sent', 'Sent'], ['delivered', 'Delivered'], ['bounced', 'Bounced'], ['skipped', 'Not sent']];
 
-/** Every order email, newest first. Ones that did not arrive can be sent again. */
+/** Every email the shop sent (orders, requests, creators), newest first. Ones that did not arrive can be sent again. */
 export default function Emails() {
   const [params, setParams] = useSearchParams();
   const status = params.get('status') || '';
@@ -39,7 +38,7 @@ export default function Emails() {
             return (
               <li key={e._id} className="flex flex-wrap items-start justify-between gap-3 px-4 py-3">
                 <div className="min-w-0 flex-1">
-                  <p><strong>{NAMES[e.type]}</strong> · <span className={bad ? 'font-semibold text-error' : ''}>{STATUS[e.status]}</span>{e.order && <> · <Link className="link" to={`${ADMIN}/orders/${e.order._id}`}>{e.order.orderNumber}</Link></>}</p>
+                  <p><strong>{NAMES[e.type]}</strong> · <span className={bad ? 'font-semibold text-error' : ''}>{STATUS[e.status]}</span>{e.order && <> · <Link className="link" to={`${ADMIN}/orders/${e.order._id}`}>{e.order.orderNumber}</Link></>}{e.request && <> · <Link className="link" to={`${ADMIN}/orders?tab=requests&request=${e.request._id}`}>{e.request.code}</Link></>}{e.creator && <> · <Link className="link" to={`${ADMIN}/creators/${e.creator._id}`}>{e.creator.name}</Link></>}</p>
                   <p className="break-all text-sm text-ink-soft">{e.to || 'no address'} · {formatDateTime(e.sentAt || e.createdAt)}{e.attempts > 1 ? ` · ${e.attempts} tries` : ''}{e.byName ? ` · ${e.byName}` : ''}</p>
                   {e.error && <p className="text-sm text-error">{e.error}</p>}
                 </div>

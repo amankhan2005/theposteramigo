@@ -18,6 +18,14 @@ export default function LineImage({ line, alt = '', width = 240, className = 'h-
       </div>
     );
   }
+  // From the server: a small watermarked copy, already cut to the customer's crop
+  if (line.thumb) {
+    return (
+      <div className={`flex shrink-0 items-center justify-center ${className}`}>
+        <img src={line.thumb} alt={alt} className="max-h-full max-w-full object-contain shadow-paper" />
+      </div>
+    );
+  }
   const wide = crop && (crop.w * (crop.rotate % 180 ? crop.photoH : crop.photoW)) / (crop.h * (crop.rotate % 180 ? crop.photoW : crop.photoH));
   return (
     <div className={`flex shrink-0 items-center justify-center ${className}`}>

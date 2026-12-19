@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import { env } from '../config/env.js';
+import { mailProvider } from '../utils/mail.js';
 import Settings from '../models/Settings.js';
 import { ApiError } from '../utils/ApiError.js';
 import * as auth from '../controllers/auth.js';
@@ -7,6 +9,7 @@ import * as catalogue from '../controllers/catalogue.js';
 import { apply } from '../controllers/creators.js';
 import { listFaqs } from '../controllers/faqs.js';
 import * as orders from '../controllers/orders.js';
+import * as requests from '../controllers/requests.js';
 import { findPincode } from '../controllers/pincodes.js';
 import { listSamples } from '../controllers/polaroids.js';
 import * as reviews from '../controllers/reviews.js';
@@ -27,7 +30,8 @@ async function polaroidsOn(_req, _res, next) {
   next();
 }
 
-router.get('/health', (_req, res) => res.json({ ok: true }));
+// Public: says only whether email sending is set up (resend, none or outbox), never addresses or keys.
+router.get('/health', (_req, res) => res.json({ ok: true, email: mailProvider, adminEmail: env.adminEmails.length > 0 }));
 
 router.post('/auth/register', authLimiter, validate({ body: s.register }), auth.register);
 router.post('/auth/login', authLimiter, validate({ body: s.login }), auth.login);
@@ -63,6 +67,7 @@ router.get('/cart', requireUser, cart.getCart);
 router.put('/cart', requireUser, validate({ body: s.cartSync }), cart.putCart);
 router.post('/cart/merge', requireUser, validate({ body: s.cartSync }), cart.mergeCart);
 router.post('/orders', orders.ordersOn, orderLimiter, validate({ body: s.createOrder }), orders.createOrder);
+router.post('/requests', orderLimiter, validate({ body: s.orderRequest }), requests.createRequest);
 router.post('/orders/verify', orders.ordersOn, validate({ body: s.verifyPayment }), orders.verifyPayment);
 router.get('/orders/mine', requireUser, orders.myOrders);
 router.get('/orders/:orderNumber/invoice.pdf', requireUser, validate({ params: s.myInvoice }), orders.myInvoice);

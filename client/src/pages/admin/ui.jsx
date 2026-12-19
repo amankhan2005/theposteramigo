@@ -17,6 +17,12 @@ export const Title = ({ children, action }) => (
 export const STATUS = { new: 'New', confirmed: 'Confirmed', printing: 'Printing', packed: 'Packed', shipped: 'Shipped', delivered: 'Delivered', cancelled: 'Cancelled', returned: 'Returned' };
 export const FLOW = ['new', 'confirmed', 'printing', 'packed', 'shipped', 'delivered'];
 export const PAYMENT = { unpaid: 'Unpaid', partial: 'Partly paid', paid: 'Paid', refunded: 'Refunded' };
+/** Every email the log can show, including the automatic ones that cannot be sent by hand. */
+export const EMAIL_NAMES = {
+  confirmed: 'Order confirmed', invoice: 'Invoice', shipped: 'Shipped', delivered: 'Delivered', cancelled: 'Cancelled', payment: 'Payment received', refunded: 'Refunded', custom: 'Custom message',
+  admin_new_order: 'New order alert (to you)', admin_cancelled: 'Cancelled order alert (to you)', admin_new_request: 'New request alert (to you)', admin_new_creator: 'New creator alert (to you)',
+  creator_received: 'Creator: application received', creator_approved: 'Creator: approved', creator_rejected: 'Creator: not this time',
+};
 export const METHODS = { upi: 'UPI', cash: 'Cash', bank: 'Bank transfer', razorpay: 'Razorpay', cod: 'Cash on Delivery', other: 'Other' };
 
 const TONES = {

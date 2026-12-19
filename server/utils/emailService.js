@@ -1,77 +1,141 @@
-// Sending order emails: once per event, logged, retried, and updated by Resend's webhook.
+// Sending emails: once per event, logged, retried, switchable in Settings > Emails, and updated by Resend's webhook.
 import { env } from '../config/env.js';
-import EmailLog from '../models/EmailLog.js';
+import CreatorApplication from '../models/CreatorApplication.js';
+import EmailLog, { CREATOR_EMAIL_TYPES, REQUEST_EMAIL_TYPES } from '../models/EmailLog.js';
 import Order from '../models/Order.js';
+import OrderRequest from '../models/OrderRequest.js';
 import Settings from '../models/Settings.js';
 import { invoiceFileName, invoiceFor, invoicePdf } from './invoice.js';
 import { deliver, mailProvider } from './mail.js';
 import { EMAIL_NAMES, renderOrderEmail } from './orderEmails.js';
+import { renderCreatorEmail, renderRequestEmail } from './otherEmails.js';
 
 /** Waits before each retry: 1, 5 and 15 minutes. After the third retry the email is marked failed. */
 export const RETRY_DELAYS = [60e3, 5 * 60e3, 15 * 60e3];
 const WITH_INVOICE = ['confirmed', 'invoice'];
+const isAdmin = (type) => type.startsWith('admin_');
 
-const recipientOf = (order, type) => (type === 'admin_new_order' ? env.adminEmails.join(', ') : order.shippingAddress?.email || '');
+/** What an email is about: 'order', 'request' or 'creator'. */
+export const subjectOf = (type) => (REQUEST_EMAIL_TYPES.includes(type) ? 'request' : CREATOR_EMAIL_TYPES.includes(type) ? 'creator' : 'order');
+const MODELS = { order: Order, request: OrderRequest, creator: CreatorApplication };
 
-/** Subject, HTML, text and attachments for one email, from the order as it is now. */
-export async function buildOrderEmail(order, type, custom) {
+/** Where the admin alerts go. New creator applications can go to their own address (Settings > Collab). */
+function adminAddress(type, settings) {
+  if (type === 'admin_new_creator' && settings?.collab?.alertEmail) return settings.collab.alertEmail;
+  if (type === 'admin_new_creator' && !env.adminEmails.length) return settings?.contactEmail || ''; // as before ADMIN_EMAIL existed
+  return env.adminEmails.join(', ');
+}
+
+function recipientOf(doc, type, settings) {
+  if (isAdmin(type)) return adminAddress(type, settings);
+  const kind = subjectOf(type);
+  if (kind === 'creator') return doc.email || '';
+  if (kind === 'request') return doc.customer?.email || '';
+  return doc.shippingAddress?.email || '';
+}
+
+const NO_ADDRESS = { order: 'The order has no email address', request: 'The request has no email address', creator: 'The application has no email address' };
+
+/** Subject, HTML, text and attachments for one order email, from the order as it is now. */
+export async function buildOrderEmail(order, type, custom, { event } = {}) {
   const settings = await Settings.get();
-  const message = await renderOrderEmail(type, order, settings, custom);
+  // custom may be a saved sub-document: only its own fields
+  const message = await renderOrderEmail(type, order, settings, { subject: custom?.subject, message: custom?.message, event });
   const attachments = [];
   if (WITH_INVOICE.includes(type)) {
     const inv = await invoiceFor(order);
     if (inv) attachments.push({ filename: invoiceFileName(inv), content: await invoicePdf(inv) });
   }
-  return { ...message, attachments, replyTo: type === 'admin_new_order' ? order.shippingAddress?.email || undefined : env.mail.replyTo || settings.contactEmail };
+  return { ...message, attachments, replyTo: isAdmin(type) ? order.shippingAddress?.email || undefined : env.mail.replyTo || settings.contactEmail };
 }
 
-/** One try at sending a logged email. Updates the log and the order's timeline. Never throws. */
+/** Any email, by what it is about. */
+async function buildEmail(doc, log) {
+  const kind = subjectOf(log.type);
+  if (kind === 'order') return buildOrderEmail(doc, log.type, log.custom, { event: log.event });
+  const settings = await Settings.get();
+  const message = kind === 'request' ? await renderRequestEmail(log.type, doc, settings) : await renderCreatorEmail(log.type, doc, settings);
+  const replyTo = isAdmin(log.type) ? (kind === 'creator' ? doc.email : doc.customer?.email) || undefined : env.mail.replyTo || settings.contactEmail;
+  return { ...message, attachments: [], replyTo };
+}
+
+const docOf = (log) => {
+  const kind = subjectOf(log.type);
+  return MODELS[kind].findById(log[kind]);
+};
+const labelOf = (log, doc) => (doc?.orderNumber || doc?.code || doc?.name || String(log._id));
+
+/** One try at sending a logged email. Updates the log (and an order's timeline). Never throws. */
 async function attempt(log, { fresh = false } = {}) {
-  const order = await Order.findById(log.order);
-  if (!order) {
-    log.set({ status: 'failed', error: 'The order no longer exists' });
+  const doc = await docOf(log);
+  if (!doc) {
+    log.set({ status: 'failed', error: `The ${subjectOf(log.type)} no longer exists` });
     return log.save();
   }
   log.attempts += 1;
   log.status = 'sending';
   await log.save();
   try {
-    const { subject, html, text, attachments, replyTo } = await buildOrderEmail(order, log.type, log.custom);
+    const { subject, html, text, attachments, replyTo } = await buildEmail(doc, log);
     log.subject = subject;
     // The same key on a retry means Resend never sends it twice, even if an earlier try reached it but timed out here.
     const key = fresh ? `email-${log._id}-${log.attempts}` : `email-${log._id}`;
     const { id } = await deliver({ to: log.to.split(',').map((s) => s.trim()), subject, html, text, replyTo, attachments, idempotencyKey: key, tags: [{ name: 'type', value: log.type }] });
     log.set({ status: 'sent', providerId: id, sentAt: new Date(), error: '', nextAttemptAt: undefined });
     await log.save();
-    if (log.type !== 'admin_new_order') {
-      await Order.updateOne({ _id: order._id }, { $push: { timeline: { at: new Date(), type: 'email', by: log.by, byName: log.byName, text: `Email sent: ${EMAIL_NAMES[log.type]} to ${log.to}` } } });
+    if (log.order && !isAdmin(log.type)) {
+      await Order.updateOne({ _id: log.order }, { $push: { timeline: { at: new Date(), type: 'email', by: log.by, byName: log.byName, text: `Email sent: ${EMAIL_NAMES[log.type]} to ${log.to}` } } });
     }
   } catch (err) {
     const retry = log.attempts <= RETRY_DELAYS.length;
-    log.set({ status: retry ? 'retrying' : 'failed', error: err.message.slice(0, 500), nextAttemptAt: retry ? new Date(Date.now() + RETRY_DELAYS[log.attempts - 1]) : undefined });
+    log.set({ status: retry ? 'retrying' : 'failed', error: String(err.message).slice(0, 500), nextAttemptAt: retry ? new Date(Date.now() + RETRY_DELAYS[log.attempts - 1]) : undefined });
     await log.save();
-    console.error(`Email ${log.type} for order ${order.orderNumber} failed (try ${log.attempts}):`, err.message);
+    console.error(`Email ${log.type} for ${labelOf(log, doc)} failed (try ${log.attempts}):`, err.message);
   }
   return log;
 }
 
+/** Is this automatic email switched on in Settings > Emails? The collab approved and rejected emails have their own switch. */
+export function autoEmailOn(type, settings) {
+  if (type === 'creator_approved') return settings.collab?.approved?.on !== false;
+  if (type === 'creator_rejected') return settings.collab?.rejected?.on !== false;
+  return settings.emails?.[type] !== false;
+}
+
 /**
- * Send an email about an order.
- * auto: sent by the shop on an event. Only one auto email of each type is ever made per order, so calling
- * this twice for the same event (a double click, a retried request, two servers) sends it once.
- * Returns the log, or null when an auto email of that type already exists.
+ * Send an email about an order, a request or a creator application (doc), and log it.
+ * auto: sent by the shop on an event. Only one auto email of each type is made per document and event (event: ''
+ * for things that happen once, or the id of a payment or cancellation), so calling this twice for the same event
+ * (a double click, a retried request, two servers) sends it once. An auto email that is switched off in Settings
+ * is not sent or logged.
+ * Returns the log, or null when it was already sent or is switched off.
  */
-export async function sendOrderEmail(order, type, { auto = false, by, byName, custom, to } = {}) {
-  const address = to || recipientOf(order, type);
+export async function sendEmail(doc, type, { auto = false, event = '', by, byName, custom, to } = {}) {
+  const settings = await Settings.get();
+  if (auto && !autoEmailOn(type, settings)) return null;
+  const kind = subjectOf(type);
+  const address = to || recipientOf(doc, type, settings);
   let log;
   try {
-    log = await EmailLog.create({ order: order._id, type, auto, to: address, custom, by, byName, status: address ? 'queued' : 'skipped', error: address ? '' : type === 'admin_new_order' ? 'ADMIN_EMAIL is not set on Render' : 'The order has no email address' });
+    log = await EmailLog.create({
+      [kind]: doc._id, type, event: String(event || ''), auto, to: address, custom, by, byName,
+      status: address ? 'queued' : 'skipped',
+      error: address ? '' : isAdmin(type) ? 'ADMIN_EMAIL is not set on Render' : NO_ADDRESS[kind],
+    });
   } catch (err) {
-    if (err.code === 11000) return null; // already sent (or being sent) for this order
+    if (err.code === 11000) return null; // already sent (or being sent) for this event
     throw err;
   }
   if (!address) return log;
   return attempt(log);
+}
+
+/** The order emails, as before: sendEmail for an order. */
+export const sendOrderEmail = (order, type, options) => sendEmail(order, type, options);
+
+/** Sends without waiting and never fails the caller: for emails sent as a side effect of a request. */
+export function sendEmailLater(doc, type, options) {
+  sendEmail(doc, type, options).catch((err) => console.error(`Email ${type} could not be queued:`, err.message));
 }
 
 /** The admin pressed Retry: try again now, with a fresh key so Resend sends it even if an earlier try reached it. */
@@ -79,10 +143,10 @@ export async function retryEmail(id, { by, byName } = {}) {
   const log = await EmailLog.findOneAndUpdate({ _id: id, status: { $in: ['failed', 'retrying', 'skipped', 'bounced'] } }, { status: 'queued', attempts: 0, by, byName }, { returnDocument: 'after' });
   if (!log) return null;
   if (!log.to) {
-    const order = await Order.findById(log.order).lean();
-    log.to = order ? recipientOf(order, log.type) : '';
+    const doc = await docOf(log).lean();
+    log.to = doc ? recipientOf(doc, log.type, await Settings.get()) : '';
     if (!log.to) {
-      log.set({ status: 'skipped', error: 'The order has no email address' });
+      log.set({ status: 'skipped', error: NO_ADDRESS[subjectOf(log.type)] });
       return log.save();
     }
   }
@@ -126,4 +190,16 @@ export async function recordWebhook(event) {
   return true;
 }
 
-export const emailSetup = () => ({ provider: mailProvider, adminEmail: env.adminEmails.length > 0, webhook: Boolean(env.mail.webhookSecret) });
+const mask = (address) => address.replace(/^(.)[^@]*(@.*)$/, '$1***$2');
+
+/** For Settings > Emails: is sending set up, and where do the alerts go. Shown only to admins. */
+export const emailSetup = () => ({
+  provider: mailProvider,
+  from: env.mail.from || '',
+  replyTo: env.mail.replyTo || '',
+  adminEmail: env.adminEmails.length > 0,
+  adminEmails: env.adminEmails,
+  adminEmailsMasked: env.adminEmails.map(mask),
+  webhook: Boolean(env.mail.webhookSecret),
+  logo: `${env.siteUrl}/brand/email-logo.png`,
+});

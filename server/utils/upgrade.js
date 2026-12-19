@@ -7,7 +7,8 @@ import Mockup from '../models/Mockup.js';
 import WallLayout from '../models/WallLayout.js';
 import Order, { CONFIRMED } from '../models/Order.js';
 import Product, { productCode } from '../models/Product.js';
-import Settings, { SETTINGS_VERSION } from '../models/Settings.js';
+import EmailLog, { dropOldEmailIndex } from '../models/EmailLog.js';
+import Settings, { COLLAB_APPROVED, COLLAB_REJECTED, SETTINGS_VERSION } from '../models/Settings.js';
 import { pages } from '../seed/data.js';
 import { faqs } from '../seed/faqs.js';
 import { ensureInvoice } from './invoice.js';
@@ -50,7 +51,30 @@ export async function upgradeStore() {
   if ((await version()) < 7) await orderManagement();
   if ((await version()) < 8) await pocketAndWalls();
   if ((await version()) < 9) await splitSection();
+  if ((await version()) < 10) await automaticEmails();
+  await dropOldEmailIndex();
+  await EmailLog.createIndexes();
   await giveProductCodes(); // also after an import that ran with older code
+}
+
+const OLD_COLLAB = {
+  approved: 'Hi {{first name}},\n\nGood news: we would love to work with you. We will message you on WhatsApp or email with the next steps.\n\nThe Poster Amigo',
+  rejected: 'Hi {{first name}},\n\nThank you for applying and for the time you put into it. We cannot take this one forward right now.\n\nYou are welcome to apply again later.\n\nThe Poster Amigo',
+};
+
+/**
+ * Version 10: every automatic email is on (each has its own switch now), the collab approved and rejected emails
+ * are on and get the new text, unless their text was already changed by hand.
+ */
+async function automaticEmails() {
+  const saved = await Settings.collection.findOne({ key: 'store' });
+  const set = { version: 10, 'collab.approved.on': true, 'collab.rejected.on': true };
+  for (const [key, fresh] of [['approved', COLLAB_APPROVED], ['rejected', COLLAB_REJECTED]]) {
+    const old = saved?.collab?.[key];
+    if (!old?.body || old.body === OLD_COLLAB[key]) Object.assign(set, { [`collab.${key}.subject`]: fresh.subject, [`collab.${key}.body`]: fresh.body });
+  }
+  await Settings.collection.updateOne({ key: 'store' }, { $set: set });
+  console.log('Upgraded the settings to version 10: automatic emails, collab emails on');
 }
 
 /** Version 9: the Split posters section shows on the home page, right after New posters. */
