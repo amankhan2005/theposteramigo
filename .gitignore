@@ -10,3 +10,9 @@ server/uploads/
 backups/
 server/outbox
 server/private-uploads/
+
+# Poster source pictures, screenshots and import summaries stay on this computer only
+  posters/
+posters/
+screenshots/
+import-summary*.txt
