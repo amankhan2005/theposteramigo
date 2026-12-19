@@ -73,7 +73,7 @@ export default function Header() {
   return (
     <>
       <Announcement />
-      <header className={`sticky top-0 z-30 border-b-2 bg-paper transition-colors ${scrolled ? 'border-ink' : 'border-transparent'}`}>
+      <header className={`sticky top-0 z-30 border-b bg-white transition-colors ${scrolled ? 'border-line' : 'border-transparent'}`}>
         <div className={`wrap flex items-center justify-between gap-4 transition-[height] duration-200 lg:gap-8 ${scrolled ? 'h-14 lg:h-16' : 'h-16 lg:h-20'}`}>
           <Link to="/" aria-label="The Poster Amigo, home" className="shrink-0 justify-self-start">
             <Logo className={`transition-[height] duration-200 ${scrolled ? 'h-11 lg:h-12' : 'h-12 lg:h-[3.75rem]'}`} />
@@ -85,7 +85,7 @@ export default function Header() {
             <button data-cart-icon className="icon-btn relative" onClick={() => setDrawerOpen(true)} aria-label={`Open cart, ${count} item${count === 1 ? '' : 's'}`}>
               <ShoppingBag size={20} />
               {count > 0 && (
-                <span key={count} className={`${count === first.current ? '' : 'bump'} absolute right-0.5 top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-ink bg-brand px-1 text-xs font-bold tabular-nums`}>{count}</span>
+                <span key={count} className={`${count === first.current ? '' : 'bump'} absolute right-0.5 top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1 text-xs font-bold tabular-nums`}>{count}</span>
               )}
             </button>
             <button className="icon-btn lg:hidden" onClick={() => setPanel('menu')} aria-label="Open menu"><Menu size={20} /></button>

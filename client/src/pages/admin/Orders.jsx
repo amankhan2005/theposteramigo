@@ -105,7 +105,7 @@ export default function Orders() {
       {data?.pages > 1 && <Pagination page={page} pages={data.pages} onPage={(p) => update({ page: String(p) })} />}
 
       {ids.length > 0 && (
-        <div className="sticky bottom-3 z-10 mt-5 rounded-2xl bg-ink p-3 text-white shadow-lg" role="region" aria-label="Selected orders">
+        <div className="sticky bottom-3 z-10 mt-5 rounded-xl bg-ink p-3 text-white shadow-lg" role="region" aria-label="Selected orders">
           <div className="mb-2 flex items-center justify-between px-1">
             <strong>{plural(ids.length, 'order')} selected</strong>
             <button type="button" className="inline-flex items-center gap-1 text-sm text-mist hover:text-white" onClick={() => setSelected(new Set())}><X size={16} aria-hidden="true" /> Clear</button>

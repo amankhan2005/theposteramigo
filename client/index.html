@@ -12,14 +12,13 @@
     <!-- These two scripts stay above the stylesheets. A script waits for every stylesheet before it. -->
     <!-- The banner is the largest picture on the site, so fetch it early, on the home page only. Keep the sizes in step with Hero.jsx. -->
     <template id="hero-preload">
-      <link rel="preload" as="image" type="image/avif" fetchpriority="high" media="(min-width: 768px)" href="/src/assets/hero/hero-bg-1280.avif" imagesrcset="/src/assets/hero/hero-bg-1280.avif 1280w, /src/assets/hero/hero-bg-1920.avif 1920w" imagesizes="100vw" />
-      <link rel="preload" as="image" type="image/avif" fetchpriority="high" media="(max-width: 767.9px)" href="/src/assets/hero/hero-phone-800.avif" imagesrcset="/src/assets/hero/hero-phone-480.avif 480w, /src/assets/hero/hero-phone-800.avif 800w" imagesizes="100vw" />
+      <link rel="preload" as="image" type="image/avif" fetchpriority="high" href="/src/assets/hero/hero-main-1280.avif" imagesrcset="/src/assets/hero/hero-main-768.avif 768w, /src/assets/hero/hero-main-1280.avif 1280w, /src/assets/hero/hero-main-1672.avif 1672w" imagesizes="(min-width: 768px) 100vw, 180vw" />
     </template>
-    <!-- The wall behind every poster, for the pages that start with one -->
-    <template id="wall-preload"><link rel="preload" as="image" type="image/avif" fetchpriority="high" href="/src/assets/mockups/wall-bg-1024.avif" /></template>
+    <!-- The living room frame the main picture of a product page sits in. Keep in step with FramedPoster.jsx -->
+    <template id="wall-preload"><link rel="preload" as="image" type="image/avif" fetchpriority="high" href="/src/assets/mockups/room-frame-576.avif" imagesrcset="/src/assets/mockups/room-frame-576.avif 576w, /src/assets/mockups/room-frame-1152.avif 1152w" imagesizes="(min-width: 1024px) 640px, 100vw" /></template>
     <script>
       (function () {
-        var which = location.pathname === '/' ? 'hero-preload' : /^\/(shop|new|category|collections|product)/.test(location.pathname) ? 'wall-preload' : '';
+        var which = location.pathname === '/' ? 'hero-preload' : /^\/product\//.test(location.pathname) ? 'wall-preload' : '';
         if (which) document.head.append(document.getElementById(which).content.cloneNode(true));
       })();
     </script>

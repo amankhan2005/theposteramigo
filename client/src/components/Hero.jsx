@@ -1,60 +1,72 @@
-import { useLayoutEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
-import avif1280 from '../assets/hero/hero-bg-1280.avif';
-import avif1920 from '../assets/hero/hero-bg-1920.avif';
-import webp1280 from '../assets/hero/hero-bg-1280.webp';
-import webp1920 from '../assets/hero/hero-bg-1920.webp';
-import phoneAvif480 from '../assets/hero/hero-phone-480.avif';
-import phoneAvif800 from '../assets/hero/hero-phone-800.avif';
-import phoneWebp480 from '../assets/hero/hero-phone-480.webp';
-import phoneWebp800 from '../assets/hero/hero-phone-800.webp';
+import { Award, ImagePlus, RefreshCcw, Truck } from 'lucide-react';
+import avif768 from '../assets/hero/hero-main-768.avif';
+import avif1280 from '../assets/hero/hero-main-1280.avif';
+import avif1672 from '../assets/hero/hero-main-1672.avif';
+import webp768 from '../assets/hero/hero-main-768.webp';
+import webp1280 from '../assets/hero/hero-main-1280.webp';
+import webp1672 from '../assets/hero/hero-main-1672.webp';
 import { useStore } from '../context/StoreContext';
 import { rupees } from '../utils/format';
-import { priceFrom } from '../utils/sizes';
 
-const HEADING = 'Posters that make your walls feel like home';
-const KEY_WORD = 'walls'; // gets the yellow highlighter
-const WIDE = '(min-width: 768px)';
-
-/**
- * Home page banner. To change the picture, replace src/assets/hero/hero-bg.jpg and run "npm run images".
- * The --hero-* values in index.css describe the picture. The entrance is plain CSS, so it never waits for a script.
+/*
+ * Home page banner. To change the picture, replace src/assets/hero/hero-main.jpg and run "npm run images".
+ *
+ * The picture (1672 x 941) has an empty light grey wall on its left (x 13% to 45%, top 60%), posters on the right
+ * and a sofa below. On wide screens the words sit on that wall: black on it is 13:1, so the picture needs no
+ * overlay. Narrower screens have no room there, so the words come first on white and the picture below them is
+ * cut to the poster wall. index.css (.hero) has the measurements; index.html preloads the same files.
  */
+const SIZES = '(min-width: 768px) 100vw, 180vw'; // phones show the right 56% of the picture
+const AVIF = `${avif768} 768w, ${avif1280} 1280w, ${avif1672} 1672w`;
+const WEBP = `${webp768} 768w, ${webp1280} 1280w, ${webp1672} 1672w`;
+
+const TRUST = [
+  [Truck, 'Free delivery across India'],
+  [Award, 'Premium quality prints'],
+  [ImagePlus, 'Custom sizes and photos'],
+  [RefreshCcw, 'Replacement if damaged'],
+];
+
 export default function Hero() {
   const { settings } = useStore();
-  const heading = useRef(null);
-
-  // Find which line each word landed on, so the heading can arrive line by line
-  useLayoutEffect(() => {
-    let line = -1;
-    let top = null;
-    for (const word of heading.current.children) {
-      if (word.offsetTop !== top) { line += 1; top = word.offsetTop; }
-      word.style.setProperty('--line', line);
-    }
-  }, []);
+  const { prices, pocket } = settings;
+  const line = [prices.a4 && `A4 posters from ${rupees(prices.a4)}`, pocket?.active && prices.pocket && `pocket posters from ${rupees(prices.pocket)}`].filter(Boolean).join(', ');
 
   return (
-    <section className="hero">
-      <div className="hero-text">
-        <h1 ref={heading} aria-label={HEADING}>
-          {HEADING.split(' ').map((word, i) => <span key={i} aria-hidden="true" className="hero-word">{word === KEY_WORD ? <span className="mark">{word}</span> : word}&nbsp;</span>)}
-        </h1>
-        <div className="hero-late">
-          <p className="hero-sub">Posters from {rupees(priceFrom(settings.prices, settings))}. Free delivery across India.</p>
-          <div className="hero-buttons">
-            <Link to="/shop" className="btn btn-primary">Shop posters</Link>
-            <Link to="/custom" className="btn btn-light group">Print your own <ArrowRight size={16} className="nudge" aria-hidden="true" /></Link>
+    <section aria-labelledby="hero-title">
+      <div className="hero">
+        <picture className="hero-picture">
+          <source type="image/avif" srcSet={AVIF} sizes={SIZES} />
+          <img
+            src={webp1280}
+            srcSet={WEBP}
+            sizes={SIZES}
+            width="1672"
+            height="941"
+            fetchpriority="high"
+            decoding="async"
+            alt="A light living room with a grey sofa, a desk with a games console, and a wall of framed music posters"
+            className="hero-image"
+          />
+        </picture>
+        <div className="hero-content">
+          <div className="hero-text">
+            <p className="hero-eyebrow">Good walls. Good vibes.</p>
+            <h1 id="hero-title" className="hero-title">Posters for every wall</h1>
+            <p className="hero-sub">{line ? `${line[0].toUpperCase()}${line.slice(1)}. ` : ''}Delivered across India.</p>
+            <div className="hero-buttons">
+              <Link to="/shop" className="btn-dark">Shop posters</Link>
+              <Link to="/build-your-wall" className="btn-outline">Build your wall</Link>
+            </div>
           </div>
         </div>
       </div>
-      <picture>
-        <source media={WIDE} type="image/avif" srcSet={`${avif1280} 1280w, ${avif1920} 1920w`} sizes="100vw" width="1672" height="941" />
-        <source media={WIDE} type="image/webp" srcSet={`${webp1280} 1280w, ${webp1920} 1920w`} sizes="100vw" width="1672" height="941" />
-        <source type="image/avif" srcSet={`${phoneAvif480} 480w, ${phoneAvif800} 800w`} sizes="100vw" />
-        <img src={phoneWebp800} srcSet={`${phoneWebp480} 480w, ${phoneWebp800} 800w`} sizes="100vw" alt="A living room with a dark grey sofa and a wall of cricket posters" width="800" height="787" fetchpriority="high" className="hero-image" />
-      </picture>
+      <ul className="hero-trust scroll-row" aria-label="Why shop with us">
+        {TRUST.map(([Icon, text]) => (
+          <li key={text}><Icon size={18} strokeWidth={1.75} aria-hidden="true" /> {text}</li>
+        ))}
+      </ul>
     </section>
   );
 }

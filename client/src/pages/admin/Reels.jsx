@@ -54,7 +54,7 @@ function ProductPicker({ value, onChange }) {
           <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft" aria-hidden="true" />
           <input className="input !pl-9" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a poster" aria-label="Search a poster to link" />
           {data?.products?.length > 0 && (
-            <ul className="absolute inset-x-0 top-full z-10 mt-1 rounded-xl border-2 border-ink bg-white p-1">
+            <ul className="absolute inset-x-0 top-full z-10 mt-1 rounded-xl border border-line bg-white p-1">
               {data.products.filter((p) => !value.some((x) => x._id === p._id)).map((p) => (
                 <li key={p._id}><button type="button" className="flex w-full items-center gap-2 rounded-lg p-1.5 text-left text-sm hover:bg-brand" onClick={() => { onChange([...value, { _id: p._id, title: p.title }]); setQ(''); }}>
                   <img src={imageUrl(p.images[0]?.url, 80)} alt="" className="h-9 w-7 rounded object-cover" />{p.title} <span className="text-xs text-ink-soft">{p.code}</span>

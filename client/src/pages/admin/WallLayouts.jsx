@@ -47,7 +47,7 @@ function LayoutForm({ layout, onDone }) {
         <div className="flex gap-3"><button className="btn-dark">Save layout</button><button type="button" className="btn-outline" onClick={onDone}>Cancel</button></div>
       </div>
       <div className="self-start lg:sticky lg:top-6">
-        <WallThumb wall={{ ...form, source: 'layout', slots: form.slots.map((s) => ({ ...s, x: Number(s.x) || 0, y: Number(s.y) || 0 })) }} className="w-full rounded-xl border-2 border-ink" />
+        <WallThumb wall={{ ...form, source: 'layout', slots: form.slots.map((s) => ({ ...s, x: Number(s.x) || 0, y: Number(s.y) || 0 })) }} className="w-full rounded-xl border border-ink" />
         <p className="mt-2 text-sm text-ink-soft">{form.slots.length > 0 && describe({ source: 'layout', slots: form.slots.map((s) => ({ ...s, x: Number(s.x) || 0, y: Number(s.y) || 0 })) })}</p>
       </div>
     </form>

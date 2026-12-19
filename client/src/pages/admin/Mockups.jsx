@@ -60,17 +60,17 @@ function SlotEditor({ image, slots, onChange, selected, onSelect }) {
     window.addEventListener('pointerup', stop);
   };
   return (
-    <div ref={box} className="relative w-full touch-none select-none overflow-hidden rounded-xl border-2 border-ink bg-surface" style={{ aspectRatio: `${image.width} / ${image.height}` }} onPointerDown={() => onSelect(null)} data-testid="slot-editor">
+    <div ref={box} className="relative w-full touch-none select-none overflow-hidden rounded-xl border border-ink bg-surface" style={{ aspectRatio: `${image.width} / ${image.height}` }} onPointerDown={() => onSelect(null)} data-testid="slot-editor">
       <img src={mockupSrc(image, 1600)} alt="" draggable={false} className="absolute inset-0 h-full w-full" />
       {slots.map((s) => (
         <div
           key={s.n}
           onPointerDown={(e) => start(e, s.n, 'move')}
-          className={`absolute cursor-move border-2 ${selected === s.n ? 'border-brand bg-brand/30' : 'border-ink bg-white/40'}`}
+          className={`absolute cursor-move border ${selected === s.n ? 'border-brand bg-brand/30' : 'border-ink bg-white/40'}`}
           style={{ left: `${s.x}%`, top: `${s.y}%`, width: `${s.w}%`, height: `${s.h}%` }}
         >
           <span className="absolute left-0.5 top-0.5 whitespace-nowrap rounded-full bg-ink px-1.5 text-[10px] font-bold leading-4 text-white">{s.n} · {sizeLabel({ size: s.size })}</span>
-          <span onPointerDown={(e) => start(e, s.n, 'size')} className="absolute -bottom-1.5 -right-1.5 h-4 w-4 cursor-nwse-resize rounded-sm border-2 border-ink bg-brand" aria-hidden="true" />
+          <span onPointerDown={(e) => start(e, s.n, 'size')} className="absolute -bottom-1.5 -right-1.5 h-4 w-4 cursor-nwse-resize rounded-sm bg-brand" aria-hidden="true" />
         </div>
       ))}
     </div>

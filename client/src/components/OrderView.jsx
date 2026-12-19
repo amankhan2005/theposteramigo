@@ -20,7 +20,7 @@ export function StatusTimeline({ status }) {
         return (
           <li key={step} className="relative flex flex-col items-center text-center" aria-current={i === current ? 'step' : undefined}>
             {i > 0 && <span className={`absolute right-1/2 top-4 h-0.5 w-full ${done ? 'bg-ink' : 'bg-line'}`} aria-hidden="true" />}
-            <span className={`relative z-10 flex h-8 w-8 items-center justify-center rounded-full border-2 ${done ? 'border-ink bg-ink text-white' : 'border-line bg-white'}`}>{done && <Check size={16} aria-hidden="true" />}</span>
+            <span className={`relative z-10 flex h-8 w-8 items-center justify-center rounded-full border ${done ? 'border-ink bg-ink text-white' : 'border-line bg-white'}`}>{done && <Check size={16} aria-hidden="true" />}</span>
             <span className={`mt-2 text-sm leading-tight ${i === current ? 'font-semibold' : 'text-ink-soft'}`}>{STATUS_LABEL[step]}</span>
           </li>
         );

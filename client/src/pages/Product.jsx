@@ -116,7 +116,7 @@ function ProductView({ product, related }) {
         <input ref={photoInput} type="file" accept={[...IMAGE_TYPES, '.heic', '.heif'].join(',')} className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { openPhoto(e.target.files[0]); e.target.value = ''; }} />
 
         <Reveal className="min-w-0">
-          {product.isNew && <span className="tilt mb-3">New drop</span>}
+          {product.isNew && <span className="badge mb-3">New drop</span>}
           <h1 className="display text-[clamp(2rem,4.5vw,3.25rem)]">{title}</h1>
           {set && <p className="mt-1 font-medium">Set of {product.count || product.images.length} posters, {sizeLabel({ size: product.setSize || 'a4' })} each</p>}
           {product.code && <p className="mt-1.5 text-xs tracking-wide text-ink-soft">Code <span className="select-all font-semibold text-ink">{product.code}</span></p>}
@@ -156,7 +156,7 @@ function ProductView({ product, related }) {
 
           {!split && !set && (
             <button type="button" onClick={tryPhoto} className="box box-press mt-6 flex w-full items-center gap-4 p-4 text-left">
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-brand"><ImagePlus size={20} aria-hidden="true" /></span>
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand"><ImagePlus size={20} aria-hidden="true" /></span>
               <span className="min-w-0 flex-1">
                 <span className="block font-bold">Upload a photo</span>
                 <span className="block text-sm text-ink-soft">From your gallery. Each photo makes one poster, in any size.</span>
@@ -174,7 +174,7 @@ function ProductView({ product, related }) {
             )}
           </div>
           {instagram && <OrdersNote className="mt-3" />}
-          <ul className="mt-5 grid grid-cols-3 gap-2 rounded-2xl border-2 border-ink/10 bg-white py-3 text-center text-xs sm:text-sm">
+          <ul className="mt-5 grid grid-cols-3 gap-2 rounded-xl border border-line/10 bg-white py-3 text-center text-xs sm:text-sm">
             {(instagram ? TRUST_INSTAGRAM : TRUST).map(([Icon, text]) => <li key={text} className="flex flex-col items-center gap-1.5"><Icon size={20} aria-hidden="true" /> {text}</li>)}
           </ul>
 
@@ -259,7 +259,7 @@ function OtherFormat({ product }) {
 
 const ProductSkeleton = () => (
   <div className="wrap grid min-h-screen content-start gap-8 py-10 lg:grid-cols-[7fr_6fr] lg:gap-16" role="status" aria-label="Loading poster">
-    <div className="skeleton aspect-square !rounded-2xl" />
+    <div className="skeleton aspect-square !rounded-xl" />
     <div className="space-y-4">
       <div className="skeleton h-12 w-3/4" /><div className="skeleton h-9 w-32" /><div className="skeleton h-12 !rounded-full" /><div className="skeleton h-36" /><div className="skeleton h-14 !rounded-full" />
     </div>

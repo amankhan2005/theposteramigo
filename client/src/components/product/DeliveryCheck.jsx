@@ -33,7 +33,7 @@ export default function DeliveryCheck() {
         {[[ShoppingBag, 'Ordered', steps.ordered], [Package, 'Sent out by', steps.sent], [Truck, 'Arrives', steps.arrives]].map(([Icon, name, date], i) => (
           <li key={name} className="relative flex flex-col items-center">
             {i > 0 && <span className="absolute right-1/2 top-5 h-0.5 w-full -translate-y-1/2 bg-ink/15" aria-hidden="true" />}
-            <span className="relative flex h-10 w-10 items-center justify-center rounded-full border-2 border-ink bg-brand"><Icon size={18} aria-hidden="true" /></span>
+            <span className="relative flex h-10 w-10 items-center justify-center rounded-full bg-brand"><Icon size={18} aria-hidden="true" /></span>
             <span className="mt-2 text-xs text-ink-soft">{name}</span>
             <span className="text-sm font-bold leading-tight">{date}</span>
           </li>

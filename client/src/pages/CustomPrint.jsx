@@ -15,10 +15,10 @@ import { fileSize } from '../utils/files';
 import { plural, rupees } from '../utils/format';
 import { priceFrom, sizeLabel } from '../utils/sizes';
 
-const Step = ({ n, title, children, action }) => (
+const Step = ({ n, title, children, action, on = false }) => (
   <Item as="section" className="box p-5" aria-label={title}>
     <div className={`flex items-center gap-3 ${children ? 'mb-4' : ''}`}>
-      <span className="step-num" aria-hidden="true">{n}</span>
+      <span className={`step-num ${on ? 'step-num-on' : ''}`} aria-hidden="true">{n}</span>
       <h2 className="flex-1 text-lg">{title}</h2>
       {action}
     </div>
@@ -54,7 +54,7 @@ export default function CustomPrint() {
         </Reveal>
 
         <Reveal kind="stagger" className="space-y-4">
-          <Step n="1" title="Upload">
+          <Step n="1" title="Upload" on={!photo}>
             {photo ? (
               <div className="flex items-center gap-4">
                 <img src={photo.url} alt="" className="h-16 w-16 rounded-lg object-cover" />
@@ -66,9 +66,9 @@ export default function CustomPrint() {
             )}
           </Step>
 
-          <Step n="2" title="Choose size">
+          <Step n="2" title="Choose size" on={Boolean(photo)}>
             <SizeCards value={size} onChange={setSize} prices={prices} />
-            <label className={`pressable focus-ring-within mt-3 flex cursor-pointer items-center gap-3 rounded-xl border-2 bg-white p-3 text-sm transition ${size === 'split' ? 'border-ink shadow-hard-sm' : 'border-line hover:border-ink/50'}`}>
+            <label className={`pressable focus-ring-within mt-3 flex cursor-pointer items-center gap-3 rounded-xl border bg-white p-3 text-sm transition ${size === 'split' ? 'border-ink' : 'border-line hover:border-ink/50'}`}>
               <input type="radio" name="size" value="split" checked={size === 'split'} onChange={() => setSize('split')} className="sr-only" />
               <Columns3 size={20} className="shrink-0" aria-hidden="true" />
               <span className="flex-1">Or split it across three A4 panels</span><strong className="tabular-nums">{rupees(prices.customSplit)}</strong>

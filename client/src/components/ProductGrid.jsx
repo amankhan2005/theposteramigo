@@ -15,7 +15,7 @@ export default function ProductGrid({ products, loading, even = false, first = f
       <div className={GRID} role="status" aria-label="Loading posters">
         {Array.from({ length: count }, (_, i) => (
           <div key={i}>
-            <div className="skeleton aspect-[4/5] !rounded-2xl" />
+            <div className="skeleton aspect-[4/5] !rounded-xl" />
             <div className="skeleton mt-4 h-5 w-3/4" />
             <div className="skeleton mt-3 h-9" />
             <div className="skeleton mt-2.5 h-11 !rounded-full" />

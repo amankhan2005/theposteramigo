@@ -71,7 +71,7 @@ function PocketPhotos() {
         <>
           <ul className="mt-5 grid grid-cols-4 gap-3 sm:grid-cols-6">
             {photos.map((p) => (
-              <li key={p.id} className="relative aspect-[41/58] overflow-hidden rounded-lg border-2 border-ink bg-surface">
+              <li key={p.id} className="relative aspect-[41/58] overflow-hidden rounded-lg border border-line bg-surface">
                 {p.url && <img src={p.url} alt="" className="h-full w-full object-cover" />}
                 <span className="absolute inset-x-1 bottom-1 flex items-center justify-center rounded-full bg-white/95 px-1.5 py-0.5 text-[11px] font-bold">
                   {p.state === 'uploading' && <><LoaderCircle size={12} className="mr-1 animate-spin" aria-hidden="true" />{p.progress}%</>}

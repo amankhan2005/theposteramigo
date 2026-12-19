@@ -42,12 +42,12 @@ function Viewer({ reel, onClose }) {
   return (
     <Modal title={`${reel.firstName}${reel.city ? `, ${reel.city}` : ''}`} onClose={onClose} place="center">
       <div className="mx-auto w-full max-w-[22rem]">
-        <div className="relative aspect-[9/16] overflow-hidden rounded-2xl border-2 border-ink bg-ink">
+        <div className="relative aspect-[9/16] overflow-hidden rounded-xl border border-line bg-ink">
           <video ref={video} muted playsInline loop autoPlay={playing} poster={reel.poster || undefined} className="h-full w-full object-cover" aria-label={`Video of ${reel.firstName}'s wall`}>
             {reel.webm && <source src={reel.webm} type="video/webm" />}
             <source src={reel.mp4} type="video/mp4" />
           </video>
-          <button type="button" onClick={() => setPlaying((p) => !p)} className="icon-btn absolute bottom-3 right-3 border-2 border-ink bg-white" aria-label={playing ? 'Pause' : 'Play'}>
+          <button type="button" onClick={() => setPlaying((p) => !p)} className="icon-btn absolute bottom-3 right-3 border border-line bg-white" aria-label={playing ? 'Pause' : 'Play'}>
             {playing ? <Pause size={18} /> : <Play size={18} />}
           </button>
         </div>
@@ -128,7 +128,7 @@ export default function Reels() {
           <li key={`${reel._id}-${i}`} className="w-[42%] max-w-[15rem] shrink-0 sm:w-[13rem] lg:w-[15rem]" aria-hidden={i >= reels.length || undefined}>
             <button type="button" onClick={() => setOpen(reel)} tabIndex={i >= reels.length ? -1 : 0} className="box box-press block w-full overflow-hidden text-left">
               <span className="block aspect-[9/16] bg-ink"><Clip reel={reel} still={still} eager={i < 4} /></span>
-              <span className="block border-t-2 border-ink px-3 py-2.5">
+              <span className="block border-t border-line px-3 py-2.5">
                 <span className="block truncate text-sm font-bold">{reel.firstName}</span>
                 <span className="block truncate text-xs text-ink-soft">{reel.city || ' '}</span>
               </span>

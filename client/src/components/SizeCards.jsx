@@ -24,7 +24,7 @@ export default function SizeCards({ value, onChange, prices, name = 'size' }) {
       {keys.map((size) => {
         const on = value === size;
         return (
-          <label key={size} className={`pressable relative flex cursor-pointer items-center gap-2 rounded-xl border-2 bg-white p-2.5 transition sm:gap-3 sm:p-3 ${on ? 'border-ink shadow-hard-sm' : 'border-line hover:border-ink/50'} focus-ring-within`}>
+          <label key={size} className={`pressable relative flex cursor-pointer items-center gap-2 rounded-xl border bg-white p-2.5 transition sm:gap-3 sm:p-3 ${on ? 'border-ink' : 'border-line hover:border-ink/50'} focus-ring-within`}>
             <input type="radio" name={name} value={size} checked={on} onChange={() => onChange(size)} className="sr-only" />
             <ToScale size={size} on={on} />
             <span className="min-w-0 leading-tight">
@@ -32,7 +32,7 @@ export default function SizeCards({ value, onChange, prices, name = 'size' }) {
               <span className="mt-0.5 block whitespace-nowrap text-xs tracking-tight text-ink-soft">{size === '13x19' ? 'inches' : size === 'pocket' ? 'A6' : inches(size)}</span>
               <span className="mt-1.5 block font-bold tabular-nums">{rupees(prices[size])}</span>
             </span>
-            {on && <m.span variants={scaleIn} initial="hidden" animate="show" className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full border-2 border-ink bg-brand" aria-hidden="true"><Check size={16} /></m.span>}
+            {on && <m.span variants={scaleIn} initial="hidden" animate="show" className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-brand" aria-hidden="true"><Check size={16} /></m.span>}
           </label>
         );
       })}

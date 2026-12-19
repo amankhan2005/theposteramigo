@@ -81,7 +81,7 @@ function Spot({ slot, fill, style, room, selected, over, shake, uploading, onPic
 
 /** "0 of 15 filled" */
 export const FilledPill = ({ filled, total }) => (
-  <p className="absolute left-3 top-3 z-20 rounded-full border-2 border-ink bg-white px-3 py-1 text-sm font-bold tabular-nums shadow-hard-sm" aria-live="polite">
+  <p className="absolute left-3 top-3 z-20 rounded-full border border-line bg-white px-3 py-1 text-sm font-bold tabular-nums" aria-live="polite">
     <span key={filled} className="inline-block animate-pop">{filled}</span> of {total} filled
   </p>
 );
@@ -99,13 +99,13 @@ export default function WallPreview({ wall, fills, selected, onPick, shake, uplo
     return <Spot key={slot.n} slot={slot} fill={fill} style={style} room={room} selected={selected === slot.n} over={payload && over === slot.n} shake={shake?.n === slot.n ? shake.id : null} uploading={up} onPick={onPick} label={label} />;
   };
   if (wall.source === 'mockup') {
-    return <MockupScene mockup={wall} className={`rounded-2xl ${className}`} eager>{(slot, style) => spot(slot, style, false)}</MockupScene>;
+    return <MockupScene mockup={wall} className={`rounded-xl ${className}`} eager>{(slot, style) => spot(slot, style, false)}</MockupScene>;
   }
   const b = boundsOf(wall.slots);
   const dx = -(b.left + b.right) / 2;
   const dy = -ROOM.aboveMonitorIn - b.bottom;
   return (
-    <RoomWall fit={{ w: b.w, h: b.h }} aspect={aspect} className={`rounded-2xl ${className}`} label={`${wallTitle(wall.name)} above a desk, at real size`}>
+    <RoomWall fit={{ w: b.w, h: b.h }} aspect={aspect} className={`rounded-xl ${className}`} label={`${wallTitle(wall.name)} above a desk, at real size`}>
       {(place) => wall.slots.map((slot) => {
         const { w, h } = spotSize(slot.size);
         return spot(slot, place({ left: slot.x + dx - w / 2, top: slot.y + dy - h / 2, w, h }), true);

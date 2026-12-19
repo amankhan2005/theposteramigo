@@ -2,7 +2,6 @@ import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { rupees } from '../utils/format';
 import Poster from './Poster';
-import FramedPoster from './room/FramedPoster';
 
 const SIZES = '(min-width: 1024px) 300px, (min-width: 768px) 31vw, 46vw';
 
@@ -28,14 +27,17 @@ export default function ProductCard({ product, sizes = SIZES, eager = false, pan
   const sale = options.some((o) => o.compareAt);
   const href = `/product/${slug}${startSize ? `?size=${startSize}` : ''}`;
   return (
-    <article data-poster className="group relative flex h-full flex-col rounded-2xl border-2 border-ink bg-white p-2 pb-2.5 text-ink shadow-hard transition-[transform,box-shadow] duration-200 lg:hover:translate-x-[2px] lg:hover:translate-y-[2px] lg:hover:shadow-hard-sm" data-panel={panel || undefined}>
-      <Link to={href} tabIndex={-1} data-poster-image className={`relative block overflow-hidden rounded-xl bg-surface ${wide ? 'aspect-[16/9]' : 'aspect-[4/5]'}`}>
+    <article data-poster className="group relative flex h-full flex-col rounded-xl border border-line bg-white p-2 pb-2.5 text-ink transition-[transform,box-shadow] duration-200 lg:hover:-translate-y-0.5 lg:hover:shadow-lift" data-panel={panel || undefined}>
+      <Link to={href} tabIndex={-1} data-poster-image className={`relative block overflow-hidden rounded-lg bg-white ${wide ? 'aspect-[16/9]' : 'aspect-[4/5]'}`}>
         {split ? (
-          <span className="absolute inset-0 flex items-center justify-center bg-[#EFE6DC]">
+          <span className="absolute inset-0 flex items-center justify-center bg-white">
             <Poster src={src} size="split" alt={`${title}, three panels side by side`} sizes={wide ? '(min-width: 1024px) 420px, 90vw' : sizes} eager={eager} gap="2.5%" className="!w-[90%] transition-transform duration-300 lg:group-hover:scale-[1.02]" />
           </span>
         ) : (
-          <FramedPoster src={src} alt={`${title}${set ? ', one poster of the set' : ''}, in a frame`} look="card" aspect={wide ? 16 / 9 : 4 / 5} eager={eager} sizes={sizes} className="absolute inset-0 h-full w-full transition-transform duration-300 lg:group-hover:scale-[1.02]" />
+          // The poster itself on white, about 85% of the picture's height
+          <span className="absolute inset-0 flex items-center justify-center bg-white">
+            <Poster src={src} size="a4" alt={`${title}${set ? ', one poster of the set' : ''}`} sizes={sizes} eager={eager} className="!w-[75%] border border-line transition-transform duration-300 lg:group-hover:scale-[1.02]" />
+          </span>
         )}
         <span className="absolute left-2.5 top-2.5 flex gap-1.5 text-xs font-bold">
           {fresh && product.isNew && <span className="rounded-full bg-brand px-3 py-1 text-ink">New</span>}

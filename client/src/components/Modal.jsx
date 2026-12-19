@@ -3,8 +3,8 @@ import { X } from 'lucide-react';
 import { useDialog } from '../hooks/useDialog';
 
 const PLACES = {
-  center: ['items-center justify-center p-4', 'max-h-[90dvh] w-full max-w-2xl animate-rise rounded-2xl'],
-  wide: ['items-center justify-center p-2 sm:p-4', 'max-h-[94dvh] w-full max-w-5xl animate-rise rounded-2xl'],
+  center: ['items-center justify-center p-4', 'max-h-[90dvh] w-full max-w-2xl animate-rise rounded-xl'],
+  wide: ['items-center justify-center p-2 sm:p-4', 'max-h-[94dvh] w-full max-w-5xl animate-rise rounded-xl'],
   bottom: ['items-end justify-center', 'max-h-[85dvh] w-full max-w-lg animate-sheet rounded-t-2xl pb-[env(safe-area-inset-bottom)]'],
   right: ['justify-end', 'h-[100dvh] w-full max-w-lg animate-slide'],
 };

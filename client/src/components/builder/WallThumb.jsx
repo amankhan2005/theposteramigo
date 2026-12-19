@@ -54,7 +54,7 @@ export function LayoutCards({ walls, chosen, onChoose, prices, discount }) {
               aria-checked={on}
               data-testid={`layout-${wall.name}`}
               onClick={() => onChoose(wall.key)}
-              className={`relative block w-full rounded-xl bg-white p-1.5 text-left transition-[transform,box-shadow] duration-200 active:scale-[.97] ${on ? 'border-[3px] border-ink shadow-hard-sm' : 'border-2 border-ink/15 hover:border-ink'}`}
+              className={`relative block w-full rounded-xl bg-white p-1.5 text-left transition-[transform,box-shadow] duration-200 active:scale-[.97] ${on ? 'border-[3px] border-ink' : 'border border-line hover:border-ink'}`}
             >
               {on && <span className="corner-badge animate-pop" aria-hidden="true"><Check size={16} strokeWidth={3} /></span>}
               <WallThumb wall={wall} className="w-full rounded-lg !aspect-[1.3]" />

@@ -29,7 +29,7 @@ export default function PageLayout({ crumbs = [], title, text, side, actions, ch
         )}
       </header>
       {chips && (
-        <div className="sticky top-14 z-20 mt-2 min-h-[4rem] border-b border-line bg-paper lg:top-16"><div className="wrap">{chips}</div></div>
+        <div className="sticky top-14 z-20 mt-2 min-h-[4rem] border-b border-line bg-white lg:top-16"><div className="wrap">{chips}</div></div>
       )}
       {children}
     </div>
@@ -37,4 +37,4 @@ export default function PageLayout({ crumbs = [], title, text, side, actions, ch
 }
 
 /** A round yellow icon for the right side of the header. */
-export const HeaderIcon = ({ icon: Icon }) => <span className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-ink bg-brand shadow-hard-sm"><Icon size={24} aria-hidden="true" /></span>;
+export const HeaderIcon = ({ icon: Icon }) => <span className="flex h-16 w-16 items-center justify-center rounded-full bg-brand"><Icon size={24} aria-hidden="true" /></span>;

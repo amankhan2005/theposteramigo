@@ -97,7 +97,7 @@ export function DragLayer() {
   if (!payload) return null;
   return (
     <div className="pointer-events-none fixed left-0 top-0 z-[70]" style={{ transform: `translate(${x - 36}px, ${y - 50}px)` }} aria-hidden="true">
-      <div className={`w-[72px] rotate-[-4deg] overflow-hidden rounded-md border-2 border-ink bg-white shadow-hard transition-transform duration-150 ${over !== null ? 'scale-90' : 'scale-105'}`}>
+      <div className={`w-[72px] rotate-[-4deg] overflow-hidden rounded-md border border-line bg-white transition-transform duration-150 ${over !== null ? 'scale-90' : 'scale-105'}`}>
         {preview ? <img src={preview} alt="" className="aspect-a4 w-full object-cover" draggable={false} /> : <div className="aspect-a4 bg-surface" />}
       </div>
     </div>

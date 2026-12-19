@@ -9,7 +9,7 @@ export default function HelpCard({ className = '' }) {
   const { contactEmail, replyTime } = settings;
   const wa = whatsappLink(settings.whatsappNumber, 'Hi! I have a question.');
   return (
-    <aside className={`on-dark rounded-2xl bg-ink p-6 text-white ${className}`} aria-label="Contact">
+    <aside className={`on-dark rounded-xl bg-ink p-6 text-white ${className}`} aria-label="Contact">
       <p className="text-lg font-bold">Still need help?</p>
       <p className="mt-1 text-mist">A real person answers.</p>
       <div className="mt-5 flex flex-wrap gap-2.5">

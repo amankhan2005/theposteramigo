@@ -38,7 +38,7 @@ export default function Category() {
           <ul className="no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-3 scroll-row px-4 pb-1 sm:-mx-6 sm:scroll-px-6 sm:gap-4 sm:px-6 lg:mx-0 lg:gap-6 lg:px-0">
             {others.map((c, i) => (
               <Reveal as="li" order={i % 6} key={c.slug} className="w-[42vw] max-w-[12rem] shrink-0 snap-start lg:w-0 lg:max-w-[18rem] lg:flex-1">
-                <Link to={`/category/${c.slug}`} className="group flex h-full flex-col items-center rounded-2xl bg-surface px-4 pb-5 pt-7 text-center">
+                <Link to={`/category/${c.slug}`} className="group flex h-full flex-col items-center rounded-xl bg-surface px-4 pb-5 pt-7 text-center">
                   <span className="block w-[58%] max-w-[9rem] transition-transform duration-300 group-hover:-translate-y-1.5"><CategoryThumb category={c} className="w-full shadow-paper" sizes="150px" /></span>
                   <span className="display mt-5 text-lg leading-tight lg:text-2xl">{c.name}</span>
                   <span className="mt-1 text-sm text-ink-soft">{plural(c.count, 'poster')}</span>

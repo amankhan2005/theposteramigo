@@ -9,7 +9,7 @@ export default function CollectionTile({ collection }) {
   const { name, slug, count, collage } = collection;
   return (
     <m.div initial={false} whileHover="open" animate="rest" className="h-full">
-      <Link to={`/collections/${slug}`} className="group flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-surface">
+      <Link to={`/collections/${slug}`} className="group flex h-full flex-col overflow-hidden rounded-xl border border-line bg-surface">
         <div className="px-4 pb-4 pt-8 sm:px-6 sm:pt-10">
           <Fan images={collage.slice(0, 4)} sizes="(min-width: 1024px) 180px, 24vw" />
         </div>

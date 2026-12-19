@@ -91,7 +91,7 @@ export function MinimumOrder({ onNavigate, compact = false }) {
   if (!totals?.minimum.add) return null;
   const { amount, add, posters } = totals.minimum;
   return (
-    <div role="status" className={`rounded-xl border border-ink bg-white ${compact ? 'px-3.5 py-3 text-sm' : 'p-4'}`}>
+    <div role="status" className={`rounded-xl border border-line bg-white ${compact ? 'px-3.5 py-3 text-sm' : 'p-4'}`}>
       <p>Add <strong>{rupees(add)}</strong> more to place your order <span className="whitespace-nowrap text-ink-soft">(minimum {rupees(amount)})</span></p>
       <Progress part={amount - add} whole={amount} />
       <div className={`flex flex-wrap ${compact ? 'mt-2' : 'mt-3'} items-center justify-between gap-x-4 gap-y-2`}>

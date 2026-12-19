@@ -34,12 +34,13 @@ export default {
         print: '0 0 0 1px rgb(17 17 17 / .05), 0 2px 4px rgb(17 17 17 / .12), 0 22px 44px -14px rgb(17 17 17 / .38)',
         // A sheet of paper resting on a wall: a tight contact shadow plus a soft one below.
         paper: '0 0 0 1px rgb(17 17 17 / .04), 0 1px 2px rgb(17 17 17 / .10), 0 10px 20px -8px rgb(17 17 17 / .22)',
-        // Cards and important buttons: a hard shadow, offset down and right
-        hard: '4px 4px 0 #111',
-        'hard-sm': '2px 2px 0 #111',
+        // No shadow at rest. Cards lift on hover with a soft one
+        hard: 'none',
+        'hard-sm': 'none',
+        lift: '0 8px 24px rgb(0 0 0 / .08)',
       },
       aspectRatio: { a4: '1 / 1.414' },
-      maxWidth: { page: '80rem' },
+      maxWidth: { page: '82.5rem' }, // 1320px
       minWidth: { 5: '1.25rem' },
       // The same curve and times as src/utils/motion.js. Only transform and opacity move.
       keyframes: {

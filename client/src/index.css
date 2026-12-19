@@ -24,7 +24,7 @@
 
 @layer components {
   .wrap { @apply mx-auto w-full max-w-page px-4 sm:px-6; }
-  .section { @apply py-12 md:py-16 lg:py-24; }
+  .section { @apply py-11 md:py-16 lg:py-20; } /* 44px phones, 64px tablets, 80px computers */
   /* Anton has one weight, so never let the browser fake a bold one */
   /* Headings: Anton, upper case, tight. Anton has one weight, so never let the browser fake a bold one */
   .display { @apply font-display font-normal uppercase; line-height: .96; letter-spacing: .01em; font-synthesis: none; }
@@ -32,25 +32,24 @@
   /* The small grey word above a heading: "FRESH DROPS" over "NEW POSTERS" */
   .eyebrow { @apply mb-2 block text-[.8125rem] font-bold uppercase leading-tight text-ink-soft sm:text-sm; letter-spacing: .12em; }
   .on-dark .eyebrow { @apply text-mist; }
-  /* The black label, a little crooked, with our tagline in it */
-  .tilt { @apply inline-block -rotate-2 bg-ink px-3 py-1.5 text-xs font-bold uppercase leading-none text-white sm:text-[.8125rem]; letter-spacing: .1em; }
-  .on-dark .tilt { @apply bg-brand text-ink; }
-  /* Step numbers: black on a yellow circle */
-  .step-num { @apply display flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-brand text-lg text-ink; }
+  /* The tagline, as a plain eyebrow (it used to be a crooked black label) */
+  .tilt { @apply eyebrow; }
+  .on-dark .tilt { @apply text-mist; }
+  /* Step numbers: a small black circle with a white number. The active step is yellow */
+  .step-num { @apply flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ink text-sm font-bold tabular-nums text-white; }
+  .step-num-on { @apply bg-brand text-ink; }
 
-  /* Cards: 2px black edge and a hard shadow. Pressable ones move a little and the shadow shrinks */
-  .box { @apply rounded-2xl border-2 border-ink bg-white shadow-hard; }
-  .box-press { @apply transition-[transform,box-shadow] duration-200 hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-hard-sm active:translate-x-[4px] active:translate-y-[4px] active:shadow-none; }
+  /* Cards: white, a 1px light border, 12px corners. No shadow at rest; pressable ones lift a little on hover */
+  .box { @apply rounded-xl border border-line bg-white; }
+  .box-press { @apply transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-lift active:translate-y-0 active:shadow-none; }
 
-  /* Buttons are pills. Primary is black, accent is yellow, secondary is white with a black edge */
-  .btn { @apply inline-flex min-h-[2.75rem] items-center justify-center gap-2 rounded-full border-2 border-transparent px-6 py-2.5 text-center font-bold transition duration-200 active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-50 aria-busy:cursor-progress; }
-  .btn-primary { @apply btn border-ink bg-brand text-ink hover:bg-brand-dark active:bg-brand-pressed; }
-  .btn-dark { @apply btn border-ink bg-ink text-white hover:bg-ink/85; }
+  /* Buttons are pills. Dark is black (the usual one), primary is yellow (the one main action of a page),
+     outline is white with a 1px black edge */
+  .btn { @apply inline-flex min-h-[2.75rem] items-center justify-center gap-2 rounded-full border border-transparent px-6 py-2.5 text-center font-bold transition duration-200 active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-50 aria-busy:cursor-progress; }
+  .btn-primary { @apply btn bg-brand text-ink hover:bg-brand-dark active:bg-brand-pressed; }
+  .btn-dark { @apply btn bg-ink text-white hover:bg-ink/85; }
   .btn-outline { @apply btn border-ink bg-white text-ink hover:bg-ink hover:text-white; }
-  /* The important buttons on a page also get the hard shadow */
-  .btn-pop { @apply shadow-hard-sm hover:translate-x-px hover:translate-y-px hover:shadow-none active:scale-100; }
-  .on-dark .btn-pop { box-shadow: 2px 2px 0 theme('colors.white'); }
-  .on-dark .btn-pop:hover { box-shadow: none; }
+  .btn-pop { @apply hover:shadow-lift; }
   .btn-on-dark { @apply btn border-white bg-transparent text-white hover:bg-white hover:text-ink; }
   .btn-sm { @apply min-h-[2.25rem] px-4 py-1.5 text-sm; }
   .icon-btn { @apply inline-flex h-11 w-11 items-center justify-center rounded-full transition hover:bg-ink/5; }
@@ -61,7 +60,7 @@
 
   .link { @apply font-medium text-ink underline decoration-ink/30 underline-offset-4 transition hover:decoration-brand; }
   .on-dark .link { @apply text-white decoration-white/40; }
-  .card { @apply rounded-2xl border-2 border-ink bg-white; }
+  .card { @apply rounded-xl border border-line bg-white; }
   .admin .card { @apply rounded-xl border border-line; }
   .nav-link { @apply border-b-[3px] border-transparent py-1 text-[.95rem] text-ink transition hover:border-ink/20; }
   .nav-link-on { @apply border-brand font-medium hover:border-brand; }
@@ -107,58 +106,68 @@
   /* Offers, FREE and other small labels */
   .badge { @apply inline-block whitespace-nowrap rounded bg-brand px-2 py-0.5 text-sm font-bold text-ink; }
   /* The corner of a chosen card */
-  .corner-badge { @apply absolute -right-2 -top-2 z-10 flex h-7 w-7 items-center justify-center rounded-full border-2 border-ink bg-brand text-ink; }
+  .corner-badge { @apply absolute -right-2 -top-2 z-10 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-ink text-white; }
   /* Highlighter behind one key word of a big heading */
-  .mark { @apply relative z-0 mx-[.09em] inline-block text-ink; }
-  .mark::before { content: ''; @apply absolute -inset-x-[.09em] bottom-[-.08em] top-[.1em] -z-10 bg-brand; }
+  /* One key word of a big heading. Plain on white; yellow text on black (never a big yellow block) */
+  .mark { @apply text-inherit; }
+  .on-dark .mark, .bg-ink .mark { @apply text-brand; }
   .notice-error { @apply rounded-xl border border-error bg-white p-3.5 text-sm text-error; }
-  .chip { @apply inline-flex min-h-[2.5rem] shrink-0 items-center whitespace-nowrap rounded-full border-2 border-ink/15 bg-white px-4 text-sm font-medium transition hover:border-ink; }
+  .chip { @apply inline-flex min-h-[2.5rem] shrink-0 items-center whitespace-nowrap rounded-full border border-line bg-white px-4 text-sm font-medium transition hover:border-ink; }
   .chip-on { @apply border-ink bg-ink text-white; }
-  /* Home page banner. The photo and its empty wall on the left decide everything here.
-     Phones: words on a wall-coloured background, the poster wall below them. */
-  .hero {
-    --hero-wall: theme('colors.photoWall');
-    --hero-ratio: 1672 / 941;  /* width / height of hero-bg.jpg */
-    --hero-posters-x: .483;    /* where the posters start in the photo, 0 to 1. The words always stop before it */
-    @apply relative overflow-hidden text-ink;
-    background: var(--hero-wall);
-  }
-  .hero-text { @apply relative z-10 px-4 pt-8 sm:px-6; }
-  .hero h1 { @apply display; font-size: clamp(3rem, 7vw, 6.5rem); text-wrap: balance; }
-  .hero-word { display: inline-block; animation: hero-in .4s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--line, 0) * 90ms); }
-  .hero-sub { @apply mt-4 lg:text-lg; }
-  .hero-buttons { @apply mt-5 flex gap-3; }
-  .hero-buttons .btn { @apply whitespace-nowrap max-lg:flex-1 max-lg:px-3; }
-  .hero-late { animation: hero-in .4s cubic-bezier(.2,.8,.2,1) .34s both; }
-  .hero-image { @apply block w-full; -webkit-mask-image: linear-gradient(transparent, #000 9%); mask-image: linear-gradient(transparent, #000 9%); }
-  .btn-light { @apply btn border-ink bg-white text-ink hover:bg-ink hover:text-white; }
+  .btn-light { @apply btn-outline; }
 
-  @screen md {
-    .hero {
-      --hero-drop: max(0px, 11.5rem - 4.6vw);  /* empty wall above the photo, so the buttons stay clear of the sofa */
-      container-type: inline-size;
-      height: min(100svh - 7rem, 100vw / (var(--hero-ratio)) + var(--hero-drop));
-      min-height: calc(28vw + 12.5rem);
-    }
-    /* The empty wall on the left fades in slowly. The posters on the right start near the top edge, so theirs is short. */
-    .hero-image {
-      --fade: linear-gradient(transparent 2%, #000 52%) 0 0 / 46.2% 100% no-repeat, linear-gradient(transparent, #000 6%) 100% 0 / 54% 100% no-repeat;
-      @apply absolute inset-x-0;
-      top: var(--hero-drop);
-      -webkit-mask: var(--fade); mask: var(--fade);
-    }
+  /* Home page banner (components/Hero.jsx). Measurements of hero-main.jpg, as shares of the picture:
+     empty wall x .13 to .45 and y 0 to .6, posters from x .47, sofa from y .65.
+     Phones and tablets: the words on white, then the picture, cut to the posters on phones.
+     1200px and wider: the picture fills the banner and the words sit on the empty wall. */
+  .hero { @apply relative flex flex-col overflow-hidden bg-white text-ink; height: clamp(30rem, 74svh, calc(100svh - 4rem)); }
+  .hero-picture { @apply relative order-2 block min-h-0 flex-1 overflow-hidden; container-type: size; background: #E6E0E4; }
+  .hero-image { @apply absolute right-0 top-0 block h-auto max-w-none; width: max(178cqw, 177.7cqh); animation: hero-zoom 8s cubic-bezier(.2,.6,.3,1) both; transform-origin: 70% 30%; }
+  .hero-content { @apply wrap order-1 pb-5 pt-6; }
+  .hero-text { @apply max-w-[35rem]; }
+  .hero-text > * { animation: hero-in .3s cubic-bezier(.2,.8,.2,1) both; }
+  .hero-text > :nth-child(2) { animation-delay: 60ms; }
+  .hero-text > :nth-child(3) { animation-delay: 120ms; }
+  .hero-text > :nth-child(4) { animation-delay: 180ms; }
+  .hero-eyebrow { @apply text-[.8125rem] font-bold uppercase leading-tight text-ink/70 sm:text-sm; letter-spacing: .14em; }
+  .hero-title { @apply display mt-3; font-size: clamp(44px, 6vw, 84px); line-height: .95; }
+  .hero-sub { @apply mt-3 text-base leading-relaxed text-ink/80 sm:text-lg; }
+  .hero-buttons { @apply mt-5 flex flex-col gap-3 sm:flex-row; }
+  .hero-buttons .btn { @apply max-sm:w-full; }
+  /* Under the banner, never on the picture: four reasons to buy, sideways on phones */
+  .hero-trust { @apply wrap flex gap-8 border-b border-line py-4 text-sm text-ink-soft lg:justify-between; }
+  .hero-trust li { @apply flex shrink-0 items-center gap-2 whitespace-nowrap; }
+
+  @media (min-width: 768px) {
+    .hero { height: clamp(34rem, 78svh, calc(100svh - 5rem)); }
+    .hero-image { @apply inset-0 h-full w-full object-cover; object-position: 75% 0; }
+    .hero-content { @apply pb-8 pt-10; }
+  }
+  /* Small laptops and landscape tablets: words on the left, the poster wall on the right */
+  @media (min-width: 1024px) and (max-width: 1199.9px) {
+    .hero { @apply flex-row; }
+    .hero-picture { @apply w-[56%] flex-none; }
+    .hero-image { object-position: 88% 0; }
+    .hero-content { @apply mx-0 flex flex-1 items-center py-0 pl-6 pr-8; }
+    .hero-title { font-size: clamp(44px, 5.4vw, 64px); }
+  }
+  @media (min-width: 1200px) {
+    .hero { @apply block; height: min(80svh, 760px, calc(100svh - 6.5rem)); min-height: 32rem; container-type: inline-size; }
+    .hero-picture { @apply absolute inset-0; }
+    .hero-image { object-position: 50% 0; }
+    /* Starts where the empty wall starts (or at the page edge, if that is further in), stops before the posters */
+    .hero-content { @apply absolute inset-0 m-0 max-w-none p-0; }
     .hero-text {
-      --hero-left: max(1.5rem, 50cqw - 38.5rem);  /* lines up with the logo */
-      @apply p-0;
-      margin-left: var(--hero-left);
-      padding-top: clamp(2rem, 3.4vw, 5rem);
-      width: calc(var(--hero-posters-x) * 100cqw - var(--hero-left) - 1rem);
+      --left: max(13.5cqw, 50cqw - 41.25rem + 1.5rem);
+      @apply absolute;
+      left: var(--left);
+      top: clamp(2.5rem, 7.5%, 5rem);
+      width: min(35rem, 45.5cqw - var(--left));
     }
-    .hero h1 { font-size: clamp(3rem, min(7vw, 12.5svh), 6.5rem); } /* short laptop screens: keep the buttons in view */
-    .hero-sub { @apply mt-5; }
-    .hero-buttons { @apply mt-6; }
+    .hero-title { font-size: clamp(44px, min(6vw, 10.5svh), 84px); }
+    /* Below the first poster the wall is empty further to the right, so the line and buttons may run wider */
+    .hero-sub, .hero-buttons { width: max(100%, 21rem); }
   }
-
   /* "Build your wall": the photo behind, words on the left on computers and centred on phones */
   .wall-section { @apply relative flex min-h-[60vh] items-end overflow-hidden text-center text-white lg:min-h-[70vh] lg:items-center lg:text-left lg:text-ink; }
   .wall-section::after { content: ''; @apply absolute inset-0; background: linear-gradient(to top, rgb(0 0 0 / .84) 0%, rgb(0 0 0 / .7) 56%, rgb(0 0 0 / 0) 100%); }
@@ -209,7 +218,8 @@
 }
 
 @keyframes dashes { to { stroke-dashoffset: -18; } }
-@keyframes hero-in { from { opacity: 0; transform: translateY(.35em); } }
+@keyframes hero-in { from { opacity: 0; transform: translateY(12px); } }
+@keyframes hero-zoom { from { transform: scale(1); } to { transform: scale(1.04); } }
 @keyframes shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 @keyframes marquee { to { transform: translateX(-50%); } }
 @keyframes bump { 40% { transform: scale(1.45); } }

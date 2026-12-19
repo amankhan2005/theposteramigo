@@ -6,16 +6,16 @@
  */
 export const theme = {
   white: '#FFFFFF',
-  paper: '#FFFCF2', // the page: warm off-white. Cards stay white
-  surface: '#F6F1E2', // other sections, inputs, empty pictures
+  paper: '#FFFFFF', // the page: pure white
+  surface: '#F7F7F7', // the odd light grey section, empty pictures
   ink: '#111111', // text, header text, dark sections, footer
   grey: '#6B6B6B', // quieter text on white
   mist: '#BDBDBD', // quieter text on black
-  line: '#E8E2D0', // light borders
+  line: '#E6E6E6', // borders: 1px, light grey
   yellow: '#FFD400',
   yellowHover: '#F0C400',
   yellowPressed: '#E0B600',
-  photoWall: '#E9E8ED', // the wall in the hero photo, so the picture melts into the page
+  photoWall: '#EEEDEF', // shown behind the hero photo while it loads
   error: '#D92D20', // form messages only
   success: '#12805C', // form messages only
 };

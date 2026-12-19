@@ -64,7 +64,7 @@ function PosterTray({ split, onChoose }) {
           {list.map((p) => (
             <li key={p._id}>
               <button type="button" onClick={() => onChoose(p)} {...dragSource({ kind: 'poster', product: p }, imageUrl(p.images[0]?.url, 160))} className="group block w-full touch-manipulation text-left" title={p.title} data-testid="tray-poster">
-                <span className={`relative block overflow-hidden rounded-md border-2 border-transparent bg-surface transition-[border-color,transform] duration-150 group-hover:-translate-y-0.5 group-hover:border-ink ${split ? 'aspect-[2.2]' : 'aspect-a4'}`}>
+                <span className={`relative block overflow-hidden rounded-md border border-transparent bg-surface transition-[border-color,transform] duration-150 group-hover:-translate-y-0.5 group-hover:border-ink ${split ? 'aspect-[2.2]' : 'aspect-a4'}`}>
                   <img src={imageUrl(p.images[0]?.url, 240)} alt="" loading="lazy" decoding="async" draggable={false} className="h-full w-full object-cover" />
                 </span>
                 <span className="mt-1 block truncate text-[.75rem] leading-tight">{p.title}</span>
@@ -97,7 +97,7 @@ function CropBox({ fill, size, onView }) {
   return (
     <div>
       <div className="mx-auto max-w-[17rem]">
-        <div {...props} aria-label="Your photo in the spot. Drag to move it, plus and minus to zoom." className={`relative touch-none overflow-hidden rounded-md border-2 border-ink bg-white ${active ? 'cursor-grabbing' : 'cursor-grab'}`} style={{ aspectRatio: ratio }}>
+        <div {...props} aria-label="Your photo in the spot. Drag to move it, plus and minus to zoom." className={`relative touch-none overflow-hidden rounded-md border border-line bg-white ${active ? 'cursor-grabbing' : 'cursor-grab'}`} style={{ aspectRatio: ratio }}>
           <CropPicture src={fillSrc(fill)} crop={crop} />
           {/* Where a split photo is cut into its three panels */}
           {split && [1, 2].map((i) => <span key={i} className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-white" style={{ left: `${(i * 100) / 3}%` }} aria-hidden="true" />)}
@@ -130,7 +130,7 @@ function PhotoTab({ n, size, fill, onPhoto, onView, busy }) {
         </>
       ) : (
         <button type="button" onClick={browse} disabled={busy} className={`flex w-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-7 text-center transition-colors ${over ? 'border-ink bg-brand/20' : 'border-ink/40 hover:border-ink'}`}>
-          <span className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-ink bg-brand">{busy ? <LoaderCircle size={20} className="animate-spin" aria-hidden="true" /> : <ImagePlus size={20} aria-hidden="true" />}</span>
+          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-brand">{busy ? <LoaderCircle size={20} className="animate-spin" aria-hidden="true" /> : <ImagePlus size={20} aria-hidden="true" />}</span>
           <span className="font-bold">Upload a photo</span>
           <span className="text-sm text-ink-soft">{split ? 'A wide (landscape) photo works best: it is cut into three panels.' : 'From your gallery. It fills this spot straight away.'}</span>
         </button>
@@ -152,7 +152,7 @@ export default function Picker({ slot, fill, onChoose, onPhoto, onView, onRemove
       <div className="flex items-center justify-between gap-3">
         {!sheet && <button type="button" onClick={onClose} className="group inline-flex min-h-[2.5rem] items-center gap-1.5 text-sm font-bold"><ArrowLeft size={16} className="nudge-back" aria-hidden="true" /> Back to layouts</button>}
         <p className="flex items-center gap-2 text-sm font-bold">
-          <span className="flex h-7 min-w-7 items-center justify-center rounded-full border-2 border-ink bg-brand px-1 tabular-nums">{slot.n}</span>
+          <span className="flex h-7 min-w-7 items-center justify-center rounded-full bg-brand px-1 tabular-nums">{slot.n}</span>
           {split ? `${sizeName(slot.size)}` : `Spot ${slot.n} · ${sizeName(slot.size)}`}
         </p>
         <div className="flex items-center">
@@ -160,7 +160,7 @@ export default function Picker({ slot, fill, onChoose, onPhoto, onView, onRemove
           {sheet && <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}><X size={20} /></button>}
         </div>
       </div>
-      <div className="mt-3 grid grid-cols-2 rounded-full border-2 border-ink p-1" role="tablist" aria-label="Fill with">
+      <div className="mt-3 grid grid-cols-2 rounded-full border border-ink p-1" role="tablist" aria-label="Fill with">
         {[['posters', 'Posters'], ['photo', 'Your photo']].map(([id, name]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`min-h-[2.5rem] rounded-full text-sm font-bold transition-colors ${tab === id ? 'bg-ink text-white' : 'hover:bg-surface'}`}>{name}</button>
         ))}

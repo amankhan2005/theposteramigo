@@ -31,7 +31,7 @@ export default function ComboOffers({ product, size }) {
           const total = o.buy + o.free;
           const own = o.label && o.label !== `Buy ${o.buy} Get ${o.free} Free`;
           return (
-            <Item as="li" key={o.label + o.buy} className={`relative flex snap-start flex-col rounded-[14px] p-4 ${o.bestValue ? 'border-2 border-ink bg-surface/50' : 'border border-line bg-white'} ${i === offers.length - 1 && i % 2 === 0 ? 'sm:col-span-2' : ''}`}>
+            <Item as="li" key={o.label + o.buy} className={`relative flex snap-start flex-col rounded-[14px] p-4 ${o.bestValue ? 'border border-ink bg-surface/50' : 'border border-line bg-white'} ${i === offers.length - 1 && i % 2 === 0 ? 'sm:col-span-2' : ''}`}>
               {o.bestValue && <span className="absolute -top-3.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-ink px-3.5 py-1 text-xs font-bold text-white">Best value</span>}
               <p className="text-lg font-bold leading-snug">{own ? o.label : `Buy ${o.buy} + Get ${o.free} free`}</p>
               <p className="mt-1 font-medium leading-snug text-success">Get {plural(total, word)} at the price of {o.buy}</p>

@@ -1,6 +1,6 @@
 // Makes the small, fast web versions of the room photos. Run "npm run images" after you replace any of these:
-//   src/assets/hero/hero-bg.jpg                     home page banner
-//   src/assets/hero/hero-bg-mobile.jpg              banner on phones (optional)
+//   src/assets/hero/hero-main.jpg                   home page banner
+//   src/assets/hero/hero-main-mobile.jpg            banner on phones (optional; without it phones get a crop of hero-main)
 //   src/assets/sections/build-your-wall-bg.jpg      "Build your wall"
 //   src/assets/sections/custom-print-bg.jpg         "Your photo, as a poster"
 //   src/assets/mockups/wall-desk.png                the true-size wall (desk and monitor), see src/config/room.js
@@ -11,9 +11,6 @@ import sharp from 'sharp';
 
 const at = (path) => new URL(`../src/assets/${path}`, import.meta.url).pathname;
 const exists = (path) => access(at(path)).then(() => true, () => false);
-
-// Without hero-bg-mobile.jpg, phones get this part of hero-bg.jpg: the poster wall. Fractions of the picture.
-const MOBILE_CROP = { left: 0.468, top: 0, width: 0.532, height: 0.93 };
 
 async function make(source, name, widths, crop) {
   const file = at(source);
@@ -35,9 +32,9 @@ async function make(source, name, widths, crop) {
   }
 }
 
-await make('hero/hero-bg.jpg', 'hero/hero-bg', [1280, 1920]);
-if (await exists('hero/hero-bg-mobile.jpg')) await make('hero/hero-bg-mobile.jpg', 'hero/hero-phone', [480, 800]);
-else await make('hero/hero-bg.jpg', 'hero/hero-phone', [480, 800], MOBILE_CROP);
+// The picture is never enlarged: a 1672px wide hero-main.jpg gives 768, 1280 and 1672
+await make('hero/hero-main.jpg', 'hero/hero-main', [768, 1280, 1672]); // add 1920 once the picture is that wide
+if (await exists('hero/hero-main-mobile.jpg')) await make('hero/hero-main-mobile.jpg', 'hero/hero-main-mobile', [480, 800]);
 await make('sections/build-your-wall-bg.jpg', 'sections/build-your-wall-bg', [960, 1920]);
 await make('sections/custom-print-bg.jpg', 'sections/custom-print-bg', [640, 1280]);
 // Three small sample photos for the Custom Print page, cut from the "Build your wall" photo

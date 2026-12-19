@@ -72,7 +72,7 @@ function Summary({ wall, complete, filled, full, price, discount, hasPhoto, draf
   }, [ref]);
   return (
     <>
-        <section ref={ref} className="mt-7 rounded-2xl border-2 border-ink bg-white p-5 shadow-hard" aria-label="Your wall">
+        <section ref={ref} className="mt-7 rounded-xl border border-line bg-white p-5" aria-label="Your wall">
           {complete ? (
             <p className="mb-3 flex items-center gap-2 font-bold" role="status"><CircleCheck size={20} className="animate-pop fill-brand" aria-hidden="true" /> Your wall is ready</p>
           ) : (
@@ -265,8 +265,8 @@ export default function WallBuilder({ start, heading = 'h2' }) {
     }
   };
 
-  if (error) return <p className="rounded-2xl border-2 border-ink bg-white p-6">The walls could not be loaded. Refresh the page to try again.</p>;
-  if (!wall) return <div className="grid gap-6 lg:grid-cols-[3fr_2fr]"><div className="skeleton aspect-[1.25] !rounded-2xl" /><div className="skeleton h-96 !rounded-2xl" /></div>;
+  if (error) return <p className="rounded-xl border border-line bg-white p-6">The walls could not be loaded. Refresh the page to try again.</p>;
+  if (!wall) return <div className="grid gap-6 lg:grid-cols-[3fr_2fr]"><div className="skeleton aspect-[1.25] !rounded-xl" /><div className="skeleton h-96 !rounded-xl" /></div>;
 
   const Heading = heading;
   const picking = selected !== null && slotOf(selected);
@@ -290,31 +290,31 @@ export default function WallBuilder({ start, heading = 'h2' }) {
       <div className="min-w-0 lg:sticky lg:top-24 lg:col-start-1 lg:row-span-2 lg:row-start-1">
         <div className="relative">
           <FilledPill filled={filled} total={wall.slots.length} />
-          <WallPreview wall={wall} fills={fills} selected={selected} onPick={pick} shake={shake} uploads={draft.uploads} aspect={1.25} className="box !shadow-hard" />
+          <WallPreview wall={wall} fills={fills} selected={selected} onPick={pick} shake={shake} uploads={draft.uploads} aspect={1.25} className="box !" />
         </div>
         <p className="mt-3 text-sm text-ink-soft" data-testid="wall-size">{describe(wall)}</p>
         <div className="mt-3 flex flex-wrap gap-2">
           {tools.map(([Icon, label, run, off]) => (
-            <button key={label} type="button" onClick={run} disabled={off || busy} className="btn-outline btn-sm !border-2"><Icon size={16} aria-hidden="true" /> {label}</button>
+            <button key={label} type="button" onClick={run} disabled={off || busy} className="btn-outline btn-sm !border"><Icon size={16} aria-hidden="true" /> {label}</button>
           ))}
-          <button type="button" onClick={download} disabled={!filled || busy} className="btn-outline btn-sm !border-2"><Download size={16} aria-hidden="true" /> Download preview</button>
+          <button type="button" onClick={download} disabled={!filled || busy} className="btn-outline btn-sm !border"><Download size={16} aria-hidden="true" /> Download preview</button>
         </div>
       </div>
 
       <div className="min-w-0 lg:col-start-2 lg:row-start-2">
         {/* Computers: the picker takes the place of the layouts. Phones: it opens as a sheet over the lower half */}
         {picking ? (
-          <div className="hidden rounded-2xl border-2 border-ink bg-white p-4 lg:block">
+          <div className="hidden rounded-xl border border-line bg-white p-4 lg:block">
             <Picker slot={picking} fill={fills[selected]} onChoose={choose} onPhoto={photo} onView={draft.setView} onRemove={(n) => draft.remove(n)} onClose={() => draft.select(null)} busy={busy} />
           </div>
         ) : null}
         <div className={picking ? 'lg:hidden' : ''}>
           <section className="lg:mt-0" aria-labelledby="wall-step-1">
-            <h3 id="wall-step-1" className="flex items-center gap-3 text-lg font-bold"><span className="step-num" aria-hidden="true">1</span> Pick your wall</h3>
+            <h3 id="wall-step-1" className="flex items-center gap-3 text-lg font-bold"><span className={`step-num ${!filled ? 'step-num-on' : ''}`} aria-hidden="true">1</span> Pick your wall</h3>
             <div className="mt-4"><LayoutCards walls={walls} chosen={wall.key} onChoose={(key) => { draft.chooseWall(key); setSheet(false); }} prices={settings.prices} discount={discount} /></div>
           </section>
           <section className="mt-7" aria-labelledby="wall-step-2">
-            <h3 id="wall-step-2" className="flex items-center gap-3 text-lg font-bold"><span className="step-num" aria-hidden="true">2</span> Fill your spots</h3>
+            <h3 id="wall-step-2" className="flex items-center gap-3 text-lg font-bold"><span className={`step-num ${filled ? 'step-num-on' : ''}`} aria-hidden="true">2</span> Fill your spots</h3>
             <p className="mt-2 text-sm text-ink-soft">Tap a spot on the wall to choose a poster or your own photo for it. You can also drag posters onto spots, and drag one spot onto another to swap them.</p>
             <button type="button" className="btn-dark btn-pop mt-4" onClick={() => pick(nextEmpty(wall.slots, fills, 0) ?? wall.slots[0].n)}>{filled ? 'Fill the next spot' : 'Start with spot 1'}</button>
           </section>
@@ -325,7 +325,7 @@ export default function WallBuilder({ start, heading = 'h2' }) {
 
       {/* Phones: the picker as a sheet. The wall stays visible above it */}
       {picking && sheet && (
-        <div className="fixed inset-x-0 bottom-0 z-40 max-h-[58vh] animate-sheet overflow-y-auto overscroll-contain rounded-t-3xl border-t-2 border-ink bg-white px-4 pb-6 pt-3 shadow-[0_-12px_30px_-12px_rgb(17_17_17/.35)] lg:hidden" role="dialog" aria-label={`Fill spot ${selected}`}>
+        <div className="fixed inset-x-0 bottom-0 z-40 max-h-[58vh] animate-sheet overflow-y-auto overscroll-contain rounded-t-3xl border-t border-line bg-white px-4 pb-6 pt-3 shadow-[0_-12px_30px_-12px_rgb(17_17_17/.35)] lg:hidden" role="dialog" aria-label={`Fill spot ${selected}`}>
           <span className="mx-auto mb-2 block h-1.5 w-12 rounded-full bg-ink/20" aria-hidden="true" />
           <Picker sheet slot={picking} fill={fills[selected]} onChoose={choose} onPhoto={photo} onView={draft.setView} onRemove={(n) => draft.remove(n)} onClose={() => { draft.select(null); setSheet(false); }} busy={busy} />
         </div>

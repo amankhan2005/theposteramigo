@@ -37,7 +37,7 @@ export default function AdminLogin() {
     <main className="flex min-h-[100dvh] flex-col items-center justify-center bg-ink px-4 py-10">
       <Seo title="Admin login" noindex />
       <Logo variant="light" className="h-16" />
-      <div className="mt-8 w-full max-w-sm rounded-2xl border-2 border-ink bg-white p-5 shadow-[4px_4px_0_theme(colors.brand.DEFAULT)] sm:p-6">
+      <div className="mt-8 w-full max-w-sm rounded-xl border border-line bg-white p-5 sm:p-6">
         <span className="tilt">Good walls. Good vibes.</span>
         <h1 className="display mt-3 text-4xl">Admin login</h1>
         <p className="mb-5 mt-1 text-sm text-ink-soft">For The Poster Amigo team.</p>

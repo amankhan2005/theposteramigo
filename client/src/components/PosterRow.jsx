@@ -18,7 +18,7 @@ export default function PosterRow({ eyebrow, title, text, to, linkText = 'View a
   };
   useEffect(check, [products?.length]);
   const move = (way) => row.current.scrollBy({ left: way * row.current.clientWidth * 0.8, behavior: 'smooth' });
-  const arrow = `icon-btn border-2 disabled:opacity-35 ${light ? 'border-ink bg-white hover:bg-brand' : 'border-white/40 text-white hover:bg-white/10'}`;
+  const arrow = `icon-btn border disabled:opacity-35 ${light ? 'border-line bg-white hover:border-ink' : 'border-white/40 text-white hover:bg-white/10'}`;
   const Title = light ? 'h2' : 'h3';
   const card = compact
     ? 'w-[calc((100%-1.5rem)/2.3)] sm:w-[calc((100%-3.75rem)/4.3)] lg:w-[calc((100%-7.5rem)/6)]'
@@ -43,7 +43,7 @@ export default function PosterRow({ eyebrow, title, text, to, linkText = 'View a
       </div>
       {/* The extra space inside keeps lifted cards and their shadows from being cut off */}
       <ul ref={row} onScroll={check} className={`no-scrollbar -mx-4 -mb-4 -mt-3 flex snap-x scroll-px-4 scroll-row px-4 pb-6 pt-3 sm:-mx-6 sm:scroll-px-6 sm:gap-5 sm:px-6 lg:gap-6 ${light ? 'gap-3' : 'gap-4'}`}>
-        {!products && Array.from({ length: 5 }, (_, i) => <li key={i} className={`shrink-0 ${card}`}><div className="skeleton aspect-[4/5] !rounded-2xl" /><div className="skeleton mt-4 h-5 w-3/4" /><div className="skeleton mt-3 h-9" /><div className="skeleton mt-2.5 h-11 !rounded-full" /></li>)}
+        {!products && Array.from({ length: 5 }, (_, i) => <li key={i} className={`shrink-0 ${card}`}><div className="skeleton aspect-[4/5] !rounded-xl" /><div className="skeleton mt-4 h-5 w-3/4" /><div className="skeleton mt-3 h-9" /><div className="skeleton mt-2.5 h-11 !rounded-full" /></li>)}
         {products?.map((p, i) => (
           <Reveal as="li" order={Math.min(i, 6)} key={p._id} className={`shrink-0 snap-start ${card}`}>
             <ProductCard panel={!light} fresh={fresh} product={p} startSize={startSize} sizes={light ? '(min-width: 1024px) 230px, (min-width: 640px) 30vw, 42vw' : '(min-width: 1024px) 256px, (min-width: 640px) 200px, 46vw'} />

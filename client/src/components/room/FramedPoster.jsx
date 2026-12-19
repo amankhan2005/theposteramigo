@@ -44,7 +44,7 @@ export default function FramedPoster({ src, crop, alt = '', look = 'gallery', as
   const pct = (n, of) => `${(n / of) * 100}%`;
   const big = look !== 'card';
   return (
-    <div className={`relative overflow-hidden bg-[#EFE6DC] ${className}`} style={{ aspectRatio: aspect }}>
+    <div className={`relative overflow-hidden bg-surface ${className}`} style={{ aspectRatio: aspect }}>
       <picture>
         <source type="image/avif" srcSet={`${avif576} 576w, ${avif1152} 1152w`} sizes={big ? '(min-width: 1024px) 640px, 100vw' : '(min-width: 1024px) 300px, 60vw'} />
         <img

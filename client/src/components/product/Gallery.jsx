@@ -61,13 +61,13 @@ export default function Gallery({ product, size, onTry }) {
         tabIndex={0}
         aria-label={`Pictures of ${title}`}
         onScroll={(e) => setAt(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}
-        className="no-scrollbar -mx-4 flex snap-x snap-mandatory scroll-row overscroll-x-contain sm:mx-0 sm:rounded-2xl sm:border-2 sm:border-ink"
+        className="no-scrollbar -mx-4 flex snap-x snap-mandatory scroll-row overscroll-x-contain sm:mx-0 sm:rounded-lg sm:border sm:border-line"
       >
         {slides.map(([name, render], i) => <li key={name} aria-hidden={i !== at} className="aspect-square w-full shrink-0 snap-center lg:aspect-[1/1.02]">{render(true)}</li>)}
       </ul>
       {onTry && (
         <div className="pointer-events-none relative z-10 -mt-14 flex h-14 items-start justify-center">
-          <button type="button" onClick={onTry} className="btn-pop pointer-events-auto inline-flex items-center gap-2 whitespace-nowrap rounded-full border-2 border-ink bg-white px-4 py-2 text-sm font-bold transition-[transform,box-shadow]">
+          <button type="button" onClick={onTry} className="btn-pop pointer-events-auto inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-line bg-white px-4 py-2 text-sm font-bold transition-[transform,box-shadow]">
             <ImagePlus size={16} aria-hidden="true" /> Tap to try your photo
           </button>
         </div>
@@ -83,7 +83,7 @@ export default function Gallery({ product, size, onTry }) {
         {slides.map(([name, render], i) => (
           <li key={name} className="shrink-0">
             <button type="button" onClick={() => show(i)} aria-pressed={i === at} className="group block text-center">
-              <span className={`block h-20 w-20 overflow-hidden rounded-xl border-2 transition duration-200 ${i === at ? 'border-ink shadow-hard-sm' : 'border-line group-hover:border-ink/40'}`}>{render(false)}</span>
+              <span className={`block h-20 w-20 overflow-hidden rounded-lg border transition duration-200 ${i === at ? 'border-ink' : 'border-line group-hover:border-ink/40'}`}>{render(false)}</span>
               <span className={`mt-1.5 block text-xs ${i === at ? 'font-bold' : 'text-ink-soft'}`}>{name}</span>
             </button>
           </li>

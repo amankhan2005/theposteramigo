@@ -71,9 +71,9 @@ export function NavMenu({ label, id, active, wide = false, children }) {
         {label} <ChevronDown size={16} aria-hidden="true" className={`transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (wide ? (
-        <div id={id} className="absolute inset-x-0 top-full animate-fade whitespace-normal border-y-2 border-ink bg-white">{children}</div>
+        <div id={id} className="absolute inset-x-0 top-full animate-fade whitespace-normal border-y border-line bg-white shadow-lift">{children}</div>
       ) : (
-        <div id={id} className="absolute left-1/2 top-full z-10 mt-2 w-64 -translate-x-1/2 animate-fade whitespace-normal rounded-2xl border-2 border-ink bg-white p-2 shadow-hard">{children}</div>
+        <div id={id} className="absolute left-1/2 top-full z-10 mt-2 w-64 -translate-x-1/2 animate-fade whitespace-normal rounded-xl border border-line bg-white p-2">{children}</div>
       ))}
     </div>
   );
@@ -122,7 +122,7 @@ export function ListMenu({ label, id, links, active }) {
       <ul>
         {links.map(([to, name, text]) => (
           <li key={to}>
-            <Link to={to} className="block rounded-xl px-3 py-2.5 hover:bg-brand">
+            <Link to={to} className="block rounded-lg px-3 py-2.5 hover:bg-surface">
               <span className="block font-bold">{name}</span>
               {text && <span className="block text-sm text-ink-soft">{text}</span>}
             </Link>

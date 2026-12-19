@@ -22,7 +22,7 @@ export default function SizePicker({ options, value, onChange, badges = {} }) {
       {options.map((o) => {
         const on = o.size === value;
         return (
-          <label key={o.size} className={`pressable focus-ring-within relative flex cursor-pointer flex-col rounded-xl border-2 px-3 py-2.5 leading-tight transition ${on ? 'border-ink bg-ink text-white shadow-hard-sm' : 'border-line bg-white hover:border-ink/60'}`}>
+          <label key={o.size} className={`pressable focus-ring-within relative flex cursor-pointer flex-col rounded-xl border px-3 py-2.5 leading-tight transition ${on ? 'border-ink bg-ink text-white' : 'border-line bg-white hover:border-ink/60'}`}>
             <input type="radio" name="product-size" value={o.size} checked={on} onChange={() => onChange(o.size)} className="sr-only" />
             <span className="text-lg font-bold">{sizeName(o.size)}</span>
             <span className={`mt-0.5 text-sm ${on ? 'text-white/75' : 'text-ink-soft'}`}>{sizeInches(o.size)}</span>
@@ -30,7 +30,7 @@ export default function SizePicker({ options, value, onChange, badges = {} }) {
               {rupees(o.price)}
               {o.compareAt > o.price && <s className={`text-sm font-normal ${on ? 'text-white/60' : 'text-ink-soft'}`}>{rupees(o.compareAt)}</s>}
             </span>
-            {badges[o.size] && <span className="absolute -top-2.5 right-2 rounded-full border-2 border-ink bg-brand px-2 text-[11px] font-bold uppercase text-ink">{badges[o.size]}</span>}
+            {badges[o.size] && <span className="absolute -top-2.5 right-2 rounded-full bg-brand px-2 text-[11px] font-bold uppercase text-ink">{badges[o.size]}</span>}
           </label>
         );
       })}

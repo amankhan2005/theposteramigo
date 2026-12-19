@@ -19,7 +19,7 @@ export default function WallCollections() {
     return (
       <Reveal as="li" order={i % 3} key={wall.key}>
         <Link to={`/build-your-wall?wall=${wall.key}`} className="box box-press group block overflow-hidden">
-          <WallThumb wall={wall} className="w-full border-b-2 border-ink" />
+          <WallThumb wall={wall} className="w-full border-b border-line" />
           <span className="flex items-end justify-between gap-3 p-4">
             <span className="min-w-0">
               <span className="display block truncate text-2xl">{wall.name}</span>
@@ -30,7 +30,7 @@ export default function WallCollections() {
               <span className="display text-2xl tabular-nums">{price ? rupees(price) : 'Soon'}</span>
             </span>
           </span>
-          <span className="flex items-center justify-between border-t-2 border-ink bg-brand px-4 py-2.5 text-sm font-bold">Fill this wall <ArrowRight size={16} className="nudge-tile" aria-hidden="true" /></span>
+          <span className="flex items-center justify-between border-t border-line bg-white px-4 py-3 text-sm font-bold">Fill this wall <ArrowRight size={16} className="nudge-tile" aria-hidden="true" /></span>
         </Link>
       </Reveal>
     );
@@ -47,7 +47,7 @@ export default function WallCollections() {
     >
       <div className="wrap">
         {error && <p className="box p-6">The walls could not be loaded. Refresh the page to try again.</p>}
-        {!data && !error && <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }, (_, i) => <li key={i} className="skeleton aspect-[1.1] !rounded-2xl" />)}</ul>}
+        {!data && !error && <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }, (_, i) => <li key={i} className="skeleton aspect-[1.1] !rounded-xl" />)}</ul>}
         {rooms.length > 0 && (
           <section aria-labelledby="rooms">
             <h2 id="rooms" className="eyebrow">In a room</h2>

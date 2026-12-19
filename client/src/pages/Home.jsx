@@ -88,7 +88,7 @@ function Collections() {
     <section className="wrap section">
       <SectionHead eyebrow="Find your fandom" title="Shop by collection" to="/shop" linkText="All posters" />
       <ul className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-12 lg:gap-6">
-        {!shopReady && Array.from({ length: 6 }, (_, i) => <li key={i} className="skeleton h-56 !rounded-2xl sm:h-80 lg:col-span-4" />)}
+        {!shopReady && Array.from({ length: 6 }, (_, i) => <li key={i} className="skeleton h-56 !rounded-xl sm:h-80 lg:col-span-4" />)}
         {collections.map((c, i) => (
           <Reveal as="li" order={i % 4} key={c.slug} className={`${SPAN[spans[i]] || 'lg:col-span-3'} ${collections.length % 2 && i === 0 ? 'max-lg:col-span-2' : ''}`}><CollectionTile collection={c} /></Reveal>
         ))}
@@ -197,7 +197,7 @@ function SplitPosters() {
       {error ? <ErrorState error={error} onRetry={reload} /> : (
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
           {(data?.products || Array.from({ length: 3 }, () => null)).map((p, i) => (
-            <li key={p?._id || i}>{p ? <ProductCard product={p} wide /> : <div className="aspect-[16/11] animate-pulse rounded-2xl bg-line" />}</li>
+            <li key={p?._id || i}>{p ? <ProductCard product={p} wide /> : <div className="aspect-[16/11] animate-pulse rounded-xl bg-line" />}</li>
           ))}
         </ul>
       )}
