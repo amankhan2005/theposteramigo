@@ -62,7 +62,7 @@ export default function CreatorDetail({ onChange }) {
               <Fact name="Profile"><ProfileLink href={a.profile} /></Fact>
               <Fact name="Other platforms">{a.others.length > 0 && <ul className="space-y-2">{a.others.map((o, i) => <li key={i}>{o.platform}, {o.followers}<br /><ProfileLink href={o.profile} /></li>)}</ul>}</Fact>
               <Fact name="Average views">{a.averageViews}</Fact>
-              <Fact name="Content">{a.contentTypes.join(', ')}</Fact>
+              <Fact name="Content">{(a.contentTypes ?? []).join(', ')}</Fact>
               <Fact name="Ideas">{a.idea && <span className="whitespace-pre-wrap font-normal">{a.idea}</span>}</Fact>
               <Fact name="City">{a.city}</Fact>
               <Fact name="WhatsApp"><span className="select-all">+91 {a.phone}</span></Fact>
@@ -78,7 +78,7 @@ export default function CreatorDetail({ onChange }) {
               <button className="btn-dark btn-sm mt-2.5" disabled={busy || !note.trim()}>Add note</button>
             </form>
             <ul className="mt-4 space-y-3">
-              {[...a.notes].reverse().map((n) => <li key={n._id} className="rounded-lg bg-surface p-3"><p className="whitespace-pre-wrap break-words">{n.text}</p><p className="mt-1 text-sm text-ink-soft">{n.by}, {formatDateTime(n.at)}</p></li>)}
+              {[...(a.notes ?? [])].reverse().map((n) => <li key={n._id} className="rounded-lg bg-surface p-3"><p className="whitespace-pre-wrap break-words">{n.text}</p><p className="mt-1 text-sm text-ink-soft">{n.by}, {formatDateTime(n.at)}</p></li>)}
             </ul>
           </section>
         </div>

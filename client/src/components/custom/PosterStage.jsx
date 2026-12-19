@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { m, useReducedMotion } from 'framer-motion';
 import { Frame, Maximize, Printer, RotateCcw, RotateCw, Ruler, ZoomIn, ZoomOut } from 'lucide-react';
 import { printSize, SIZES } from '../../config/mockup';
@@ -8,10 +8,10 @@ import { MAX_ZOOM } from '../../utils/crop';
 import { BASE, EASE } from '../../utils/motion';
 import CropPicture from '../CropPicture';
 import FramedPoster from '../room/FramedPoster';
-import TrueSizePoster from '../room/TrueSizePoster';
+import TrueSizePoster, { TRUE_SIZE_CAPTION } from '../room/TrueSizePoster';
 import { usePhotoPoster } from './usePhotoPoster';
 
-const TABS = [['room', 'In a frame', Frame], ['print', 'Print', Printer], ['size', 'True size', Ruler], ['close', 'Close-up', Maximize]];
+const TABS = [['room', 'Style preview', Frame], ['print', 'Print', Printer], ['size', 'True size', Ruler], ['close', 'Close-up', Maximize]];
 
 /** The photo, as cropped, in the black frame of the living room photo. It shows there the moment it is chosen. */
 function InFrame() {
@@ -77,7 +77,12 @@ export default function PosterStage({ tabs: wanted = ['room', 'print', 'size', '
   const [tab, setTab] = useState(first);
   const still = useReducedMotion();
   useEffect(() => setTab(first), [photo.url]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (!tabs.includes(tab)) setTab(first); }, [size]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A new size shows on the true-size wall: the frame in the room photo cannot change size
+  const sized = useRef(size);
+  useEffect(() => {
+    if (sized.current !== size) setTab(tabs.includes('size') ? 'size' : tabs.includes(tab) ? tab : first);
+    sized.current = size;
+  }, [size]); // eslint-disable-line react-hooks/exhaustive-deps
   const untouched = view.zoom === 1 && view.cx === 0.5 && view.cy === 0.5 && !view.rotate;
   return (
     <div>
@@ -96,7 +101,8 @@ export default function PosterStage({ tabs: wanted = ['room', 'print', 'size', '
         </m.div>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <p className={`mt-2 min-h-[1rem] text-center text-xs leading-4 ${dark ? 'text-mist' : 'text-ink-soft'}`}>{tab === 'size' ? TRUE_SIZE_CAPTION : ''}</p>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className={`flex rounded-full p-1 ${dark ? 'bg-white/10' : 'bg-surface'}`} role="group" aria-label="Preview">
           {TABS.filter(([id]) => tabs.includes(id)).map(([id, label, Icon]) => (
             <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)} className={`pressable flex min-h-[2.5rem] items-center gap-2 whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-colors ${tab === id ? 'bg-brand text-ink' : dark ? 'text-mist hover:text-white' : 'text-ink-soft hover:text-ink'}`}>

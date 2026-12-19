@@ -6,14 +6,14 @@ import { imageUrl } from '../../utils/image';
 import FadeImage from '../FadeImage';
 import Poster from '../Poster';
 import FramedPoster from '../room/FramedPoster';
-import TrueSizePoster from '../room/TrueSizePoster';
+import TrueSizePoster, { TRUE_SIZE_CAPTION } from '../room/TrueSizePoster';
 import SizeComparison from './SizeComparison';
 
 /**
  * The poster big in a frame in a living room (first, for single posters), then at its real size above a desk (with
  * the tape measure), flat, up close, as a pocket poster, next to the other sizes, then any extra photos. A split set
  * starts at its real size, three panels side by side. Swipe on phones, small pictures on computers.
- * Choosing a size shows the real size, where the camera zooms to it. onTry opens the photo picker.
+ * Choosing a size switches to the real size, where only the poster grows or shrinks; the room stays put. onTry opens the photo picker.
  */
 export default function Gallery({ product, size, onTry }) {
   const { title, images, options } = product;
@@ -33,12 +33,12 @@ export default function Gallery({ product, size, onTry }) {
 
   const real = size === 'set' ? product.setSize || 'a4' : size; // a set shows one of its posters
   const slides = [
-    ...(split ? [] : [['In a frame', (big) => (
+    ...(split ? [] : [['Style preview', (big) => (
       <FramedPoster src={main} look={big ? 'gallery' : 'card'} eager={big} alt={big ? `${title}, framed on a living room wall` : ''} sizes={big ? '(min-width: 1024px) 420px, 70vw' : '60px'} className="h-full w-full" />
     )]]),
     ['True size', (big) => (
       <TrueSizePoster src={main} size={real} tape={big} eager={big && split} small={!big} alt={big ? `${title}, at its real size on a wall above a desk` : ''} sizes={big ? '(min-width: 1024px) 480px, 70vw' : '40px'} className="h-full w-full" />
-    )],
+    ), true],
     ['Poster', (big) => (
       <div className="flex h-full w-full items-center justify-center bg-surface"><Poster src={main} size={real} alt={big ? `${title}, flat` : ''} sizes={big ? '(min-width: 1024px) 480px, 70vw' : '80px'} gap="2%" className={split ? '!w-[90%]' : '!w-[64%]'} /></div>
     )],
@@ -47,7 +47,7 @@ export default function Gallery({ product, size, onTry }) {
     )],
     ...(sizes.includes(POCKET) ? [['Pocket', (big) => (
       <TrueSizePoster src={main} size={POCKET} tape={big} small={!big} alt={big ? `${title}, as a pocket poster, at its real size` : ''} sizes={big ? '300px' : '24px'} className="h-full w-full" />
-    )]] : []),
+    ), true]] : []),
     ...(sizes.filter((x) => x !== 'set').length > 1 ? [['Sizes', (big) => <SizeComparison src={main} sizes={sizes} value={size} label={big} />]] : []),
     ...images.slice(1).map((image, i) => [`Photo ${i + 2}`, (big) => (
       <img src={imageUrl(image.url, big ? 1200 : 200)} alt={big ? `${title}, photo ${i + 2}` : ''} loading="lazy" className={`h-full w-full ${big ? 'object-contain' : 'object-cover'}`} />
@@ -72,6 +72,8 @@ export default function Gallery({ product, size, onTry }) {
           </button>
         </div>
       )}
+      {/* Under the picture, with its line always kept, so nothing moves when the picture changes */}
+      <p className="mt-2 min-h-[1rem] text-center text-xs leading-4 text-ink-soft">{slides[at]?.[2] ? TRUE_SIZE_CAPTION : ''}</p>
       <div className="mt-1 flex justify-center lg:hidden" role="group" aria-label="Choose a picture">
         {slides.map(([name], i) => (
           <button key={name} type="button" onClick={() => show(i)} aria-label={name} aria-pressed={i === at} className="flex h-9 w-8 items-center justify-center">

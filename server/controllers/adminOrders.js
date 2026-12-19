@@ -10,6 +10,7 @@ import { ApiError } from '../utils/ApiError.js';
 import { sendOrderEmail, buildOrderEmail, retryEmail } from '../utils/emailService.js';
 import { ensureInvoice, invoiceFileName, invoiceFor, invoicePdf, reissueInvoice } from '../utils/invoice.js';
 import { labelsPdf } from '../utils/labels.js';
+import { normalizeOrder } from '../utils/orderShape.js';
 import { DAY, istDay, monthStartIST } from '../utils/dates.js';
 import { escapeRegex, newOrderNumber, startOfTodayIST } from '../utils/misc.js';
 import { monthMoney } from './finance.js';
@@ -72,7 +73,7 @@ export async function listOrders(req, res) {
     Order.aggregate([{ $match: orderFilter({ ...q, status: undefined }) }, { $group: { _id: '$orderStatus', n: { $sum: 1 } } }]),
   ]);
   res.json({
-    orders: orders.map((o) => ({ ...o, due: Math.max(0, o.total - (o.amountPaid || 0)) })),
+    orders: orders.map(normalizeOrder).map((o) => ({ ...o, due: Math.max(0, o.total - o.amountPaid) })),
     total, page: q.page, pages: Math.ceil(total / q.limit),
     counts: Object.fromEntries(counts.map((c) => [c._id, c.n])),
   });
@@ -89,7 +90,7 @@ const withPrintFiles = (order) => ({
 });
 
 async function orderView(id) {
-  const order = found(await Order.findById(id).lean());
+  const order = normalizeOrder(found(await Order.findById(id).lean()));
   const [emails, invoices] = await Promise.all([
     EmailLog.find({ order: order._id }).sort({ createdAt: -1 }).lean(),
     Invoice.find({ order: order._id }).select('number version createdAt').sort({ version: -1 }).lean(),
@@ -338,7 +339,7 @@ export async function labels(req, res) {
   const { ids, format, slip } = req.valid.query;
   const orders = await chosen(ids);
   if (!orders.length) throw new ApiError(400, 'Choose at least one order.');
-  pdf(res, `Labels ${format} ${new Date().toISOString().slice(0, 10)}.pdf`, await labelsPdf(orders, await Settings.get(), { format, slip }), false);
+  pdf(res, `Labels ${format} ${new Date().toISOString().slice(0, 10)}.pdf`, await labelsPdf(orders.map(normalizeOrder), await Settings.get(), { format, slip }), false);
 }
 
 // ---------- Many orders at once
@@ -433,5 +434,5 @@ export async function dashboard(_req, res) {
     Order.find(CONFIRMED).sort({ createdAt: -1 }).limit(8).select(LIST_FIELDS).lean(),
     Order.countDocuments({ $and: [CONFIRMED, { createdAt: { $gte: today } }] }),
   ]);
-  res.json({ newOrders, toShip, unpaid, unpaidAmount: unpaidAmount[0]?.due || 0, emailProblems, month: money, ordersToday: today_, recent: recent.map((o) => ({ ...o, due: Math.max(0, o.total - (o.amountPaid || 0)) })) });
+  res.json({ newOrders, toShip, unpaid, unpaidAmount: unpaidAmount[0]?.due || 0, emailProblems, month: money, ordersToday: today_, recent: recent.map(normalizeOrder).map((o) => ({ ...o, due: Math.max(0, o.total - o.amountPaid) })) });
 }

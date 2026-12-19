@@ -75,6 +75,11 @@ export function AuthProvider({ children }) {
       adminLogin: (body) => signIn('/auth/admin/login', body),
       register: (body) => signIn('/auth/register', body),
       google: (credential) => signIn('/auth/google', { credential }),
+      /** Change (or set) the password. This browser stays logged in; every other session of the account ends. */
+      changePassword: async (path, body) => {
+        await api.post(path, body);
+        setUser((u) => u && { ...u, hasPassword: true });
+      },
       updateProfile: async (body) => {
         const d = await api.put('/auth/me', body);
         setUser(d.user);

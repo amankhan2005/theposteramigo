@@ -36,6 +36,8 @@ router.post('/auth/google', authLimiter, validate({ body: s.google }), auth.goog
 router.post('/auth/logout', auth.logout);
 router.get('/auth/me', auth.me);
 router.put('/auth/me', requireUser, validate({ body: s.updateMe }), auth.updateMe);
+// Change (or, for a Google account, set) the password. Limited like a login, since it checks the current password.
+router.post('/auth/password', authLimiter, requireUser, validate({ body: s.changePassword }), auth.changePassword);
 
 router.get('/settings', catalogue.publicSettings);
 router.get('/pages/:slug', validate({ params: s.slug }), catalogue.getPage);

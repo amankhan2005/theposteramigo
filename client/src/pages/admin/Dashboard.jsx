@@ -40,7 +40,7 @@ export default function Dashboard() {
       </div>
       <p className="mt-2 text-sm text-ink-soft">Revenue is money received this month (payments minus refunds), plus revenue you added in Finance.</p>
       <div className="mb-3 mt-9 flex items-baseline justify-between"><h2 className="text-xl">Latest orders</h2><Link to={`${ADMIN}/orders`} className="link">All orders</Link></div>
-      {data.recent.length ? <OrderRows orders={data.recent} /> : <p className="card p-5 text-ink-soft">No orders yet. They will show up here.</p>}
+      {data.recent?.length ? <OrderRows orders={data.recent} /> : <p className="card p-5 text-ink-soft">No orders yet. They will show up here.</p>}
     </>
   );
 }

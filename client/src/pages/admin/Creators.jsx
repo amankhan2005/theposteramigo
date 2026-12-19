@@ -63,7 +63,7 @@ export default function Creators() {
                   <td className="px-4 py-3">{a.platform}</td>
                   <td className="whitespace-nowrap px-4 py-3 tabular-nums">{a.followers}</td>
                   <td className="px-4 py-3">{a.city}</td>
-                  <td className="px-4 py-3 text-ink-soft">{a.contentTypes.slice(0, 3).join(', ')}{a.contentTypes.length > 3 && ` +${a.contentTypes.length - 3}`}</td>
+                  <td className="px-4 py-3 text-ink-soft">{(a.contentTypes ?? []).slice(0, 3).join(', ')}{(a.contentTypes?.length ?? 0) > 3 && ` +${(a.contentTypes?.length ?? 0) - 3}`}</td>
                   <td className="px-4 py-3"><CreatorBadge status={a.status} /></td>
                 </tr>
               ))}

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef } from 'react';
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
-import { ExternalLink, Lock } from 'lucide-react';
+import { ExternalLink, Lock, UserRound } from 'lucide-react';
 import Logo from '../../components/Logo';
 import { ScrollToTop } from '../../components/Layout';
 import Seo from '../../components/Seo';
@@ -25,6 +25,7 @@ import Products from './Products';
 import Reviews from './Reviews';
 import Samples from './Samples';
 import Settings from './Settings';
+import Account from './Account';
 
 // The order form and the money pages are the largest, so they load when opened
 const OrderForm = lazy(() => import('./OrderForm'));
@@ -39,7 +40,7 @@ const PrintQueue = lazy(() => import('./PrintQueue'));
 const NAV = [
   ['', 'Dashboard'], ['orders', 'Orders'], ['orders/new', 'New order'], ['print-queue', 'Print queue'], ['finance', 'Finance'], ['products', 'Products'], ['imports', 'Review imports'],
   ['collections', 'Collections'], ['categories', 'Categories'], ['polaroid-samples', 'Polaroid samples'], ['home', 'Home layout'], ['mockups', 'Mockups'], ['wall-layouts', 'Wall layouts'], ['creators', 'Creator applications'],
-  ['reviews', 'Reviews'], ['faq', 'FAQ'], ['pages', 'Pages'], ['emails', 'Emails'], ['activity', 'Activity log'], ['settings', 'Settings'],
+  ['reviews', 'Reviews'], ['faq', 'FAQ'], ['pages', 'Pages'], ['emails', 'Emails'], ['activity', 'Activity log'], ['settings', 'Settings'], ['account', 'Account'],
 ];
 
 export default function Admin() {
@@ -78,10 +79,11 @@ export default function Admin() {
           <Link to={adminPath()}><Logo variant="light" className="h-11 lg:h-[4.5rem]" /></Link>
           <div className="flex gap-4 text-sm lg:absolute lg:bottom-6 lg:flex-col lg:gap-3">
             <a href={SHOP_URL || '/'} target={ADMIN_HOST ? '_blank' : undefined} rel="noreferrer" className="inline-flex items-center gap-1.5 font-medium hover:underline">View shop <ExternalLink size={16} aria-hidden="true" /></a>
+            <Link to={adminPath('account')} className="inline-flex items-center gap-1.5 font-medium hover:underline" title={user.email}><UserRound size={16} aria-hidden="true" /> <span className="sr-only sm:not-sr-only">Account</span></Link>
             <button className="text-left font-medium text-mist hover:text-white" onClick={logout}>Log out</button>
           </div>
         </div>
-        <nav ref={nav} aria-label="Admin" className="no-scrollbar relative mt-2 flex gap-1 overflow-x-auto px-3 pb-2 lg:mt-6 lg:max-h-[calc(100vh-14rem)] lg:flex-col lg:gap-0.5 lg:overflow-y-auto">
+        <nav ref={nav} aria-label="Admin" className="no-scrollbar relative mt-2 flex gap-1 overflow-x-auto px-3 pb-2 lg:mt-6 lg:max-h-[calc(100vh-16.5rem)] lg:flex-col lg:gap-0.5 lg:overflow-y-auto">
           {NAV.filter(([to]) => settings.polaroidsEnabled || to !== 'polaroid-samples').map(([to, label]) => (
             <NavLink key={label} to={adminPath(to)} end={!to || to === 'orders' || to === 'reviews'} className={({ isActive }) => `flex shrink-0 items-center justify-between gap-2 rounded-lg px-3 py-2 font-medium transition ${isActive ? 'bg-brand text-ink' : 'hover:bg-white/10'}`}>
               {({ isActive }) => <>{label}{badgeFor(to) > 0 && <span className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs font-bold tabular-nums ${isActive ? 'bg-ink text-white' : 'bg-brand text-ink'}`} aria-label={`${badgeFor(to)} new`}>{badgeFor(to)}</span>}</>}
@@ -118,6 +120,7 @@ export default function Admin() {
               <Route path="print-queue" element={<PrintQueue />} />
               <Route path="settings" element={<Settings />} />
               <Route path="pages" element={<Pages />} />
+              <Route path="account" element={<Account />} />
               <Route path="*" element={<Navigate to={adminPath()} replace />} />
             </Routes>
           </Suspense>

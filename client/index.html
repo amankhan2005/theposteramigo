@@ -9,29 +9,26 @@
     <link rel="icon" type="image/svg+xml" href="/brand/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png" />
     <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
-    <!-- These two scripts stay above the stylesheets. A script waits for every stylesheet before it. -->
-    <!-- The banner is the largest picture on the site, so fetch it early, on the home page only. Keep the sizes in step with Hero.jsx. -->
+    <!-- These scripts stay above the stylesheets. A script waits for every stylesheet before it. -->
+    <!-- The banner is the largest picture on the site, so fetch it early: on the shop's home page only, never on the
+         admin site (admin.theposteramigo.shop, whose home is "/" too) or any other page. It must be exactly the file the
+         <picture> in Hero.jsx picks: keep the type, the widths and the sizes in step with it. -->
     <template id="hero-preload">
       <link rel="preload" as="image" type="image/avif" fetchpriority="high" href="/src/assets/hero/hero-main-1280.avif" imagesrcset="/src/assets/hero/hero-main-768.avif 768w, /src/assets/hero/hero-main-1280.avif 1280w, /src/assets/hero/hero-main-1672.avif 1672w" imagesizes="(min-width: 768px) 100vw, 180vw" />
     </template>
-    <!-- The living room frame the main picture of a product page sits in. Keep in step with FramedPoster.jsx -->
-    <template id="wall-preload"><link rel="preload" as="image" type="image/avif" fetchpriority="high" href="/src/assets/mockups/room-frame-576.avif" imagesrcset="/src/assets/mockups/room-frame-576.avif 576w, /src/assets/mockups/room-frame-1152.avif 1152w" imagesizes="(min-width: 1024px) 640px, 100vw" /></template>
     <script>
-      (function () {
-        var which = location.pathname === '/' ? 'hero-preload' : /^\/product\//.test(location.pathname) ? 'wall-preload' : '';
-        if (which) document.head.append(document.getElementById(which).content.cloneNode(true));
-      })();
+      if (location.pathname === '/' && location.hostname.indexOf('admin.') !== 0) document.head.append(document.getElementById('hero-preload').content.cloneNode(true));
     </script>
     <!-- Ask for the posters now, in parallel with the page code. Read by getPage in src/api/client.js. -->
     <script>
       (function () {
         var base = '%VITE_API_URL%'.replace(/^%.*%$/, '').replace(/\/$/, '') || '/api';
         var page = location.pathname.match(/^\/(?:(collections|category|product)\/([\w-]+)|(shop|new))?\/?$/);
-        if (!page || location.search) return;
+        if (!page || location.search || location.hostname.indexOf('admin.') === 0) return;
         var list = '/products?sort=' + (page[3] === 'new' ? 'newest' : 'featured') + '&limit=12';
         var path = page[1] === 'product' ? '/products/' + page[2] : page[1] ? list + (page[1] === 'category' ? '&category=' : '&collection=') + page[2] + '&page=1' : page[3] ? list + (page[3] === 'new' ? '&fresh=true' : '') + '&page=1' : '/home';
         var promise = fetch(base + path, { credentials: 'include' }).then(function (r) { return r.ok ? r.json() : Promise.reject(r); });
-        // Then fetch the first pictures too. The sizes must match ProductCard.jsx and Product.jsx, the widths src/utils/image.js.
+        // Then fetch the first pictures too. The sizes must match ProductCard.jsx and the first picture of Gallery.jsx, the widths src/utils/image.js.
         if (page[1] || page[3]) promise.then(function (data) {
           (data.product ? [data.product] : data.products.slice(0, 2)).forEach(function (p) {
             var url = p.images[0] && p.images[0].url;
@@ -41,7 +38,7 @@
             link.as = 'image';
             link.fetchPriority = 'high';
             if (url.indexOf('res.cloudinary.com') > 0) {
-              link.imageSizes = data.product ? '(min-width: 1024px) 240px, 34vw' : '(min-width: 1024px) 138px, (min-width: 768px) 14.3vw, 21.2vw';
+              link.imageSizes = !data.product ? '(min-width: 1024px) 300px, (min-width: 768px) 31vw, 46vw' : data.product.type === 'split' ? '(min-width: 1024px) 480px, 70vw' : '(min-width: 1024px) 420px, 70vw';
               link.imageSrcset = [160, 240, 320, 480, 640, 960, 1280].map(function (w) { return url.replace('/upload/', '/upload/f_auto,q_auto,c_limit,w_' + w + '/') + ' ' + w + 'w'; }).join(', ');
             } else link.href = url;
             document.head.append(link);

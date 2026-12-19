@@ -52,6 +52,29 @@ export class ErrorBoundary extends Component {
   }
 }
 
+/** Around one part of a page: if it breaks, only that part says so and the rest of the page still works. */
+export class PartBoundary extends Component {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch(error) {
+    console.error(error);
+  }
+
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <section className={`card p-5 text-sm text-ink-soft ${this.props.className || ''}`} role="alert">
+        <p className="font-semibold text-ink">This part couldn&apos;t load{this.props.name ? `: ${this.props.name}` : ''}.</p>
+        <p className="mt-1">The rest of the page still works. Reload to try again.</p>
+      </section>
+    );
+  }
+}
+
 export const BackLink = ({ to, children }) => (
   <Link to={to} className="group inline-flex items-center gap-1.5 text-sm font-medium text-ink-soft hover:text-ink"><ArrowLeft size={16} className="nudge-back" aria-hidden="true" /> {children}</Link>
 );

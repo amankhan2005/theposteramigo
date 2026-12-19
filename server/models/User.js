@@ -22,6 +22,9 @@ const userSchema = new mongoose.Schema(
     // Google's permanent ID for the person ("sub"). Set when they first continue with Google.
     googleId: { type: String, unique: true, sparse: true, select: false },
     role: { type: String, enum: ['user', 'admin'], default: 'user' },
+    // Goes up by one when the password changes: every session made before then stops working (see middleware/auth.js)
+    tokenVersion: { type: Number, default: 0 },
+    passwordChangedAt: Date,
     addresses: [new mongoose.Schema(addressFields)],
   },
   { timestamps: true }

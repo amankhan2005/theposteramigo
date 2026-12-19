@@ -17,7 +17,7 @@ export default function PrintQueue() {
   const { data, error, reload } = useFetch('/admin/print-queue');
   if (error) return <ErrorState error={error} onRetry={reload} />;
   if (!data) return <Spinner />;
-  const pocket = data.groups.find((g) => g.size === 'pocket');
+  const pocket = (data.groups ?? []).find((g) => g.size === 'pocket');
   return (
     <>
       <Title action={pocket && (
@@ -27,11 +27,11 @@ export default function PrintQueue() {
         </div>
       )}>Print queue</Title>
       <p className="mb-6 text-ink-soft">{data.orders ? `${data.orders} order${data.orders === 1 ? '' : 's'} waiting to be printed.` : 'Nothing is waiting to be printed.'}</p>
-      {data.groups.map((g) => (
+      {(data.groups ?? []).map((g) => (
         <section key={g.size} className="mb-8" aria-labelledby={`group-${g.size}`}>
           <h2 id={`group-${g.size}`} className="mb-3 flex items-baseline gap-3 text-xl">{g.name} <span className="text-base font-normal text-ink-soft">{g.count} print{g.count === 1 ? '' : 's'}{g.size === 'pocket' && ` · ${Math.ceil(g.count / 4)} A4 sheet${Math.ceil(g.count / 4) === 1 ? '' : 's'}`}</span></h2>
           <ul className="card divide-y divide-line">
-            {g.lines.map((l, i) => (
+            {(g.lines ?? []).map((l, i) => (
               <li key={`${l.orderId}-${l.line}-${i}`} className="flex items-center gap-3 p-3 text-sm">
                 {(l.photo || l.image) && <img src={imageUrl(l.photo || l.image, 120)} alt="" className="h-12 w-9 rounded object-cover" />}
                 <div className="min-w-0 flex-1">

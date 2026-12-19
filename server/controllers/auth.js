@@ -1,7 +1,9 @@
 import User from '../models/User.js';
 import { clearAuthCookie, isAdminSession, setAuthCookie } from '../middleware/auth.js';
 import { ApiError } from '../utils/ApiError.js';
+import { env } from '../config/env.js';
 import { verifyGoogleCredential } from '../utils/google.js';
+import { emailPage, paragraph, sendMail } from '../utils/mail.js';
 
 const USES_GOOGLE = 'This account uses Google. Please use Continue with Google.';
 
@@ -80,7 +82,57 @@ export function logout(_req, res) {
 
 // Returns null for guests (not a 401), because every page load asks.
 // adminSession: this session may use the admin panel (an admin, logged in with a password, active in the last 12 hours).
-export const me = (req, res) => res.json({ user: req.user ? { ...req.user.toPublic(), adminSession: isAdminSession(req) } : null });
+// hasPassword: My account offers "Change password"; without one (a Google account) it offers "Set a password".
+export async function me(req, res) {
+  if (!req.user) return res.json({ user: null });
+  const hasPassword = Boolean(await User.exists({ _id: req.user._id, password: { $type: 'string' } }));
+  res.json({ user: { ...req.user.toPublic(), hasPassword, adminSession: isAdminSession(req) } });
+}
+
+/** A Google account may set its first password only this soon after signing in with Google. */
+const FRESH_GOOGLE_SECONDS = 10 * 60;
+
+/**
+ * Change the password (the current one is needed), or set the first one for a Google account (a Google sign-in in
+ * the last 10 minutes is needed instead). Every other session of the account ends: tokenVersion goes up, and this
+ * browser gets a new cookie with the same login method, so a Google session never turns into an admin session.
+ * The account's email gets a short notice.
+ */
+export async function changePassword(req, res) {
+  const { currentPassword, newPassword } = req.valid.body;
+  const user = await User.findById(req.user._id).select('+password');
+  const first = !user.password;
+  if (first) {
+    const fresh = req.auth?.method === 'google' && Math.floor(Date.now() / 1000) - (req.auth.at || 0) <= FRESH_GOOGLE_SECONDS;
+    if (!fresh) throw new ApiError(403, 'For your safety, sign in with Google again, then set your password within 10 minutes.', { code: 'fresh_google' });
+  } else if (!currentPassword || !(await user.checkPassword(currentPassword))) {
+    throw new ApiError(400, 'Your current password is wrong', { fields: { currentPassword: 'This is not your current password' } });
+  }
+  if (!first && (await user.checkPassword(newPassword))) throw new ApiError(400, 'Choose a password you have not used here', { fields: { newPassword: 'This is your current password' } });
+  user.password = newPassword; // hashed with bcrypt when saved (models/User.js)
+  user.tokenVersion = (user.tokenVersion || 0) + 1;
+  user.passwordChangedAt = new Date();
+  await user.save();
+  setAuthCookie(res, user, req.auth?.method || 'password', { act: req.auth?.act, at: req.auth?.at });
+  sendMail(passwordNotice(user, first, req.user.role === 'admin')); // never throws, never holds up the answer
+  res.json({ ok: true, user: { ...user.toPublic(), hasPassword: true } });
+}
+
+function passwordNotice(user, first, admin) {
+  const what = first ? 'A password was set' : 'Your password was changed';
+  const when = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
+  const lines = [
+    `${what} for your Poster Amigo ${admin ? 'admin ' : ''}account (${user.email}) on ${when} India time.`,
+    'Every other device that was logged in has been logged out.',
+    `If this was not you, contact us right away${admin ? ' and reset the admin password with "npm run admin" in the server folder' : ' by replying to this email'}.`,
+  ];
+  return {
+    to: user.email,
+    subject: `${what}`,
+    html: emailPage({ title: what, preview: lines[0], body: lines.map((l) => paragraph(l.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`))).join(''), instagram: false }),
+    text: `${lines.join('\n\n')}\n\n${admin ? env.adminUrl : env.siteUrl}`,
+  };
+}
 
 export async function updateMe(req, res) {
   req.user.set(req.valid.body);

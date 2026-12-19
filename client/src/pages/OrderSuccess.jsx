@@ -88,7 +88,7 @@ export default function OrderSuccess() {
         <Fact icon={MapPin} title="Delivering to">{a.name}<br />{[a.address, a.landmark].filter(Boolean).join(', ')}<br />{a.city}, {a.state} {a.pincode}</Fact>
         <Fact icon={CreditCard} title="Payment">{paymentLabel(order)}</Fact>
       </Reveal>
-      <Reveal className="card mt-4 p-5 sm:p-6"><h2 className="mb-4 text-lg">{order.items.some((i) => i.size === PACK) ? 'Your prints' : 'Your posters'}</h2><OrderItems order={order} /></Reveal>
+      <Reveal className="card mt-4 p-5 sm:p-6"><h2 className="mb-4 text-lg">{order.items?.some((i) => i.size === PACK) ? 'Your prints' : 'Your posters'}</h2><OrderItems order={order} /></Reveal>
     </div>
   );
 }

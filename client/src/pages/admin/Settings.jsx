@@ -30,10 +30,10 @@ export default function Settings() {
   if (!form) return <Spinner />;
 
   const set = (changes) => setForm((f) => ({ ...f, ...changes }));
-  const setOffer = (i, changes) => set({ offers: form.offers.map((o, n) => (n === i ? { ...o, ...changes } : changes.bestValue && o.kind === form.offers[i].kind ? { ...o, bestValue: false } : o)) });
+  const setOffer = (i, changes) => set({ offers: (form.offers ?? []).map((o, n) => (n === i ? { ...o, ...changes } : changes.bestValue && o.kind === form.offers[i].kind ? { ...o, bestValue: false } : o)) });
   /** Swap with the next or previous offer of the same kind. */
   const moveOffer = (i, way) => {
-    const offers = [...form.offers];
+    const offers = [...(form.offers ?? [])];
     let to = i + way;
     while (offers[to] && offers[to].kind !== offers[i].kind) to += way;
     if (!offers[to]) return;
@@ -96,7 +96,7 @@ export default function Settings() {
             <h2 className="text-xl">{title}</h2>
             <p className="mb-4 mt-1 text-ink-soft">{note}</p>
             <ul className="space-y-3">
-              {form.offers.map((o, i) => o.kind === kind && (
+              {(form.offers ?? []).map((o, i) => o.kind === kind && (
                 <li key={i} className="card p-4">
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-[5rem_5rem_1fr]">
                     <Field label="Buy" {...number} min={1} value={o.buy} onChange={(e) => setOffer(i, { buy: e.target.value })} />
@@ -109,13 +109,13 @@ export default function Settings() {
                     <span className="ml-auto flex">
                       <button type="button" className="icon-btn" aria-label="Show this offer earlier" onClick={() => moveOffer(i, -1)}><ArrowUp size={20} /></button>
                       <button type="button" className="icon-btn" aria-label="Show this offer later" onClick={() => moveOffer(i, 1)}><ArrowDown size={20} /></button>
-                      <button type="button" className="icon-btn text-error" aria-label={`Remove ${o.label || 'this offer'}`} onClick={() => set({ offers: form.offers.filter((_, n) => n !== i) })}><Trash2 size={20} /></button>
+                      <button type="button" className="icon-btn text-error" aria-label={`Remove ${o.label || 'this offer'}`} onClick={() => set({ offers: (form.offers ?? []).filter((_, n) => n !== i) })}><Trash2 size={20} /></button>
                     </span>
                   </div>
                 </li>
               ))}
             </ul>
-            <button type="button" className="btn-outline btn-sm mt-3" onClick={() => set({ offers: [...form.offers, { kind, buy: 2, free: 1, label: '', bestValue: false, isActive: true }] })}>Add an offer</button>
+            <button type="button" className="btn-outline btn-sm mt-3" onClick={() => set({ offers: [...(form.offers ?? []), { kind, buy: 2, free: 1, label: '', bestValue: false, isActive: true }] })}>Add an offer</button>
           </section>
         ))}
         <section>

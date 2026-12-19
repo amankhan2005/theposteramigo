@@ -78,7 +78,7 @@ function ReelForm({ reel, onSave, onCancel }) {
   const save = (e) => {
     e.preventDefault();
     if (form.isActive && !form.permission) return toast.error('Tick the permission box before you show this reel');
-    onSave({ ...form, products: form.products.map((p) => p._id) });
+    onSave({ ...form, products: (form.products ?? []).map((p) => p._id) });
   };
   return (
     <form onSubmit={save} className="grid gap-3 sm:grid-cols-3">

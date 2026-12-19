@@ -54,7 +54,7 @@ export default function OrderForm() {
     if (!o || loaded.current) return;
     loaded.current = true;
     setCustomer({ ...pickAddress(o.shippingAddress), userId: o.user || undefined });
-    setLines(o.items.map((i, n) => line({ keep: n, title: i.title, code: i.code, size: i.size, image: i.image, extra: i.extra, isCustom: i.isCustom, qty: i.qty, price: String(i.price), shopPrice: i.price })));
+    setLines((o.items ?? []).map((i, n) => line({ keep: n, title: i.title, code: i.code, size: i.size, image: i.image, extra: i.extra, isCustom: i.isCustom, qty: i.qty, price: String(i.price), shopPrice: i.price })));
     setMoney({ discount: o.discountSetByHand ? String(o.discount) : '', byHand: o.discountSetByHand, extraDiscount: o.extraDiscount ? String(o.extraDiscount) : '', shippingFee: o.shippingFee ? String(o.shippingFee) : '' });
     setMeta({ source: o.source, instagramHandle: o.instagramHandle || '', notes: o.notes || '', paymentMethod: o.paymentMethod });
   }, [existing.data]);
@@ -126,7 +126,7 @@ export default function OrderForm() {
 
           <section className="card p-5">
             <h2 className="text-lg">Items</h2>
-            <PosterSearch onPick={(p) => setLines((ls) => [...ls, line({ productId: p._id, title: p.title, code: p.code, image: p.image, options: p.options, size: (p.options.find((o) => o.size === 'a4') || p.options[0]).size })])} />
+            <PosterSearch onPick={(p) => setLines((ls) => [...ls, line({ productId: p._id, title: p.title, code: p.code, image: p.image, options: p.options, size: ((p.options ?? []).find((o) => o.size === 'a4') || p.options[0]).size })])} />
             {lines.length > 0 && (
               <ul className="mt-4 divide-y divide-line">
                 {lines.map((l, n) => {
@@ -180,7 +180,7 @@ export default function OrderForm() {
             {totals && (
               <dl className="space-y-1.5 border-t border-line pt-4 tabular-nums">
                 <Row label="Subtotal" value={rupees(totals.subtotal)} />
-                {totals.discount > 0 && <Row label={totals.discountSetByHand ? 'Discount' : `Offer: ${totals.appliedOffers.map((o) => `${o.label}${o.times > 1 ? ` × ${o.times}` : ''}`).join(', ')}`} value={`−${rupees(totals.discount)}`} />}
+                {totals.discount > 0 && <Row label={totals.discountSetByHand ? 'Discount' : `Offer: ${(totals.appliedOffers ?? []).map((o) => `${o.label}${o.times > 1 ? ` × ${o.times}` : ''}`).join(', ')}`} value={`−${rupees(totals.discount)}`} />}
                 {totals.extraDiscount > 0 && <Row label="Extra discount" value={`−${rupees(totals.extraDiscount)}`} />}
                 <Row label="Delivery" value={totals.shippingFee ? rupees(totals.shippingFee) : 'Free'} />
                 <Row className="text-lg font-bold" label="Total" value={rupees(totals.total)} />

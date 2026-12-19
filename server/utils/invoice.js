@@ -5,6 +5,7 @@ import PDFDocument from 'pdfkit';
 import { nextNumber } from '../models/Counter.js';
 import Invoice from '../models/Invoice.js';
 import Order from '../models/Order.js';
+import { normalizeOrder } from './orderShape.js';
 import Settings from '../models/Settings.js';
 import { balanceOf, indianNumber, rupeesInWords } from './money.js';
 import { METHOD_LABEL, PAYMENT_LABEL } from './orderEmails.js';
@@ -34,7 +35,8 @@ const SIZE = { pocket: 'Pocket (A6)', set: 'Set', wall: 'Wall', a5: 'A5', a4: 'A
 const addressLines = (a) => [a.address, a.landmark && `Landmark: ${a.landmark}`, `${a.city}, ${a.state} ${a.pincode}`].filter(Boolean);
 
 /** Everything printed on the invoice, frozen at this moment. */
-export function invoiceSnapshot(order, settings, { number, version, date }) {
+export function invoiceSnapshot(doc, settings, { number, version, date }) {
+  const order = normalizeOrder(doc); // an old order may lack payments or offers
   const business = { ...(settings.business?.toObject?.() || settings.business || {}) };
   business.email ||= settings.contactEmail;
   const a = order.shippingAddress;

@@ -4,6 +4,7 @@ import PDFDocument from 'pdfkit';
 import sharp from 'sharp';
 import Order, { CONFIRMED } from '../models/Order.js';
 import { ApiError } from '../utils/ApiError.js';
+import { normalizeOrder } from '../utils/orderShape.js';
 import { FONTS } from '../utils/invoice.js';
 import { printPicture } from '../utils/printSheets.js';
 import { readOriginal, UPLOAD_DIR } from '../utils/storage.js';
@@ -31,7 +32,7 @@ function printsOf(order) {
   });
 }
 
-const waitingOrders = (ids) => Order.find({ $and: [CONFIRMED, { orderStatus: { $in: WAITING } }, ...(ids?.length ? [{ _id: { $in: ids } }] : [])] }).sort({ createdAt: 1 }).lean();
+const waitingOrders = (ids) => Order.find({ $and: [CONFIRMED, { orderStatus: { $in: WAITING } }, ...(ids?.length ? [{ _id: { $in: ids } }] : [])] }).sort({ createdAt: 1 }).lean().then((orders) => orders.map(normalizeOrder));
 
 export async function printQueue(_req, res) {
   const prints = (await waitingOrders()).flatMap(printsOf);

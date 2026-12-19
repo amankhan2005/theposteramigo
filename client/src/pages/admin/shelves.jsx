@@ -15,7 +15,7 @@ export function useShelves() {
 export const CategoryOptions = ({ shelves, skip }) => (
   <>
     {shelves.collections.map((c) => (
-      <optgroup key={c._id} label={c.name}>{c.categories.filter((x) => x._id !== skip).map((x) => <option key={x._id} value={x._id}>{x.name}</option>)}</optgroup>
+      <optgroup key={c._id} label={c.name}>{(c.categories ?? []).filter((x) => x._id !== skip).map((x) => <option key={x._id} value={x._id}>{x.name}</option>)}</optgroup>
     ))}
   </>
 );

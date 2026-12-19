@@ -14,11 +14,12 @@ const cookieOptions = { httpOnly: true, secure: env.isProd, sameSite: 'lax', pat
 const now = () => Math.floor(Date.now() / 1000);
 
 /**
- * The session cookie. It records how the person logged in ("password" or "google"), and act, when they last used
- * the admin panel. Only a password login opens the admin panel.
+ * The session cookie. It records how the person logged in ("password" or "google"), at, when they logged in, and
+ * act, when they last used the admin panel. Only a password login opens the admin panel. v is the account's
+ * tokenVersion: changing the password raises it, which ends every older session.
  */
-export function setAuthCookie(res, user, method, act = now()) {
-  const token = jwt.sign({ sub: String(user._id), m: method, act }, env.jwtSecret, { expiresIn: '30d' });
+export function setAuthCookie(res, user, method, { act = now(), at = now() } = {}) {
+  const token = jwt.sign({ sub: String(user._id), m: method, act, at, v: user.tokenVersion || 0 }, env.jwtSecret, { expiresIn: '30d' });
   res.cookie(COOKIE, token, { ...cookieOptions, maxAge: MAX_AGE });
 }
 
@@ -35,9 +36,13 @@ export async function loadUser(req, _res, next) {
       // Expired or tampered token: treat as a guest.
     }
     if (payload) {
-      req.user = await User.findById(payload.sub);
-      // Sessions from before the login method was recorded count as unknown, so they never open the admin panel
-      req.auth = { method: payload.m || 'unknown', act: payload.act || payload.iat };
+      const user = await User.findById(payload.sub);
+      // A session from before the last password change is over. Sessions from before v existed are version 0.
+      if (user && (payload.v || 0) === (user.tokenVersion || 0)) {
+        req.user = user;
+        // Sessions from before the login method was recorded count as unknown, so they never open the admin panel
+        req.auth = { method: payload.m || 'unknown', act: payload.act || payload.iat, at: payload.at || payload.iat };
+      }
     }
   }
   next();
@@ -57,6 +62,6 @@ export function requireAdmin(req, res, next) {
   if (req.user.role !== 'admin') throw new ApiError(403, 'Admin access only');
   if (req.auth?.method !== 'password') throw new ApiError(401, 'The admin panel needs a login with your email and password');
   if (!isAdminSession(req)) throw new ApiError(401, 'Your admin session ended. Please log in again.');
-  if (now() - req.auth.act > REFRESH_AFTER) setAuthCookie(res, req.user, 'password'); // still active: 12 more hours
+  if (now() - req.auth.act > REFRESH_AFTER) setAuthCookie(res, req.user, 'password', { at: req.auth.at }); // still active: 12 more hours
   next();
 }

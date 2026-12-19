@@ -18,10 +18,10 @@ import { attempt, Check, Title } from './ui';
 function LayoutForm({ layout, onDone }) {
   const [form, setForm] = useState(() => layout || { name: '', slots: [{ n: 1, x: -6, y: 0, size: 'a4' }, { n: 2, x: 6, y: 0, size: 'a4' }], isActive: true });
   const set = (changes) => setForm((f) => ({ ...f, ...changes }));
-  const change = (i, changes) => set({ slots: form.slots.map((s, n) => (n === i ? { ...s, ...changes } : s)) });
+  const change = (i, changes) => set({ slots: (form.slots ?? []).map((s, n) => (n === i ? { ...s, ...changes } : s)) });
   const save = async (e) => {
     e.preventDefault();
-    const body = { name: form.name, room: 'desk', isActive: form.isActive, slots: form.slots.map(({ n, x, y, size }) => ({ n, x: Number(x), y: Number(y), size })) };
+    const body = { name: form.name, room: 'desk', isActive: form.isActive, slots: (form.slots ?? []).map(({ n, x, y, size }) => ({ n, x: Number(x), y: Number(y), size })) };
     if (await attempt(() => (layout ? api.put(`/admin/wall-layouts/${layout._id}`, body) : api.post('/admin/wall-layouts', body)), 'Layout saved')) onDone();
   };
   return (
@@ -31,24 +31,24 @@ function LayoutForm({ layout, onDone }) {
         <table className="w-full text-sm">
           <thead><tr className="text-left text-ink-soft"><th className="py-1 font-medium">Spot</th><th className="font-medium">Across (in)</th><th className="font-medium">Down (in)</th><th className="font-medium">Size</th><th /></tr></thead>
           <tbody>
-            {form.slots.map((s, i) => (
+            {(form.slots ?? []).map((s, i) => (
               <tr key={i}>
                 <td className="py-1 pr-2"><input className="input !w-16" type="number" min="1" max="60" value={s.n} onChange={(e) => change(i, { n: Number(e.target.value) })} aria-label="Spot number" /></td>
                 <td className="pr-2"><input className="input !w-24" type="number" step="0.25" value={s.x} onChange={(e) => change(i, { x: e.target.value })} aria-label={`Spot ${s.n}, inches across`} /></td>
                 <td className="pr-2"><input className="input !w-24" type="number" step="0.25" value={s.y} onChange={(e) => change(i, { y: e.target.value })} aria-label={`Spot ${s.n}, inches down`} /></td>
                 <td className="pr-2"><select className="input" value={s.size} onChange={(e) => change(i, { size: e.target.value })} aria-label={`Spot ${s.n}, size`}>{WALL_SIZES.map((z) => <option key={z} value={z}>{sizeLabel({ size: z })}</option>)}</select></td>
-                <td><button type="button" className="icon-btn" onClick={() => set({ slots: form.slots.filter((_, n) => n !== i) })} aria-label={`Delete spot ${s.n}`}><Trash2 size={16} /></button></td>
+                <td><button type="button" className="icon-btn" onClick={() => set({ slots: (form.slots ?? []).filter((_, n) => n !== i) })} aria-label={`Delete spot ${s.n}`}><Trash2 size={16} /></button></td>
               </tr>
             ))}
           </tbody>
         </table>
-        <button type="button" className="btn-outline btn-sm" onClick={() => set({ slots: [...form.slots, { n: Math.max(0, ...form.slots.map((s) => s.n)) + 1, x: 0, y: 0, size: 'a4' }] })}><Plus size={16} aria-hidden="true" /> Add spot</button>
+        <button type="button" className="btn-outline btn-sm" onClick={() => set({ slots: [...(form.slots ?? []), { n: Math.max(0, ...(form.slots ?? []).map((s) => s.n)) + 1, x: 0, y: 0, size: 'a4' }] })}><Plus size={16} aria-hidden="true" /> Add spot</button>
         <Check label="Show in the shop" checked={form.isActive} onChange={(e) => set({ isActive: e.target.checked })} />
         <div className="flex gap-3"><button className="btn-dark">Save layout</button><button type="button" className="btn-outline" onClick={onDone}>Cancel</button></div>
       </div>
       <div className="self-start lg:sticky lg:top-6">
-        <WallThumb wall={{ ...form, source: 'layout', slots: form.slots.map((s) => ({ ...s, x: Number(s.x) || 0, y: Number(s.y) || 0 })) }} className="w-full rounded-xl border border-ink" />
-        <p className="mt-2 text-sm text-ink-soft">{form.slots.length > 0 && describe({ source: 'layout', slots: form.slots.map((s) => ({ ...s, x: Number(s.x) || 0, y: Number(s.y) || 0 })) })}</p>
+        <WallThumb wall={{ ...form, source: 'layout', slots: (form.slots ?? []).map((s) => ({ ...s, x: Number(s.x) || 0, y: Number(s.y) || 0 })) }} className="w-full rounded-xl border border-ink" />
+        <p className="mt-2 text-sm text-ink-soft">{(form.slots?.length ?? 0) > 0 && describe({ source: 'layout', slots: (form.slots ?? []).map((s) => ({ ...s, x: Number(s.x) || 0, y: Number(s.y) || 0 })) })}</p>
       </div>
     </form>
   );
@@ -81,11 +81,11 @@ export default function WallLayouts() {
             <li key={l._id} className="card p-3">
               <WallThumb wall={wall} className="w-full rounded-lg" />
               <p className="mt-2 font-bold">{l.name} {!l.isActive && <span className="ml-1 rounded-full bg-surface px-2 py-0.5 text-xs font-semibold text-ink-soft">Hidden</span>}</p>
-              <p className="text-sm text-ink-soft">{l.slots.length} spots · {price ? rupees(price) : 'a size has no price yet'}</p>
+              <p className="text-sm text-ink-soft">{(l.slots?.length ?? 0)} spots · {price ? rupees(price) : 'a size has no price yet'}</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <button className="icon-btn" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move ${l.name} up`}><ArrowUp size={16} /></button>
                 <button className="icon-btn" disabled={i === data.layouts.length - 1} onClick={() => move(i, 1)} aria-label={`Move ${l.name} down`}><ArrowDown size={16} /></button>
-                <button className="btn-outline btn-sm" onClick={() => run(() => api.put(`/admin/wall-layouts/${l._id}`, { name: l.name, room: l.room, slots: l.slots.map(({ n, x, y, size }) => ({ n, x, y, size })), isActive: !l.isActive }), l.isActive ? 'Hidden' : 'Shown')}>{l.isActive ? 'Hide' : 'Show'}</button>
+                <button className="btn-outline btn-sm" onClick={() => run(() => api.put(`/admin/wall-layouts/${l._id}`, { name: l.name, room: l.room, slots: (l.slots ?? []).map(({ n, x, y, size }) => ({ n, x, y, size })), isActive: !l.isActive }), l.isActive ? 'Hidden' : 'Shown')}>{l.isActive ? 'Hide' : 'Show'}</button>
                 <button className="btn-outline btn-sm" onClick={() => setEditing(l)}>Edit</button>
                 <button className="btn-outline btn-sm !text-error" onClick={() => window.confirm(`Delete "${l.name}"?`) && run(() => api.delete(`/admin/wall-layouts/${l._id}`), 'Layout deleted')}>Delete</button>
               </div>

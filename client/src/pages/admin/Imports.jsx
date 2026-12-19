@@ -26,7 +26,7 @@ export default function Imports() {
   useEffect(() => { if (data) { setList(data.products); setChosen(new Set()); } }, [data]);
 
   const none = shelves.data?.uncategorised?._id;
-  const names = useMemo(() => new Map((shelves.data?.collections || []).flatMap((c) => c.categories.map((x) => [x._id, `${c.name}, ${x.name}`]))), [shelves.data]);
+  const names = useMemo(() => new Map((shelves.data?.collections || []).flatMap((c) => (c.categories ?? []).map((x) => [x._id, `${c.name}, ${x.name}`]))), [shelves.data]);
   if (error || shelves.error) return <ErrorState error={error || shelves.error} onRetry={() => { reload(); shelves.reload(); }} />;
   if (!list || !shelves.data) return <Spinner />;
 
@@ -86,19 +86,19 @@ export default function Imports() {
             </label>
             <div className="min-w-0 flex-1 space-y-2 text-sm">
               <input defaultValue={p.title} maxLength={120} aria-label="Title" onBlur={(e) => e.target.value !== p.title && change(p, { title: e.target.value })} className="input !min-h-0 !px-2.5 !py-1.5 font-bold lg:!text-sm" />
-              <select value={p.category} aria-label={`Category of ${p.title}`} onChange={(e) => change(p, { category: e.target.value, categories: p.categories.filter((c) => c !== e.target.value) })} className="select-pill w-full !text-sm">
+              <select value={p.category} aria-label={`Category of ${p.title}`} onChange={(e) => change(p, { category: e.target.value, categories: (p.categories ?? []).filter((c) => c !== e.target.value) })} className="select-pill w-full !text-sm">
                 {p.category === none && <option value={none}>Uncategorised</option>}
                 <CategoryOptions shelves={shelves.data} />
               </select>
               <div className="flex flex-wrap gap-1.5">
-                {p.categories.map((c) => <button key={c} type="button" onClick={() => change(p, { categories: p.categories.filter((x) => x !== c) })} className="rounded-full bg-surface px-2.5 py-1 text-xs hover:line-through" aria-label={`Remove from ${names.get(c)}`}>Also in {names.get(c)?.split(', ').at(-1)}</button>)}
-                {p.categories.length < 6 && (
-                  <select value="" aria-label={`Add ${p.title} to another category`} onChange={(e) => e.target.value !== p.category && change(p, { categories: [...new Set([...p.categories, e.target.value])] })} className="rounded-full border border-dashed border-ink/30 bg-white px-2 py-1 text-xs">
+                {(p.categories ?? []).map((c) => <button key={c} type="button" onClick={() => change(p, { categories: (p.categories ?? []).filter((x) => x !== c) })} className="rounded-full bg-surface px-2.5 py-1 text-xs hover:line-through" aria-label={`Remove from ${names.get(c)}`}>Also in {names.get(c)?.split(', ').at(-1)}</button>)}
+                {(p.categories?.length ?? 0) < 6 && (
+                  <select value="" aria-label={`Add ${p.title} to another category`} onChange={(e) => e.target.value !== p.category && change(p, { categories: [...new Set([...(p.categories ?? []), e.target.value])] })} className="rounded-full border border-dashed border-ink/30 bg-white px-2 py-1 text-xs">
                     <option value="">Add category</option><CategoryOptions shelves={shelves.data} skip={p.category} />
                   </select>
                 )}
               </div>
-              <p className="text-xs text-ink-soft">Print quality at A4: <strong className={p.quality?.level === 'low' ? 'text-error' : 'text-ink'}>{QUALITY[p.quality?.level]}</strong> ({p.quality?.dpi} dpi){p.vibes.length > 0 && ` · ${p.vibes.map((v) => VIBE[v]).join(', ')}`}</p>
+              <p className="text-xs text-ink-soft">Print quality at A4: <strong className={p.quality?.level === 'low' ? 'text-error' : 'text-ink'}>{QUALITY[p.quality?.level]}</strong> ({p.quality?.dpi} dpi){(p.vibes?.length ?? 0) > 0 && ` · ${(p.vibes ?? []).map((v) => VIBE[v]).join(', ')}`}</p>
               {p.review.unsure && <p className="flex gap-1.5 text-xs font-medium"><TriangleAlert size={16} className="shrink-0" aria-hidden="true" /> Not sure about the title or the category</p>}
               {p.review.notes.map((n) => <p key={n} className="flex gap-1.5 text-xs"><TriangleAlert size={16} className="shrink-0" aria-hidden="true" /> {n}</p>)}
               <p className="truncate text-xs text-ink-soft" title={plain(p.review.fileName)}>{plain(p.review.fileName)}</p>

@@ -5,6 +5,7 @@ import Settings from '../models/Settings.js';
 import { env } from '../config/env.js';
 import { ApiError } from '../utils/ApiError.js';
 import { invoiceFileName, invoiceFor, invoicePdf } from '../utils/invoice.js';
+import { normalizeOrder } from '../utils/orderShape.js';
 import { newOrderNumber } from '../utils/misc.js';
 import { afterOrderConfirmed } from '../utils/orderOps.js';
 import { priceCart } from '../utils/priceCart.js';
@@ -165,7 +166,8 @@ const stack = ({ widthIn, heightIn, ratio, prints }) => ({
   widthIn, heightIn, ratio, prints: prints.slice(0, 4).map(({ photo, crop, filter }) => ({ url: photo.url, crop, filter })),
 });
 
-const summary = (o) => ({
+const summary = (doc) => summaryOf(normalizeOrder(doc));
+const summaryOf = (o) => ({
   orderNumber: o.orderNumber,
   createdAt: o.createdAt,
   items: o.items.map(({ title, code, size, type, image, isCustom, extra, crop, price, qty, pack, wall, count }) => ({

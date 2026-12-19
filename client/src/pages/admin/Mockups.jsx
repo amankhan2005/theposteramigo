@@ -82,7 +82,7 @@ function MockupForm({ mockup, onDone }) {
   const [selected, setSelected] = useState(null);
   const [busy, setBusy] = useState('');
   const set = (changes) => setForm((f) => ({ ...f, ...changes }));
-  const slot = form.slots.find((s) => s.n === selected);
+  const slot = (form.slots ?? []).find((s) => s.n === selected);
 
   const upload = async (file) => {
     const problem = checkImageFile(file);
@@ -116,15 +116,15 @@ function MockupForm({ mockup, onDone }) {
     }
   };
   const addSpot = () => {
-    const n = Math.max(0, ...form.slots.map((s) => s.n)) + 1;
-    set({ slots: [...form.slots, { n, x: 40, y: 30, w: 14, h: 20, size: 'a4' }] });
+    const n = Math.max(0, ...(form.slots ?? []).map((s) => s.n)) + 1;
+    set({ slots: [...(form.slots ?? []), { n, x: 40, y: 30, w: 14, h: 20, size: 'a4' }] });
     setSelected(n);
   };
-  const changeSlot = (changes) => set({ slots: form.slots.map((s) => (s.n === selected ? { ...s, ...changes } : s)) });
+  const changeSlot = (changes) => set({ slots: (form.slots ?? []).map((s) => (s.n === selected ? { ...s, ...changes } : s)) });
   const save = async (e) => {
     e.preventDefault();
     if (!form.image) return toast.error('Upload a room photo first');
-    const body = { name: form.name, kind: form.kind, image: form.image, slots: form.slots.map(({ n, x, y, w, h, size }) => ({ n, x, y, w, h, size })), isActive: form.isActive };
+    const body = { name: form.name, kind: form.kind, image: form.image, slots: (form.slots ?? []).map(({ n, x, y, w, h, size }) => ({ n, x, y, w, h, size })), isActive: form.isActive };
     const ok = await attempt(() => (mockup ? api.put(`/admin/mockups/${mockup._id}`, body) : api.post('/admin/mockups', body)), 'Mockup saved');
     if (ok) onDone();
   };
@@ -141,7 +141,7 @@ function MockupForm({ mockup, onDone }) {
         <label className="btn-outline btn-sm cursor-pointer">{form.image ? 'Replace photo' : 'Upload room photo'}<input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => { upload(e.target.files[0]); e.target.value = ''; }} /></label>
         {form.image && <button type="button" className="btn-outline btn-sm" onClick={detect} disabled={Boolean(busy)}><ScanSearch size={16} aria-hidden="true" /> Find frames</button>}
         {form.image && <button type="button" className="btn-outline btn-sm" onClick={addSpot}><Plus size={16} aria-hidden="true" /> Add spot</button>}
-        {form.slots.length > 1 && <button type="button" className="btn-outline btn-sm" onClick={() => { set({ slots: renumber(form.slots) }); setSelected(null); }}>Number in reading order</button>}
+        {(form.slots?.length ?? 0) > 1 && <button type="button" className="btn-outline btn-sm" onClick={() => { set({ slots: renumber(form.slots) }); setSelected(null); }}>Number in reading order</button>}
         {busy && <span className="text-sm text-ink-soft">{busy}…</span>}
       </div>
       {form.image && (
@@ -155,13 +155,13 @@ function MockupForm({ mockup, onDone }) {
                   <select className="input" value={slot.size} onChange={(e) => changeSlot({ size: e.target.value })}>{WALL_SIZES.map((s) => <option key={s} value={s}>{sizeLabel({ size: s }, { long: true })}</option>)}</select>
                 </label>
                 <label className="block"><span className="label">Number</span>
-                  <input className="input" type="number" min="1" max="60" value={slot.n} onChange={(e) => { const n = Number(e.target.value); if (n >= 1 && !form.slots.some((s) => s.n === n)) { changeSlot({ n }); setSelected(n); } }} />
+                  <input className="input" type="number" min="1" max="60" value={slot.n} onChange={(e) => { const n = Number(e.target.value); if (n >= 1 && !(form.slots ?? []).some((s) => s.n === n)) { changeSlot({ n }); setSelected(n); } }} />
                 </label>
                 <p className="text-ink-soft">Left {slot.x}% · top {slot.y}% · {slot.w}% × {slot.h}%</p>
-                <button type="button" className="btn-outline btn-sm !text-error" onClick={() => { set({ slots: form.slots.filter((s) => s.n !== selected) }); setSelected(null); }}><Trash2 size={16} aria-hidden="true" /> Delete spot</button>
+                <button type="button" className="btn-outline btn-sm !text-error" onClick={() => { set({ slots: (form.slots ?? []).filter((s) => s.n !== selected) }); setSelected(null); }}><Trash2 size={16} aria-hidden="true" /> Delete spot</button>
               </>
             ) : (
-              <p className="text-ink-soft">{form.slots.length} spot{form.slots.length === 1 ? '' : 's'}. Click a spot to change its size or number. Drag it to move it, and its yellow corner to resize it.</p>
+              <p className="text-ink-soft">{(form.slots?.length ?? 0)} spot{(form.slots?.length ?? 0) === 1 ? '' : 's'}. Click a spot to change its size or number. Drag it to move it, and its yellow corner to resize it.</p>
             )}
           </div>
         </div>
@@ -206,12 +206,12 @@ export default function Mockups() {
                     <img src={mockupSrc(m.image, 300)} alt="" className="h-16 w-24 rounded-lg object-cover" />
                     <div className="min-w-0 flex-1">
                       <p className="font-bold">{m.name} {!m.isActive && <span className="ml-1 rounded-full bg-surface px-2 py-0.5 text-xs font-semibold text-ink-soft">Hidden</span>}</p>
-                      <p className="text-sm text-ink-soft">{m.slots.length} spot{m.slots.length === 1 ? '' : 's'}{kind === 'collection' && ` · ${price ? rupees(price) : 'a size has no price yet'}`}</p>
+                      <p className="text-sm text-ink-soft">{(m.slots?.length ?? 0)} spot{(m.slots?.length ?? 0) === 1 ? '' : 's'}{kind === 'collection' && ` · ${price ? rupees(price) : 'a size has no price yet'}`}</p>
                     </div>
                     <div className="flex flex-wrap gap-2">
                       <button className="icon-btn" disabled={i === 0} onClick={() => move(list, i, -1)} aria-label={`Move ${m.name} up`}><ArrowUp size={16} /></button>
                       <button className="icon-btn" disabled={i === list.length - 1} onClick={() => move(list, i, 1)} aria-label={`Move ${m.name} down`}><ArrowDown size={16} /></button>
-                      <button className="btn-outline btn-sm" onClick={() => run(() => api.put(`/admin/mockups/${m._id}`, { ...m, slots: m.slots.map(({ n, x, y, w, h, size }) => ({ n, x, y, w, h, size })), isActive: !m.isActive }), m.isActive ? 'Hidden' : 'Shown')}>{m.isActive ? 'Hide' : 'Show'}</button>
+                      <button className="btn-outline btn-sm" onClick={() => run(() => api.put(`/admin/mockups/${m._id}`, { ...m, slots: (m.slots ?? []).map(({ n, x, y, w, h, size }) => ({ n, x, y, w, h, size })), isActive: !m.isActive }), m.isActive ? 'Hidden' : 'Shown')}>{m.isActive ? 'Hide' : 'Show'}</button>
                       <button className="btn-outline btn-sm" onClick={() => setEditing(m)}>Edit</button>
                       <button className="btn-outline btn-sm !text-error" onClick={() => window.confirm(`Delete "${m.name}"? Walls in carts that use it can no longer be ordered.`) && run(() => api.delete(`/admin/mockups/${m._id}`), 'Mockup deleted')}>Delete</button>
                     </div>

@@ -44,7 +44,7 @@ export default function Categories() {
   const place = (id, shelfId, at) => {
     const category = shelves.flatMap((s) => s.categories).find((c) => c._id === id);
     const next = shelves.map((s) => {
-      const rest = s.categories.filter((c) => c._id !== id);
+      const rest = (s.categories ?? []).filter((c) => c._id !== id);
       if (s._id === shelfId) rest.splice(at, 0, category);
       return { ...s, categories: rest };
     });
@@ -54,10 +54,10 @@ export default function Categories() {
   const saveOrder = async (next) => {
     const changed = next.filter((s) => {
       const before = data.collections.find((x) => x._id === s._id).categories.map((c) => c._id).join();
-      return s.categories.length && s.categories.map((c) => c._id).join() !== before;
+      return (s.categories?.length ?? 0) && (s.categories ?? []).map((c) => c._id).join() !== before;
     });
     if (!changed.length) return;
-    await attempt(() => Promise.all(changed.map((s) => api.put('/admin/categories/order', { collectionId: s._id, ids: s.categories.map((c) => c._id) }))), 'Order saved');
+    await attempt(() => Promise.all(changed.map((s) => api.put('/admin/categories/order', { collectionId: s._id, ids: (s.categories ?? []).map((c) => c._id) }))), 'Order saved');
     reload();
   };
 
@@ -98,13 +98,13 @@ export default function Categories() {
             className="card overflow-hidden"
             onDragOver={(e) => {
               e.preventDefault();
-              if (dragged && !s.categories.some((c) => c._id === dragged)) place(dragged, s._id, s.categories.length);
+              if (dragged && !(s.categories ?? []).some((c) => c._id === dragged)) place(dragged, s._id, (s.categories?.length ?? 0));
             }}
             onDrop={(e) => e.preventDefault()}
           >
             <h2 className="border-b border-line bg-surface px-4 py-2.5 text-base">{s.name}</h2>
             <ul className="divide-y divide-line">
-              {s.categories.map((c, i) => (
+              {(s.categories ?? []).map((c, i) => (
                 <li
                   key={c._id}
                   draggable
@@ -117,14 +117,14 @@ export default function Categories() {
                   className={`flex items-center gap-3 bg-white px-3 py-2 ${dragged === c._id ? 'opacity-40' : ''}`}
                 >
                   <GripVertical size={20} className="hidden shrink-0 cursor-grab text-ink-soft lg:block" aria-hidden="true" />
-                  <Arrows name={c.name} first={i === 0} last={i === s.categories.length - 1} onMove={(way) => saveOrder(place(c._id, s._id, i + way))} />
+                  <Arrows name={c.name} first={i === 0} last={i === (s.categories?.length ?? 0) - 1} onMove={(way) => saveOrder(place(c._id, s._id, i + way))} />
                   <CategoryThumb category={c} className="w-8" />
                   <span className="min-w-0 flex-1 leading-tight"><span className="block font-semibold">{c.name}</span><span className="text-sm text-ink-soft">{counts(c)}{c.featuredOnHome && ` · home row ${c.homeOrder}`}</span></span>
                   <button className="p-1 text-sm font-medium underline" onClick={() => { setDraft({ ...BLANK, ...c }); window.scrollTo({ top: 0 }); }} aria-label={`Edit ${c.name}`}>Edit</button>
                   {c.live + c.drafts === 0 && <button className="p-1 text-sm font-medium text-error underline" onClick={() => remove(c)} aria-label={`Delete ${c.name}`}>Delete</button>}
                 </li>
               ))}
-              {!s.categories.length && <li className="px-4 py-3 text-sm text-ink-soft">Empty. Drag a category here.</li>}
+              {!(s.categories?.length ?? 0) && <li className="px-4 py-3 text-sm text-ink-soft">Empty. Drag a category here.</li>}
             </ul>
           </section>
         ))}

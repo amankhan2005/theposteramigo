@@ -3,33 +3,14 @@ import { inchLabel, ROOM } from '../../config/room';
 
 const P = ROOM.photo.box; // the photo, in inches
 
-/** How far above the monitor one poster hangs when zoomed in: close, so the monitor stays in view as the size guide. */
-const zoomGap = (h) => Math.min(3.5, Math.max(1.2, h * 0.15));
+/** Where what hangs sits: its box in inches, centred above the monitor with its bottom edge at the hanging line. */
+export const hangBox = ({ w, h }) => ({ left: -w / 2, top: -ROOM.aboveMonitorIn - h, w, h });
 
 /**
- * Where what hangs sits: its box in inches, centred above the monitor with its bottom edge at the hanging line.
- * zoom: one poster seen up close (true-size view), which hangs closer to the monitor.
+ * Where to look in the room, in inches: { x, y, w, h }, in the shape of the box (aspect = width / height):
+ * a whole wall of posters with room around it, the monitor and some of the desk.
  */
-export const hangBox = ({ w, h }, { zoom = false } = {}) => ({ left: -w / 2, top: -(zoom ? zoomGap(h) : ROOM.aboveMonitorIn) - h, w, h });
-
-/**
- * Where to look in the room, in inches: { x, y, w, h }, in the shape of the box (aspect = width / height).
- *   zoom: the poster fills about 60 % of the height (or 82 % of the width, for a wide split set), with the top of the
- *         monitor in view below it as the size guide.
- *   otherwise: a whole wall of posters with room around it, the monitor and some of the desk.
- */
-export function roomView({ w, h }, aspect, { zoom = false, tight = false } = {}) {
-  if (zoom) {
-    let vh = h / 0.6;
-    let vw = vh * aspect;
-    if (w > vw * 0.82) {
-      vw = w / 0.82;
-      vh = vw / aspect;
-    }
-    const middle = -zoomGap(h) - h / 2;
-    const y = Math.max(middle - vh * 0.42, -vh * 0.86); // keep the top of the monitor in view
-    return { x: -vw / 2, y, w: vw, h: vh };
-  }
+export function roomView({ w, h }, aspect, { tight = false } = {}) {
   const bottomOfArt = -ROOM.aboveMonitorIn;
   // tight: a small card, close to the posters, with just the top of the monitor below them
   const mx = tight ? Math.max(2, w * 0.06) : Math.max(5, w * 0.12);
@@ -108,14 +89,14 @@ export function RoomPhoto({ small = false, eager = false, className = '' }) {
 /**
  * The true-size wall: the desk photo (config/room.js), seen through a window `view` in inches. children is a function
  * that gets place(box) and returns what to hang; place turns a box in inches into a position in percent of the photo,
- * so posters move with it. over is drawn in inches on top, for example a <Tape>.
- * When the view changes (another size), the camera glides there: only a transform changes.
+ * in percent of the view. over is drawn in inches on top, for example a <Tape>. view fixes the window instead of
+ * fitting it around fit, so the photo never moves (the true-size view).
  */
-export default function RoomWall({ fit, aspect = 1, zoom = false, tight = false, small = false, eager = false, className = '', children, over, label = 'A wall above a desk with a monitor' }) {
-  const view = useMemo(() => roomView(fit, aspect, { zoom, tight }), [fit.w, fit.h, aspect, zoom, tight]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Zoomed in, what hangs is placed on the photo (in % of it) and glides with it. A whole wall is placed in the
-  // frame instead (in % of the view), so its numbers and labels keep their size.
-  const within = zoom ? P : { left: view.x, top: view.y, w: view.w, h: view.h };
+export default function RoomWall({ fit, view: fixed, aspect = 1, tight = false, small = false, eager = false, className = '', children, over, label = 'A wall above a desk with a monitor' }) {
+  const fitted = useMemo(() => fit && roomView(fit, aspect, { tight }), [fit?.w, fit?.h, aspect, tight]); // eslint-disable-line react-hooks/exhaustive-deps
+  const view = fixed || fitted;
+  // What hangs is placed in the frame (in % of the view), so its numbers and labels keep their size
+  const within = { left: view.x, top: view.y, w: view.w, h: view.h };
   const place = (box) => ({
     left: `${((box.left - within.left) / within.w) * 100}%`,
     top: `${((box.top - within.top) / within.h) * 100}%`,
@@ -136,11 +117,10 @@ export default function RoomWall({ fit, aspect = 1, zoom = false, tight = false,
   );
   return (
     <div className={`room relative overflow-hidden ${className}`} style={{ aspectRatio: aspect, background: ROOM.photo.wall }} role={label ? 'img' : undefined} aria-label={label || undefined} aria-hidden={label ? undefined : true}>
-      <div className={`absolute left-0 top-0 w-full origin-top-left ${zoom ? 'transition-transform duration-300 ease-out motion-reduce:transition-none' : ''}`} style={{ aspectRatio: `${P.w} / ${P.h}`, transform: camera }}>
+      <div className="absolute left-0 top-0 w-full origin-top-left" style={{ aspectRatio: `${P.w} / ${P.h}`, transform: camera }}>
         <RoomPhoto small={small} eager={eager} className="absolute inset-0 h-full w-full" />
-        {zoom && drawn}
       </div>
-      {!zoom && drawn}
+      {drawn}
     </div>
   );
 }

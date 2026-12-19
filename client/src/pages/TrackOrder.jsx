@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { PackageSearch } from 'lucide-react';
 import api from '../api/client';
+import { normalizeOrder } from '../utils/orderShape';
 import Field from '../components/Field';
 import { OrderItems, orderLine, StatusTimeline } from '../components/OrderView';
 import { Reveal } from '../components/Motion';
@@ -18,7 +19,7 @@ export default function TrackOrder() {
     e.preventDefault();
     setBusy(true);
     try {
-      setResult({ order: (await api.post('/orders/track', form)).order, error: null });
+      setResult({ order: normalizeOrder((await api.post('/orders/track', form)).order), error: null });
     } catch (error) {
       setResult({ order: null, error });
     } finally {

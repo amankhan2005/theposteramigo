@@ -27,7 +27,7 @@ export default function ProductForm() {
   useEffect(() => {
     if (!data) return;
     const p = data.product;
-    setForm({ ...BLANK, ...p, price: p.price ?? '', compareAt: p.compareAt || {}, tags: p.tags.join(', '), categories: p.categories || [], counterpart: p.counterpart || '' });
+    setForm({ ...BLANK, ...p, price: p.price ?? '', compareAt: p.compareAt || {}, tags: (p.tags ?? []).join(', '), categories: p.categories || [], counterpart: p.counterpart || '' });
   }, [data]);
 
   if (error) return <ErrorState error={error} onRetry={reload} />;
@@ -46,7 +46,7 @@ export default function ProductForm() {
       price: form.type === 'a4' || form.price === '' ? null : Number(form.price),
       ...(set_ && { setSize: form.setSize || 'a4' }),
       compareAt: Object.fromEntries(sizes.map((size) => [size, form.compareAt[size] ?? null])),
-      images: form.images.map(({ url, public_id }) => ({ url, public_id })),
+      images: (form.images ?? []).map(({ url, public_id }) => ({ url, public_id })),
       tags: form.tags.split(','), counterpart: form.counterpart || null,
       isBestSeller: form.isBestSeller, isActive: form.isActive, stockStatus: form.stockStatus,
     };
@@ -98,11 +98,11 @@ export default function ProductForm() {
           <fieldset>
             <legend className="label">Also show it in (optional)</legend>
             <div className="grid max-h-64 gap-x-6 gap-y-4 overflow-y-auto rounded-xl border border-line p-4 sm:grid-cols-3">
-              {shelves.collections.filter((c) => c.categories.some((x) => x._id !== form.category)).map((c) => (
+              {shelves.collections.filter((c) => (c.categories ?? []).some((x) => x._id !== form.category)).map((c) => (
                 <div key={c._id}>
                   <p className="mb-1.5 text-sm font-bold">{c.name}</p>
-                  {c.categories.filter((x) => x._id !== form.category).map((x) => (
-                    <label key={x._id} className="flex items-center gap-2 py-1 text-sm"><input type="checkbox" className="h-4 w-4 accent-ink" checked={form.categories.includes(x._id)} onChange={(e) => set({ categories: e.target.checked ? [...form.categories, x._id] : form.categories.filter((v) => v !== x._id) })} /> {x.name}</label>
+                  {(c.categories ?? []).filter((x) => x._id !== form.category).map((x) => (
+                    <label key={x._id} className="flex items-center gap-2 py-1 text-sm"><input type="checkbox" className="h-4 w-4 accent-ink" checked={(form.categories ?? []).includes(x._id)} onChange={(e) => set({ categories: e.target.checked ? [...(form.categories ?? []), x._id] : (form.categories ?? []).filter((v) => v !== x._id) })} /> {x.name}</label>
                   ))}
                 </div>
               ))}
@@ -121,8 +121,8 @@ export default function ProductForm() {
           <Check label="Pinned to the front" checked={form.featured} onChange={(e) => set({ featured: e.target.checked })} />
           <Check label="Best seller" checked={form.isBestSeller} onChange={(e) => set({ isBestSeller: e.target.checked })} />
         </div>
-        <button className="btn-primary" disabled={busy || !form.images.length}>{busy ? 'Saving…' : 'Save product'}</button>
-        {!form.images.length && <p className="text-sm text-ink-soft">Add at least one image to save.</p>}
+        <button className="btn-primary" disabled={busy || !(form.images?.length ?? 0)}>{busy ? 'Saving…' : 'Save product'}</button>
+        {!(form.images?.length ?? 0) && <p className="text-sm text-ink-soft">Add at least one image to save.</p>}
       </form>
     </>
   );

@@ -35,7 +35,7 @@ export default function Orders() {
   };
   const toggle = (id) => setSelected((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
   const ids = [...selected];
-  const allOnPage = data?.orders.length > 0 && data.orders.every((o) => selected.has(o._id));
+  const allOnPage = data?.orders?.length > 0 && data.orders.every((o) => selected.has(o._id));
   const filtered = FILTER_KEYS.filter((k) => params.get(k)).length;
   const exportQuery = new URLSearchParams([...params].filter(([k]) => k !== 'page'));
 
@@ -93,7 +93,7 @@ export default function Orders() {
       {status === 'abandoned' && <p className="mb-4 rounded-xl border border-ink/30 bg-surface p-4 text-ink">These customers started an online payment on the website but did not finish it. Do not print these orders.</p>}
       {error && <ErrorState error={error} onRetry={reload} />}
       {!data && loading && <Spinner />}
-      {data && (data.orders.length ? (
+      {data && (data.orders?.length ? (
         <>
           <div className="mb-2 flex items-center justify-between gap-3 px-1 text-sm">
             <Check label={allOnPage ? 'Unselect all' : `Select all on this page`} checked={allOnPage} onChange={() => setSelected(allOnPage ? new Set() : new Set(data.orders.map((o) => o._id)))} />

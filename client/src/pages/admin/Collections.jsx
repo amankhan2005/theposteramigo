@@ -77,10 +77,10 @@ export default function Collections() {
             <CategoryThumb category={c} className="w-9" />
             <span className="min-w-0 flex-1 basis-40 leading-tight">
               <span className="block font-semibold">{c.name}</span>
-              <span className="text-sm text-ink-soft">{counts(c)} · {c.categories.length} categories{c.showInNav && ' · menu'}{c.featuredOnHome && ` · home row ${c.homeOrder}`}{c.spotlight && ' · gallery wall'}</span>
+              <span className="text-sm text-ink-soft">{counts(c)} · {(c.categories?.length ?? 0)} categories{c.showInNav && ' · menu'}{c.featuredOnHome && ` · home row ${c.homeOrder}`}{c.spotlight && ' · gallery wall'}</span>
             </span>
             <button className="p-1 text-sm font-medium underline" onClick={() => { setDraft({ ...BLANK, ...c }); window.scrollTo({ top: 0 }); }} aria-label={`Edit ${c.name}`}>Edit</button>
-            {!c.categories.length && <button className="p-1 text-sm font-medium text-error underline" onClick={() => remove(c)} aria-label={`Delete ${c.name}`}>Delete</button>}
+            {!(c.categories?.length ?? 0) && <button className="p-1 text-sm font-medium text-error underline" onClick={() => remove(c)} aria-label={`Delete ${c.name}`}>Delete</button>}
           </li>
         ))}
       </ul>

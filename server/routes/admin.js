@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import * as admin from '../controllers/admin.js';
+import { changePassword } from '../controllers/auth.js';
 import * as orders from '../controllers/adminOrders.js';
 import * as finance from '../controllers/finance.js';
 import { saveUpload } from '../controllers/uploads.js';
@@ -12,6 +13,7 @@ import * as walls from '../controllers/walls.js';
 import { requireAdmin } from '../middleware/auth.js';
 import { uploadReceipt } from '../middleware/receipt.js';
 import { uploadImage } from '../middleware/upload.js';
+import { authLimiter } from '../middleware/security.js';
 import { validate } from '../middleware/validate.js';
 import { schemas as s } from '../utils/schemas.js';
 
@@ -21,6 +23,8 @@ router.use(requireAdmin);
 const id = validate({ params: s.id });
 
 router.get('/stats', orders.dashboard);
+// Admin > Account: the admin's own password. Every other session of theirs ends.
+router.post('/account/password', authLimiter, validate({ body: s.changePassword }), changePassword);
 router.post('/upload', uploadImage('products'), admin.adminUpload);
 // A customer's photo for an order typed in by hand. Private, like the ones customers upload.
 router.post('/upload/custom', uploadImage('custom-prints', { isPrivate: true }), saveUpload('custom'));

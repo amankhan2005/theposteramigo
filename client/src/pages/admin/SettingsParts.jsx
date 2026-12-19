@@ -50,20 +50,20 @@ export function DeliveryFields({ value, onChange }) {
 const EMAILS = [['approved', 'Email when you approve somebody'], ['rejected', 'Email when you reject somebody']];
 
 export function CollabFields({ value, onChange, contactEmail }) {
-  const setPerk = (i, changes) => onChange({ perks: value.perks.map((p, n) => (n === i ? { ...p, ...changes } : p)) });
+  const setPerk = (i, changes) => onChange({ perks: (value.perks ?? []).map((p, n) => (n === i ? { ...p, ...changes } : p)) });
   return (
     <section className="space-y-4">
       <div><h2 className="text-xl">Creator collab</h2><p className="mt-1 text-ink-soft">“What you get” on the Creator collab page, and the emails to creators.</p></div>
       <ul className="space-y-3">
-        {value.perks.map((p, i) => (
+        {(value.perks ?? []).map((p, i) => (
           <li key={i} className="card grid gap-3 p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
             <Field label="Title" required maxLength={60} value={p.title} onChange={(e) => setPerk(i, { title: e.target.value })} />
             <Field label="Text" maxLength={160} value={p.text || ''} onChange={(e) => setPerk(i, { text: e.target.value })} />
-            <button type="button" className="icon-btn text-error disabled:opacity-30" disabled={value.perks.length < 2} onClick={() => onChange({ perks: value.perks.filter((_, n) => n !== i) })} aria-label={`Remove ${p.title || 'this card'}`}><Trash2 size={20} /></button>
+            <button type="button" className="icon-btn text-error disabled:opacity-30" disabled={(value.perks?.length ?? 0) < 2} onClick={() => onChange({ perks: (value.perks ?? []).filter((_, n) => n !== i) })} aria-label={`Remove ${p.title || 'this card'}`}><Trash2 size={20} /></button>
           </li>
         ))}
       </ul>
-      {value.perks.length < 4 && <button type="button" className="btn-outline btn-sm" onClick={() => onChange({ perks: [...value.perks, { title: '', text: '' }] })}>Add a card</button>}
+      {(value.perks?.length ?? 0) < 4 && <button type="button" className="btn-outline btn-sm" onClick={() => onChange({ perks: [...(value.perks ?? []), { title: '', text: '' }] })}>Add a card</button>}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="You reply within, in working days" {...number} max={60} value={value.replyDays} onChange={(e) => onChange({ replyDays: e.target.value })} />
         <Field label="Send new applications to" type="email" placeholder={contactEmail} value={value.alertEmail || ''} onChange={(e) => onChange({ alertEmail: e.target.value })} hint="Empty: your contact email" />

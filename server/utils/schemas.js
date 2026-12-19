@@ -154,6 +154,10 @@ export const schemas = {
     phone: phone.optional().or(z.literal('').transform(() => undefined)),
     password: z.string({ error: 'Password is required' }).min(8, 'Use at least 8 characters').max(72, 'Use at most 72 characters'),
   }),
+  changePassword: z.object({
+    currentPassword: z.string().max(200).optional(),
+    newPassword: z.string({ error: 'Choose a new password' }).min(10, 'Use at least 10 characters').max(72, 'Use at most 72 characters'),
+  }),
   google: z.object({ credential: z.string({ error: 'Google sign-in did not work. Please try again.' }).min(20).max(4096) }),
   login: z.object({ email, password: z.string({ error: 'Password is required' }).min(1, 'Password is required').max(200) }),
   updateMe: z.object({

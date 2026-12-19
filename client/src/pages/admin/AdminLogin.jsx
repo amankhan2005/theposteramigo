@@ -44,7 +44,9 @@ export default function AdminLogin() {
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); const body = Object.fromEntries(new FormData(e.currentTarget)); run(() => adminLogin(body)); }}>
           <Field label="Email" name="email" type="email" autoComplete="email" required error={fields.email} />
           <Field label="Password" name="password" type="password" autoComplete="current-password" required error={fields.password} />
-          {error && !Object.keys(fields).length && <p role="alert" className="notice-error">{error.message}</p>}
+          {error && !Object.keys(fields).length && <p role="alert" className="notice-error">{error.status === 401 ? 'Email or password is wrong' : error.message}</p>}
+          {/* The same for every failed login, so the page never tells anyone which emails have accounts */}
+          {error?.status === 401 && <p className="text-sm text-ink-soft">If this account uses Google sign-in, it has no admin password: ask the owner to set an admin password.</p>}
           <button className="btn-dark btn-pop w-full" disabled={busy}>{busy ? 'One moment…' : 'Log in'}</button>
         </form>
       </div>

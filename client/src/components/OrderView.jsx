@@ -33,7 +33,7 @@ export function OrderItems({ order }) {
   return (
     <div>
       <ul className="space-y-3">
-        {order.items.map((i, n) => (
+        {(order.items ?? []).map((i, n) => (
           <li key={n} className="flex items-center gap-3">
             <LineImage line={i} width={120} className="h-14 w-12" />
             <span className="min-w-0 flex-1 leading-snug">{i.title} <span className="whitespace-nowrap text-ink-soft">× {i.qty}</span><span className="block text-sm text-ink-soft">{sizeLabel(i)}</span></span>
@@ -52,4 +52,7 @@ export function OrderItems({ order }) {
   );
 }
 
-export const orderLine = (o) => `${formatDate(o.createdAt)} · ${plural(o.items.reduce((n, i) => n + i.qty, 0), o.items.some((i) => i.size === PACK) ? 'item' : 'poster')} · ${rupees(o.total)}`;
+export const orderLine = (o) => {
+  const items = o.items ?? [];
+  return `${formatDate(o.createdAt)} · ${plural(items.reduce((n, i) => n + (i.qty || 0), 0), items.some((i) => i.size === PACK) ? 'item' : 'poster')} · ${rupees(o.total || 0)}`;
+};
