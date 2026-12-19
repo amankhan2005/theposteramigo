@@ -19,6 +19,7 @@ import { startEmailRetries } from './utils/emailService.js';
 import { startRequestExpiry } from './controllers/requests.js';
 import { mailProvider } from './utils/mail.js';
 import { upgradeStore } from './utils/upgrade.js';
+import { startScheduler } from './utils/scheduler.js';
 
 assertEnv();
 
@@ -57,6 +58,7 @@ const server = app.listen(env.port, () => {
 startCleanup();
 startEmailRetries();
 startRequestExpiry();
+startScheduler();
 startRepeats();
 server.on('error', (err) => {
   console.error(err.code === 'EADDRINUSE' ? `Port ${env.port} is already in use. Set PORT in .env.` : err);

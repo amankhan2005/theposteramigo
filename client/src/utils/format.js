@@ -11,7 +11,7 @@ export const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** What customers see. "new" is an order the shop has not looked at yet. */
 export const STATUS_LABEL = {
-  new: 'Order placed', confirmed: 'Confirmed', printing: 'Printing', packed: 'Packed', shipped: 'Shipped', delivered: 'Delivered', cancelled: 'Cancelled', returned: 'Returned',
+  new: 'Order placed', confirmed: 'Confirmed', printing: 'Printing', packed: 'Packed', shipped: 'Shipped', out_for_delivery: 'Out for delivery', delivered: 'Delivered', cancelled: 'Cancelled', returned: 'Returned',
 };
 
 export const METHOD_LABEL = { upi: 'UPI', cash: 'Cash', bank: 'Bank transfer', razorpay: 'Razorpay', cod: 'Cash on Delivery', other: 'Other' };

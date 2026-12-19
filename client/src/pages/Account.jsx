@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { FileText, KeyRound, Package, Plus } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { API_URL } from '../api/client';
+import api, { API_URL } from '../api/client';
 import AddressFields, { EMPTY_ADDRESS, validateAddress } from '../components/AddressFields';
-import { OrderItems, orderLine, StatusTimeline } from '../components/OrderView';
+import { OrderItems, orderLine, ShippingInfo, StatusTimeline } from '../components/OrderView';
 import GoogleButton from '../components/GoogleButton';
 import Modal from '../components/Modal';
 import PasswordForm from '../components/PasswordForm';
@@ -36,6 +36,28 @@ export default function Account() {
   );
 }
 
+/** A delivered order: open the review page for it (a fresh signed link, so no email is needed). */
+function WriteReview({ order }) {
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+  const open = async () => {
+    setBusy(true);
+    try {
+      const { token } = await api.post(`/orders/${order.orderNumber}/review-link`);
+      navigate(`/review?t=${encodeURIComponent(token)}`);
+    } catch (err) {
+      toast.error(err.message);
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-surface p-4">
+      <p>{order.reviewed ? 'Thank you for your review.' : 'How do your posters look?'}</p>
+      <button type="button" className={order.reviewed ? 'btn-outline btn-sm' : 'btn-primary btn-sm'} disabled={busy} onClick={open}>{busy ? 'Opening…' : order.reviewed ? 'See or add reviews' : 'Write a review'}</button>
+    </div>
+  );
+}
+
 function Orders() {
   const { data, loading, error, reload } = useFetch('/orders/mine');
   return (
@@ -53,10 +75,9 @@ function Orders() {
                 <span className="rounded-full bg-surface px-3 py-1 text-sm font-semibold">{STATUS_LABEL[o.orderStatus]}</span>
               </summary>
               <div className="space-y-5 border-t border-line p-4 sm:p-5">
-                <StatusTimeline status={o.orderStatus} />
-                {(o.courier || o.trackingId) && (
-                  <p>{o.courier && <>Courier: <strong>{o.courier}</strong>{o.trackingId && ' · '}</>}{o.trackingId && <>Tracking ID: <strong className="select-all break-all">{o.trackingId}</strong></>}{o.trackingUrl && <> · <a href={o.trackingUrl} target="_blank" rel="noreferrer" className="link">Track parcel</a></>}</p>
-                )}
+                <StatusTimeline status={o.orderStatus} statusAt={o.statusAt} />
+                <ShippingInfo order={o} />
+                {o.orderStatus === 'delivered' && <WriteReview order={o} />}
                 <p className="text-ink-soft">{paymentLabel(o)}</p>
                 <OrderItems order={o} />
                 {o.invoice && <a href={`${API_URL}/orders/${o.orderNumber}/invoice.pdf`} className="btn-outline btn-sm"><FileText size={16} aria-hidden="true" /> Download invoice {o.invoice.number}</a>}

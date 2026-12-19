@@ -4,5 +4,7 @@ Disallow: /account
 Disallow: /checkout
 Disallow: /cart
 Disallow: /order-success
+Disallow: /review
+Disallow: /unsubscribe
 
 Sitemap: https://theposteramigo.shop/sitemap.xml

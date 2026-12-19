@@ -2,6 +2,8 @@
 import yazl from 'yazl';
 import EmailLog from '../models/EmailLog.js';
 import Invoice from '../models/Invoice.js';
+import ScheduledEmail from '../models/ScheduledEmail.js';
+import { orderLink, trackingLink } from '../utils/links.js';
 import Order, { CONFIRMED, EDITABLE_STATUSES, isConfirmed } from '../models/Order.js';
 import Product from '../models/Product.js';
 import Settings from '../models/Settings.js';
@@ -16,7 +18,7 @@ import { escapeRegex, newOrderNumber, startOfTodayIST } from '../utils/misc.js';
 import { monthMoney } from './finance.js';
 import { balanceOf, inr, orderTotals, paymentTotals } from '../utils/money.js';
 import { EMAIL_NAMES, METHOD_LABEL, PAYMENT_LABEL } from '../utils/orderEmails.js';
-import { actor, addPayment, afterOrderConfirmed, applyPayments, audit, cancelOrder, changeStatus, emailPayment, removePayment, STATUS_NAMES, undoCancel, undoCancelProblem } from '../utils/orderOps.js';
+import { actor, addPayment, afterOrderConfirmed, applyPayments, audit, cancelOrder, changeStatus, emailPayment, removePayment, STATUS_NAMES, undoCancel, undoCancelProblem, saveTracking } from '../utils/orderOps.js';
 import { forShop, offerKind, priceCart } from '../utils/priceCart.js';
 import { printFiles } from '../utils/storage.js';
 import { checkToken, contentType, DOWNLOAD_MINUTES, downloadToken, fileList, filesOf, MAX_ZIP_ORDERS, sendZip } from '../utils/orderFiles.js';
@@ -92,14 +94,16 @@ const withPrintFiles = (order) => ({
 
 async function orderView(id) {
   const order = normalizeOrder(found(await Order.findById(id).lean()));
-  const [emails, invoices] = await Promise.all([
+  const [emails, invoices, scheduled, settings] = await Promise.all([
     EmailLog.find({ order: order._id }).sort({ createdAt: -1 }).lean(),
     Invoice.find({ order: order._id }).select('number version createdAt').sort({ version: -1 }).lean(),
+    ScheduledEmail.find({ order: order._id }).sort({ dueAt: 1 }).lean(),
+    Settings.get(),
   ]);
   const files = await fileList(order).catch(() => []);
   return {
-    order: { ...withPrintFiles(order), balance: balanceOf(order), confirmed: isConfirmed(order), editable: EDITABLE_STATUSES.includes(order.orderStatus), cancellable: EDITABLE_STATUSES.includes(order.orderStatus), undoCancel: order.orderStatus === 'cancelled' && !undoCancelProblem(order) },
-    emails, invoices, files,
+    order: { ...withPrintFiles(order), balance: balanceOf(order), confirmed: isConfirmed(order), editable: EDITABLE_STATUSES.includes(order.orderStatus), cancellable: EDITABLE_STATUSES.includes(order.orderStatus), undoCancel: order.orderStatus === 'cancelled' && !undoCancelProblem(order), trackingLink: trackingLink(order, settings), customerLink: orderLink(order) },
+    emails, invoices, files, scheduled,
   };
 }
 
@@ -306,13 +310,10 @@ export async function uncancel(req, res) {
 
 /** Courier and tracking, changed without changing the status. */
 export async function saveShipping(req, res) {
+  const { sendEmail = true, ...changes } = req.valid.body;
   const order = found(await Order.findById(req.valid.params.id));
-  const before = { courier: order.courier, trackingId: order.trackingId, trackingUrl: order.trackingUrl };
-  order.set(Object.fromEntries(Object.entries(req.valid.body).filter(([, v]) => v !== undefined)));
-  order.timeline.push({ ...actor(req.user), type: 'edit', text: `Shipping details: ${[order.courier, order.trackingId].filter(Boolean).join(', ') || 'cleared'}` });
-  await order.save();
-  await audit(req.user, 'order.shipping', 'order', { id: order._id, label: order.orderNumber, before, after: { courier: order.courier, trackingId: order.trackingId, trackingUrl: order.trackingUrl } });
-  res.json(await orderView(order._id));
+  const { email } = await saveTracking(order, changes, { sendEmail, user: req.user });
+  res.json({ ...(await orderView(order._id)), email: email && { status: email.status, error: email.error } });
 }
 
 export async function recordPayment(req, res) {
@@ -340,8 +341,13 @@ export async function deletePayment(req, res) {
 export async function previewEmail(req, res) {
   const order = found(await Order.findById(req.valid.params.id));
   const { type } = req.valid.params;
-  const custom = type === 'custom' ? { subject: req.valid.query.subject || 'A message about your order', message: req.valid.query.message || 'Your message will appear here.' } : undefined;
-  const { subject, html, text, attachments } = await buildOrderEmail(order, type, custom);
+  const { subject: s, message: m, status, courier, trackingId, trackingUrl } = req.valid.query;
+  const custom = type === 'custom' ? { subject: s || 'A message about your order', message: m || 'Your message will appear here.' } : undefined;
+  // The status dialog shows the email as it will be after the change (not saved)
+  if (status) order.orderStatus = status;
+  for (const [k, v] of Object.entries({ courier, trackingId, trackingUrl })) if (v !== undefined) order[k] = v;
+  const event = type === 'tracking' ? `${req.query.updated === 'true' ? 'changed' : 'added'}:` : undefined;
+  const { subject, html, text, attachments } = await buildOrderEmail(order, type, custom, { event });
   res.json({ subject, html, text, attachments: attachments.map((a) => a.filename), name: EMAIL_NAMES[type] });
 }
 
@@ -366,7 +372,7 @@ export async function listEmails(req, res) {
   const { status, page, limit } = req.valid.query;
   const filter = status === 'problem' ? { status: { $in: ['failed', 'retrying', 'bounced', 'complained'] } } : status ? { status } : {};
   const [emails, total] = await Promise.all([
-    EmailLog.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).populate('order', 'orderNumber').populate('request', 'code').populate('creator', 'name').lean(),
+    EmailLog.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).populate('order', 'orderNumber').populate('request', 'code').populate('creator', 'name').populate('review', 'name').lean(),
     EmailLog.countDocuments(filter),
   ]);
   res.json({ emails, total, page, pages: Math.ceil(total / limit) });
@@ -416,7 +422,7 @@ export async function labels(req, res) {
 // ---------- Many orders at once
 
 export async function bulkStatus(req, res) {
-  const { ids, status, courier, sendEmail, reason, note } = req.valid.body;
+  const { ids, status, courier, later, sendEmail, reason, note } = req.valid.body;
   const results = [];
   for (const order of await chosen(ids)) {
     try {
@@ -426,7 +432,7 @@ export async function bulkStatus(req, res) {
         continue;
       }
       if (!isConfirmed(order)) throw new ApiError(409, 'online payment never finished');
-      const { email } = await changeStatus(order, status, { shipping: courier ? { courier } : {}, sendEmail, user: req.user });
+      const { email } = await changeStatus(order, status, { shipping: { ...(courier && { courier }), later }, sendEmail, user: req.user });
       results.push({ id: order._id, orderNumber: order.orderNumber, ok: true, email: email?.status });
     } catch (err) {
       results.push({ id: order._id, orderNumber: order.orderNumber, ok: false, error: err.message });

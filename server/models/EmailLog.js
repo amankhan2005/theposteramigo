@@ -1,12 +1,14 @@
 import mongoose from 'mongoose';
 
 /** Emails about an order (to the customer, or the admin alerts). */
-export const ORDER_EMAIL_TYPES = ['confirmed', 'shipped', 'delivered', 'cancelled', 'payment', 'refunded', 'invoice', 'custom', 'admin_new_order', 'admin_cancelled'];
+export const ORDER_EMAIL_TYPES = ['confirmed', 'printing', 'packed', 'shipped', 'tracking', 'out_for_delivery', 'delivered', 'review_request', 'review_reminder', 'cancelled', 'payment', 'refunded', 'invoice', 'custom', 'admin_new_order', 'admin_cancelled'];
+/** About a review. */
+export const REVIEW_EMAIL_TYPES = ['review_thanks', 'admin_new_review'];
 /** About an Instagram or WhatsApp order request. */
 export const REQUEST_EMAIL_TYPES = ['admin_new_request'];
 /** About a creator collab application. */
 export const CREATOR_EMAIL_TYPES = ['creator_received', 'creator_approved', 'creator_rejected', 'admin_new_creator'];
-export const EMAIL_TYPES = [...ORDER_EMAIL_TYPES, ...REQUEST_EMAIL_TYPES, ...CREATOR_EMAIL_TYPES];
+export const EMAIL_TYPES = [...ORDER_EMAIL_TYPES, ...REQUEST_EMAIL_TYPES, ...CREATOR_EMAIL_TYPES, ...REVIEW_EMAIL_TYPES];
 export const EMAIL_STATUSES = ['queued', 'sending', 'retrying', 'sent', 'failed', 'skipped', 'delivered', 'bounced', 'complained'];
 
 /**
@@ -20,6 +22,7 @@ const emailLogSchema = new mongoose.Schema(
     order: { type: mongoose.Schema.Types.ObjectId, ref: 'Order', index: true },
     request: { type: mongoose.Schema.Types.ObjectId, ref: 'OrderRequest', index: true, sparse: true },
     creator: { type: mongoose.Schema.Types.ObjectId, ref: 'CreatorApplication', index: true, sparse: true },
+    review: { type: mongoose.Schema.Types.ObjectId, ref: 'Review', index: true, sparse: true },
     type: { type: String, enum: EMAIL_TYPES, required: true },
     event: { type: String, default: '' },
     auto: { type: Boolean, default: false },
@@ -42,6 +45,7 @@ const once = (field) => ({ unique: true, name: `${field}_auto_once`, partialFilt
 emailLogSchema.index({ order: 1, type: 1, event: 1 }, once('order'));
 emailLogSchema.index({ request: 1, type: 1, event: 1 }, once('request'));
 emailLogSchema.index({ creator: 1, type: 1, event: 1 }, once('creator'));
+emailLogSchema.index({ review: 1, type: 1, event: 1 }, once('review'));
 emailLogSchema.index({ status: 1, nextAttemptAt: 1 });
 
 /** The index from before requests and creators were logged: it would let only one of those through. Dropped once. */

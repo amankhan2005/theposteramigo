@@ -3,7 +3,7 @@ import Collection from '../models/Collection.js';
 import Page from '../models/Page.js';
 import Product from '../models/Product.js';
 import Reel from '../models/Reel.js';
-import Review from '../models/Review.js';
+import { reviewSummary } from './reviews.js';
 import Settings from '../models/Settings.js';
 import { env } from '../config/env.js';
 import { ApiError } from '../utils/ApiError.js';
@@ -115,10 +115,7 @@ export async function getProduct(req, res) {
   }
 
   if (!product.counterpart?.isActive) product.counterpart = null;
-  const [rating] = await Review.aggregate([
-    { $match: { product: product._id, isApproved: true } },
-    { $group: { _id: null, average: { $avg: '$rating' }, count: { $sum: 1 } } },
-  ]);
+  const rating = await reviewSummary(product._id); // approved reviews from real buyers only
   const { category } = product;
   res.json({
     product: {

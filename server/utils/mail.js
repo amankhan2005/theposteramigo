@@ -22,10 +22,10 @@ const fileName = (subject) => `${new Date().toISOString().replace(/[:.]/g, '-')}
  * attachments: [{ filename, content: Buffer }]. idempotencyKey: Resend sends a key only once in 24 hours.
  * Resolves to { id }: Resend's message ID, or the outbox file.
  */
-export async function deliver({ to, subject, html, text, replyTo = defaultReplyTo, attachments = [], idempotencyKey, tags }) {
+export async function deliver({ to, subject, html, text, replyTo = defaultReplyTo, attachments = [], idempotencyKey, tags, headers }) {
   if (mailProvider === 'resend') {
     const { data, error } = await resend.emails.send(
-      { from, to, subject, html, text, replyTo: replyTo || undefined, attachments: attachments.map((a) => ({ filename: a.filename, content: a.content })), tags },
+      { from, to, subject, html, text, replyTo: replyTo || undefined, attachments: attachments.map((a) => ({ filename: a.filename, content: a.content })), tags, headers },
       idempotencyKey ? { idempotencyKey } : undefined
     );
     if (error) throw new Error(`Resend: ${error.message || error.name || 'the email was refused'}`);

@@ -9,6 +9,9 @@ import { after, before, test } from 'node:test';
 const uri = process.env.TEST_MONGO_URI;
 const outbox = fs.mkdtempSync(path.join(os.tmpdir(), 'tpa-outbox-'));
 process.env.MAIL_OUTBOX = outbox;
+// Never send real emails from a test, even when server/.env holds the Resend key (dotenv keeps values set here)
+process.env.RESEND_API_KEY = '';
+process.env.NODE_ENV = 'test';
 process.env.ADMIN_EMAIL = 'owner@example.com';
 
 let mongoose; let Order; let EmailLog; let Invoice; let Settings; let ops; let invoice; let emails;
@@ -65,7 +68,7 @@ test('shipped and delivered emails go once each, and only when asked', { skip: !
   ({ order } = await ops.changeStatus(order, 'delivered', { sendEmail: true }));
   ({ order } = await ops.changeStatus(order, 'delivered', { sendEmail: true }));
   assert.equal(await EmailLog.countDocuments({ order: order._id, type: 'delivered' }), 1);
-  assert.equal(sentFiles(`Your order ${order.orderNumber} is on its way`), 1);
+  assert.equal(sentFiles(`Your order ${order.orderNumber} has been dispatched`), 1);
   // A manual send is always allowed and logged on its own
   await emails.sendOrderEmail(order, 'shipped', {});
   assert.equal(await EmailLog.countDocuments({ order: order._id, type: 'shipped' }), 2);

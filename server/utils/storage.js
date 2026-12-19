@@ -12,6 +12,13 @@ const signed = (publicId, transformation) =>
 /** A small copy of a private photo, for the cart and the order page. The signature only opens this size. */
 export const previewUrl = (publicId) => signed(publicId, [{ width: 960, height: 960, crop: 'limit' }, { quality: 'auto', fetch_format: 'auto' }]);
 
+/** A review or customer photo at screen size: private ones through a link signed for that size only. */
+export function photoUrl(photo, width = 1200) {
+  if (!photo?.public_id) return photo?.url || '';
+  if (!photo.private || photo.public_id.startsWith('local/') || !env.cloudinaryReady) return photo.url;
+  return signed(photo.public_id, [{ width, height: width, crop: 'limit' }, { quality: 'auto', fetch_format: 'auto' }]);
+}
+
 /** The customer's original file. */
 export async function readOriginal({ public_id: id, private: isPrivate }) {
   if (id.startsWith('local/')) return fs.readFile(localFile(id));

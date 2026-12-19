@@ -7,7 +7,7 @@ import { inches, sheetOf, SIZE_KEYS, SIZES, SPLIT_SIZES } from '../../config/moc
 import { useStore } from '../../context/StoreContext';
 import { useFetch } from '../../hooks/useFetch';
 import { STATES } from '../../utils/states';
-import { BusinessFields, CollabFields, DeliveryFields, EmailSettings, ListFields, OrderEmailFields, PolaroidFields } from './SettingsParts';
+import { BusinessFields, CollabFields, CourierFields, DeliveryFields, EmailSettings, ListFields, OrderEmailFields, PolaroidFields, ReviewFields } from './SettingsParts';
 import { attempt, Check, Title } from './ui';
 import SetPrices from './SetPrices';
 
@@ -44,10 +44,10 @@ export default function Settings() {
 
   const submit = async (e) => {
     e.preventDefault();
-    const { prices, compareAt, offers, minOrder, paper, announcementText, contactEmail, replyTime, delivery, polaroids, collab, websiteOrdersEnabled, polaroidsEnabled, business, orderEmails, emails, orderSources, revenueSources, expenseCategories, couriers, wallCollectionDiscount } = form;
+    const { prices, compareAt, offers, minOrder, paper, announcementText, contactEmail, replyTime, delivery, polaroids, collab, websiteOrdersEnabled, polaroidsEnabled, business, orderEmails, emails, orderSources, revenueSources, expenseCategories, couriers, reviews, wallCollectionDiscount } = form;
     const pocket = { name: form.pocket?.name || 'Pocket', active: Boolean(form.pocket?.active), inCombo: Boolean(form.pocket?.inCombo) };
     setBusy(true);
-    const res = await attempt(() => api.put('/admin/settings', { prices, compareAt, offers, minOrder, paper, announcementText, contactEmail, replyTime, delivery, polaroids, collab, websiteOrdersEnabled, polaroidsEnabled, business, orderEmails, emails, orderSources, revenueSources, expenseCategories, couriers, pocket, wallCollectionDiscount }), 'Settings saved');
+    const res = await attempt(() => api.put('/admin/settings', { prices, compareAt, offers, minOrder, paper, announcementText, contactEmail, replyTime, delivery, polaroids, collab, websiteOrdersEnabled, polaroidsEnabled, business, orderEmails, emails, orderSources, revenueSources, expenseCategories, couriers: (couriers || []).filter((c) => c.name?.trim()), reviews, pocket, wallCollectionDiscount }), 'Settings saved');
     setBusy(false);
     if (res) { setForm(res.settings); reloadSettings(); }
   };
@@ -144,6 +144,8 @@ export default function Settings() {
         <BusinessFields value={form.business} states={STATES} onChange={(changes) => set({ business: { ...form.business, ...changes } })} />
         <OrderEmailFields value={form.orderEmails} onChange={(changes) => set({ orderEmails: { ...form.orderEmails, ...changes } })} />
         <EmailSettings value={form.emails} onChange={(changes) => set({ emails: { ...form.emails, ...changes } })} />
+        <ReviewFields value={form.reviews} onChange={(changes) => set({ reviews: { ...form.reviews, ...changes } })} />
+        <CourierFields value={form.couriers} onChange={(couriers) => set({ couriers })} />
         <ListFields value={form} onChange={set} />
         <section className="space-y-4">
           <h2 className="text-xl">Shop details</h2>

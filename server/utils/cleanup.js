@@ -1,5 +1,6 @@
 import Order, { CLOSED_STATUSES, CONFIRMED } from '../models/Order.js';
 import OrderRequest from '../models/OrderRequest.js';
+import Review from '../models/Review.js';
 import Upload from '../models/Upload.js';
 import { deleteImage } from './storage.js';
 
@@ -32,6 +33,14 @@ export async function cleanPhotos(now = Date.now()) {
   const old = Upload.find({ kind: { $in: ['custom', 'polaroid'] }, createdAt: { $lt: ago(KEEP_PHOTOS.unordered) } }).lean().cursor();
   for await (const photo of old) {
     if (needed.has(photo.public_id) || !(await deleteImage(photo.public_id, { isPrivate: photo.private }))) continue;
+    await Upload.deleteOne({ _id: photo._id });
+    removed++;
+  }
+  // Wall photos added on the review page but never sent with a review
+  const kept = new Set((await Review.distinct('photos.public_id')).filter(Boolean));
+  const unsent = Upload.find({ kind: 'review', private: true, createdAt: { $lt: ago(KEEP_PHOTOS.unordered) } }).lean().cursor();
+  for await (const photo of unsent) {
+    if (kept.has(photo.public_id) || !(await deleteImage(photo.public_id, { isPrivate: true }))) continue;
     await Upload.deleteOne({ _id: photo._id });
     removed++;
   }

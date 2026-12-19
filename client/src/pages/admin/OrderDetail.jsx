@@ -21,9 +21,9 @@ import { FILTERS, PACK } from '../../utils/polaroid';
 import { sizeLabel, sizeOf } from '../../utils/sizes';
 import { openFile, PrintLabels } from './Orders';
 import { CancelDialog, downloadFile, downloadFiles } from './OrderTools';
-import { attempt, Check, EMAIL_NAMES, FLOW, METHODS, PaymentBadge, STATUS, StatusBadge, Title } from './ui';
+import { attempt, Check, courierNames, EMAIL_NAMES, markAs, METHODS, nextStatus, PaymentBadge, STATUS, STATUS_EMAIL, StatusBadge, Title } from './ui';
 
-export const EMAILS = [['confirmed', 'Order confirmed'], ['invoice', 'Invoice'], ['shipped', 'Shipped'], ['delivered', 'Delivered'], ['cancelled', 'Cancelled'], ['refunded', 'Refunded'], ['custom', 'Custom message']];
+export const EMAILS = [['confirmed', 'Order confirmed'], ['invoice', 'Invoice'], ['printing', 'Printing'], ['packed', 'Packed'], ['shipped', 'Shipped'], ['tracking', 'Tracking details'], ['out_for_delivery', 'Out for delivery'], ['delivered', 'Delivered'], ['review_request', 'Review request'], ['cancelled', 'Cancelled'], ['refunded', 'Refunded'], ['custom', 'Custom message']];
 const EMAIL_STATUS = { queued: 'Waiting', sending: 'Sending', retrying: 'Will retry', sent: 'Sent', failed: 'Failed', skipped: 'Not sent', delivered: 'Delivered', bounced: 'Bounced', complained: 'Marked as spam' };
 const today = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
 
@@ -56,14 +56,13 @@ function OrderDetail() {
     }
     return res;
   };
-  const next = FLOW[FLOW.indexOf(order.orderStatus) + 1];
+  const next = nextStatus(order.orderStatus);
   const firstName = (a.name || '').split(' ')[0];
   const changeTo = (status) => {
     if (status === 'cancelled') return setDialog({ kind: 'cancel' });
-    if (['shipped', 'delivered'].includes(status)) return setDialog({ kind: 'status', status });
-    run(() => api.post(`/admin/orders/${id}/status`, { status }), `Marked as ${STATUS[status].toLowerCase()}`);
+    setDialog({ kind: 'status', status });
   };
-  const waMessage = `Hi ${firstName}, an update on your Poster Amigo order ${order.orderNumber}: ${(STATUS[order.orderStatus] || order.orderStatus || '').toLowerCase()}.${order.trackingId ? ` Tracking ID: ${order.trackingId}` : ''}${order.trackingUrl ? ` ${order.trackingUrl}` : ''}`;
+  const waMessage = `Hi ${firstName}, an update on your Poster Amigo order ${order.orderNumber}: ${(STATUS[order.orderStatus] || order.orderStatus || '').toLowerCase()}.${order.trackingId ? ` Tracking ID: ${order.trackingId}` : ''}${order.trackingLink ? ` ${order.trackingLink}` : ''}`;
 
   return (
     <>
@@ -78,7 +77,7 @@ function OrderDetail() {
 
       {/* What to do next */}
       <div className="card mb-6 flex flex-wrap items-center gap-2 p-3">
-        {next && order.confirmed && <button className="btn-primary btn-sm" onClick={() => changeTo(next)}>Mark as {STATUS[next].toLowerCase()}</button>}
+        {next && order.confirmed && <button className="btn-primary btn-sm w-full sm:w-auto" onClick={() => changeTo(next)}>Next step: {markAs(next)}</button>}
         <label className="sr-only" htmlFor="status">Change status</label>
         <select id="status" className="select-pill" value="" onChange={(e) => e.target.value && changeTo(e.target.value)}>
           <option value="">Change status…</option>
@@ -109,7 +108,7 @@ function OrderDetail() {
         <div className="min-w-0 space-y-6">
           <PartBoundary name="items"><Items order={order} files={files} /></PartBoundary>
           <PartBoundary name="payments"><Payments order={order} onAdd={(kind) => setDialog({ kind: 'payment', payment: kind })} onRemove={(p) => window.confirm(`Remove this ${p.kind} of ${rupees(p.amount)}? It is kept in the activity log.`) && run(() => api.delete(`/admin/orders/${id}/payments/${p._id}`), 'Removed')} /></PartBoundary>
-          <PartBoundary name="emails"><Emails emails={emails} onRetry={(e) => attempt(() => api.post(`/admin/emails/${e._id}/retry`)).then((r) => { if (r) { toast[r.email.status === 'sent' ? 'success' : 'error'](r.email.status === 'sent' ? 'Email sent' : `Still failing: ${r.email.error}`); reload(); } })} /></PartBoundary>
+          <PartBoundary name="emails"><Emails emails={emails} scheduled={view.scheduled} customerLink={order.customerLink} onScheduled={async (j, action) => { if (await attempt(() => api.post(`/admin/emails/scheduled/${j._id}/${action}`), action === 'send' ? 'Done' : 'Cancelled')) reload(); }} onRetry={(e) => attempt(() => api.post(`/admin/emails/${e._id}/retry`)).then((r) => { if (r) { toast[r.email.status === 'sent' ? 'success' : 'error'](r.email.status === 'sent' ? 'Email sent' : `Still failing: ${r.email.error}`); reload(); } })} /></PartBoundary>
           <PartBoundary name="timeline"><Timeline order={order} /></PartBoundary>
         </div>
         <div className="min-w-0 space-y-6">
@@ -123,16 +122,16 @@ function OrderDetail() {
               <a href={`tel:+91${a.phone}`} className="btn-outline btn-sm">Call</a>
             </div>
           </section></PartBoundary>
-          <PartBoundary name="shipping"><Shipping order={order} couriers={settings?.couriers || []} onSave={(body) => run(() => api.put(`/admin/orders/${id}/shipping`, body), 'Shipping details saved')} /></PartBoundary>
+          <PartBoundary name="shipping"><Shipping order={order} couriers={settings?.couriers || []} onSave={(body) => run(() => api.put(`/admin/orders/${id}/shipping`, body), 'Shipping details saved')} trackingOn={settings?.emails?.tracking !== false} /></PartBoundary>
           <PartBoundary name="notes"><Notes order={order} onSave={(notes) => run(() => api.put(`/admin/orders/${id}/notes`, { notes }), 'Notes saved')} /></PartBoundary>
         </div>
       </div>
 
-      {dialog?.kind === 'status' && <StatusDialog order={order} status={dialog.status} couriers={settings?.couriers || []} onClose={close} onSave={async (body) => (await run(() => api.post(`/admin/orders/${id}/status`, body), `Marked as ${STATUS[body.status].toLowerCase()}`)) && close()} />}
+      {dialog?.kind === 'status' && <StatusDialog order={order} status={dialog.status} couriers={settings?.couriers || []} settings={settings} emails={emails} onClose={close} onSave={async (body) => (await run(() => api.post(`/admin/orders/${id}/status`, body), `Marked as ${STATUS[body.status].toLowerCase()}`)) && close()} />}
       {dialog?.kind === 'payment' && <PaymentDialog order={order} kind={dialog.payment} onClose={close} onSave={async (body) => (await run(() => api.post(`/admin/orders/${id}/payments`, body), body.kind === 'refund' ? 'Refund recorded' : 'Payment recorded')) && close()} />}
       {dialog?.kind === 'email' && <EmailDialog order={order} type={dialog.type} onClose={close} onSent={(res) => { setView(normalizeOrderView(res)); close(); }} />}
       {dialog?.kind === 'cancel' && <CancelDialog order={order} onClose={close} onSave={async (body) => (await run(() => api.post(`/admin/orders/${id}/cancel`, body), 'Order cancelled')) && close()} />}
-      {dialog?.kind === 'labels' && <PrintLabels ids={[id]} onClose={close} onPacked={async () => { await run(() => api.post(`/admin/orders/${id}/status`, { status: 'packed' }), 'Marked as packed'); close(); }} />}
+      {dialog?.kind === 'labels' && <PrintLabels ids={[id]} onClose={close} onPacked={() => setDialog({ kind: 'status', status: 'packed' })} />}
     </>
   );
 }
@@ -254,10 +253,33 @@ function Payments({ order, onAdd, onRemove }) {
   );
 }
 
-function Emails({ emails, onRetry }) {
+const SCHEDULED = { scheduled: 'Scheduled', sending: 'Sending', sent: 'Sent', skipped: 'Not sent', cancelled: 'Cancelled', failed: 'Failed' };
+
+function Emails({ emails, scheduled = [], customerLink, onRetry, onScheduled }) {
   return (
     <section className="card p-5">
-      <h2 className="text-lg">Emails</h2>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-lg">Emails</h2>
+        {customerLink && <a className="link text-sm" href={customerLink} target="_blank" rel="noreferrer">The customer's order page</a>}
+      </div>
+      {scheduled.length > 0 && (
+        <ul className="mt-2 divide-y divide-line rounded-lg bg-surface px-3">
+          {scheduled.map((j) => (
+            <li key={j._id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
+              <span className="min-w-0">
+                <strong>{EMAIL_NAMES[j.type] || j.type}</strong> · {SCHEDULED[j.status] || j.status}
+                <span className="block text-ink-soft">{j.status === 'scheduled' ? `Goes ${formatDateTime(j.dueAt)}` : `${formatDateTime(j.doneAt || j.updatedAt)}${j.reason ? `: ${j.reason}` : ''}`}</span>
+              </span>
+              {j.status === 'scheduled' && (
+                <span className="flex gap-2">
+                  <button type="button" className="btn-outline btn-sm" onClick={() => onScheduled(j, 'send')}>Send now</button>
+                  <button type="button" className="btn-outline btn-sm" onClick={() => onScheduled(j, 'cancel')}>Cancel</button>
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
       {!emails?.length ? <p className="mt-2 text-sm text-ink-soft">No emails yet.</p> : (
         <ul className="mt-2 divide-y divide-line">
           {emails.map((e) => {
@@ -297,7 +319,7 @@ function Timeline({ order }) {
   );
 }
 
-function Shipping({ order, couriers, onSave }) {
+function Shipping({ order, couriers, onSave, trackingOn }) {
   const [form, setForm] = useState({ courier: order.courier, trackingId: order.trackingId, trackingUrl: order.trackingUrl });
   useEffect(() => setForm({ courier: order.courier, trackingId: order.trackingId, trackingUrl: order.trackingUrl }), [order.courier, order.trackingId, order.trackingUrl]);
   const changed = form.courier !== order.courier || form.trackingId !== order.trackingId || form.trackingUrl !== order.trackingUrl;
@@ -306,9 +328,13 @@ function Shipping({ order, couriers, onSave }) {
       <h2 className="text-lg">Shipping</h2>
       {order.shippedAt && <p className="text-sm text-ink-soft">Shipped {formatDateTime(order.shippedAt)}{order.deliveredAt ? `, delivered ${formatDateTime(order.deliveredAt)}` : ''}</p>}
       <Field label="Courier" list="order-couriers" value={form.courier} onChange={(e) => setForm({ ...form, courier: e.target.value })} />
-      <datalist id="order-couriers">{couriers.map((c) => <option key={c} value={c} />)}</datalist>
+      <datalist id="order-couriers">{courierNames(couriers).map((c) => <option key={c} value={c} />)}</datalist>
       <Field label="Tracking ID" value={form.trackingId} onChange={(e) => setForm({ ...form, trackingId: e.target.value })} />
-      <Field label="Tracking link" type="url" placeholder="https://" value={form.trackingUrl} onChange={(e) => setForm({ ...form, trackingUrl: e.target.value })} />
+      <Field label="Tracking link (optional)" type="url" placeholder="https://" hint="Empty: built from the courier's link in Settings > Couriers" value={form.trackingUrl} onChange={(e) => setForm({ ...form, trackingUrl: e.target.value })} />
+      {order.trackingLink && <a className="link block break-all text-sm" href={order.trackingLink} target="_blank" rel="noreferrer">Open the courier's tracking page</a>}
+      {changed && ['shipped', 'out_for_delivery'].includes(order.orderStatus) && form.trackingId && form.trackingId !== order.trackingId && (
+        <p className="rounded-lg bg-surface p-3 text-sm">{trackingOn ? `Saving emails the customer "${order.trackingId ? 'Updated tracking details' : 'Your tracking details are here'}".` : 'The tracking email is switched off in Settings > Emails.'}</p>
+      )}
       {changed && <button className="btn-dark btn-sm w-full">Save shipping details</button>}
     </form>
   );
@@ -325,39 +351,77 @@ function Notes({ order, onSave }) {
   );
 }
 
-const STATUS_COPY = {
-  shipped: ['Mark as shipped', 'Send the Shipped email to the customer', true],
-  delivered: ['Mark as delivered', 'Send the Delivered email to the customer', true],
-  cancelled: ['Cancel this order', 'Send the Cancelled email to the customer', false],
-};
-
-function StatusDialog({ order, status, couriers, onClose, onSave }) {
-  const [title, emailLabel, emailOn] = STATUS_COPY[status];
-  const [form, setForm] = useState({ courier: order.courier || couriers[0] || '', trackingId: order.trackingId || '', trackingUrl: order.trackingUrl || '' });
-  const [sendEmail, setSendEmail] = useState(emailOn && Boolean(order.shippingAddress?.email));
-  const [busy, setBusy] = useState(false);
+/**
+ * Every status change: the courier and tracking for Shipped, then a preview of the email that goes out, with
+ * "Email the customer" ticked. The email is sent once per order and status; its switch is in Settings > Emails.
+ */
+export function StatusDialog({ order, status, couriers, settings, emails = [], onClose, onSave }) {
+  const type = STATUS_EMAIL[status];
   const ship = status === 'shipped';
+  const names = courierNames(couriers);
+  const [form, setForm] = useState({ courier: order.courier || '', trackingId: order.trackingId || '', trackingUrl: order.trackingUrl || '' });
+  const [later, setLater] = useState(false);
+  const switchedOff = type && settings?.emails?.[type] === false;
+  const alreadySent = type && emails.some((e) => e.type === type && e.auto && ['sent', 'delivered', 'queued', 'sending', 'retrying'].includes(e.status));
+  const canEmail = Boolean(type && order.shippingAddress?.email && !switchedOff && !alreadySent);
+  const [sendEmail, setSendEmail] = useState(canEmail);
+  const [preview, setPreview] = useState(null);
+  const [showPreview, setShowPreview] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const shipping = ship ? (later ? { courier: form.courier } : form) : {};
+  useEffect(() => {
+    if (!type) return undefined;
+    const timer = setTimeout(() => {
+      const q = new URLSearchParams({ status, ...(ship && { courier: shipping.courier || '', trackingId: shipping.trackingId || '', trackingUrl: shipping.trackingUrl || '' }) });
+      api.get(`/admin/orders/${order._id}/emails/${type}/preview?${q}`).then(setPreview, (err) => setPreview({ error: err.message }));
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [order._id, type, status, ship, later, shipping.courier, shipping.trackingId, shipping.trackingUrl]); // eslint-disable-line react-hooks/exhaustive-deps
   const submit = async (e) => {
     e.preventDefault();
     setBusy(true);
-    await onSave({ status, sendEmail, ...(ship ? form : {}) });
+    await onSave({ status, sendEmail: canEmail && sendEmail, ...(ship ? { ...shipping, later: later || !form.courier.trim() } : {}) });
     setBusy(false);
   };
+  const title = markAs(status);
   return (
-    <Modal title={title} onClose={onClose} footer={<button form="status-form" className="btn-primary w-full" disabled={busy}>{busy ? 'Saving…' : title}</button>}>
-      <form id="status-form" onSubmit={submit} className="space-y-4">
-        {ship && (
-          <>
-            <Field label="Courier" list="status-couriers" required value={form.courier} onChange={(e) => setForm({ ...form, courier: e.target.value })} />
-            <datalist id="status-couriers">{couriers.map((c) => <option key={c} value={c} />)}</datalist>
-            <Field label="Tracking ID" value={form.trackingId} onChange={(e) => setForm({ ...form, trackingId: e.target.value })} />
-            <Field label="Tracking link" type="url" placeholder="https://" hint="The customer gets a Track your parcel button" value={form.trackingUrl} onChange={(e) => setForm({ ...form, trackingUrl: e.target.value })} />
-          </>
+    <Modal place={type ? 'wide' : undefined} title={title} onClose={onClose} footer={<button form="status-form" className="btn-primary w-full" disabled={busy}>{busy ? 'Saving…' : `${title}${canEmail && sendEmail ? ' and email' : ''}`}</button>}>
+      <form id="status-form" onSubmit={submit} className={type ? 'grid gap-5 lg:grid-cols-[18rem_1fr]' : 'space-y-4'}>
+        <div className="space-y-4">
+          <p className="text-sm text-ink-soft">{STATUS[order.orderStatus]} → <strong className="text-ink">{STATUS[status]}</strong>. It is added to the order's activity.</p>
+          {ship && (
+            <>
+              <Field label="Courier" list="status-couriers" value={form.courier} onChange={(e) => setForm({ ...form, courier: e.target.value })} placeholder="Choose or type" />
+              <datalist id="status-couriers">{names.map((c) => <option key={c} value={c} />)}</datalist>
+              <Check label="Add tracking later" checked={later} onChange={(e) => setLater(e.target.checked)} />
+              {!later && (
+                <>
+                  <Field label="Tracking ID" value={form.trackingId} onChange={(e) => setForm({ ...form, trackingId: e.target.value })} />
+                  <Field label="Tracking link (optional)" type="url" placeholder="https://" hint="Leave empty to build it from the courier's link in Settings > Couriers" value={form.trackingUrl} onChange={(e) => setForm({ ...form, trackingUrl: e.target.value })} />
+                </>
+              )}
+              {later && <p className="rounded-lg bg-surface p-3 text-sm">When you add the tracking ID on this page, the customer gets a "Your tracking details are here" email.</p>}
+            </>
+          )}
+          {status === 'delivered' && order.paymentMethod === 'cod' && order.balance?.due > 0 && <p className="rounded-lg bg-surface p-3 text-sm">{rupees(order.balance.due)} will be recorded as collected on delivery.</p>}
+          {status === 'delivered' && <p className="rounded-lg bg-surface p-3 text-sm">The review request goes by itself a few days after delivery (Settings &gt; Reviews).</p>}
+          {type ? (
+            <>
+              <Check label={`Email the customer: ${EMAIL_NAMES[type]}`} checked={canEmail && sendEmail} disabled={!canEmail} onChange={(e) => setSendEmail(e.target.checked)} />
+              {!order.shippingAddress?.email && <p className="text-sm text-ink-soft">This order has no email address.</p>}
+              {switchedOff && <p className="text-sm text-ink-soft">This email is switched off in Settings &gt; Emails. Use Send email to send it by hand.</p>}
+              {alreadySent && <p className="text-sm text-ink-soft">This email already went for this order, so it is not sent again.</p>}
+              {preview?.subject && <p className="text-sm"><span className="text-ink-soft">Subject:</span> {preview.subject}</p>}
+              <button type="button" className="link text-sm lg:hidden" onClick={() => setShowPreview(!showPreview)}>{showPreview ? 'Hide the email' : 'Show the email'}</button>
+            </>
+          ) : <p className="text-sm text-ink-soft">No email goes out for this status.</p>}
+        </div>
+        {type && (
+          <div className={`${showPreview ? '' : 'hidden'} min-h-[20rem] overflow-hidden rounded-xl border border-line bg-surface lg:block`}>
+            {preview?.error && <p className="p-4 text-error">{preview.error}</p>}
+            {preview?.html ? <iframe title="Email preview" srcDoc={preview.html} sandbox="" className="h-[55dvh] w-full bg-white" /> : !preview?.error && <Spinner label="Loading the preview" />}
+          </div>
         )}
-        {status === 'delivered' && order.paymentMethod === 'cod' && order.balance.due > 0 && <p className="rounded-lg bg-surface p-3 text-sm">{rupees(order.balance.due)} will be recorded as collected on delivery.</p>}
-        {status === 'cancelled' && order.balance.net > 0 && <p className="rounded-lg bg-surface p-3 text-sm">They paid {rupees(order.balance.net)}. Record the refund in Payments when you send it.</p>}
-        <Check label={emailLabel} checked={sendEmail} disabled={!order.shippingAddress.email} onChange={(e) => setSendEmail(e.target.checked)} />
-        {!order.shippingAddress.email && <p className="text-sm text-ink-soft">This order has no email address.</p>}
       </form>
     </Modal>
   );

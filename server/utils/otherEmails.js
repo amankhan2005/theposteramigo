@@ -91,4 +91,52 @@ export async function renderCreatorEmail(type, application, settings) {
   return { subject, html: await compile(frame({ preview, body, settings, reason }), type), text: textFrame(blocks, settings, reason) };
 }
 
+const stars = (n) => `${'\u2605'.repeat(n)}${'\u2606'.repeat(5 - n)}`;
+
+const REVIEW = {
+  /** For an approved review when the thank-you code is on in Settings > Reviews. */
+  review_thanks(r, settings) {
+    const { rewardCode: code, rewardPercent: percent } = settings.reviews || {};
+    const name = firstName(r.name);
+    return {
+      subject: `Thank you for your review, ${name}`,
+      preview: `Here is ${percent}% off your next order.`,
+      body: [
+        heading('Thank you for your review'),
+        text(`Hi ${esc(name)}, thank you for reviewing <strong>${esc(r.title || 'your poster')}</strong>. As a thank-you, here is <strong>${percent}% off</strong> your next order.`),
+        `<mj-text align="center" padding="16px 28px"><span style="display:inline-block;border:2px dashed #111111;border-radius:8px;padding:12px 22px;font-size:24px;font-weight:700;letter-spacing:2px">${esc(code)}</span></mj-text>`,
+        text('Add the code in the note when you send your next order request, or mention it in our Instagram DM, and we take it off your total.'),
+        button(env.siteUrl, 'Browse the posters'),
+        divider(), text(support(settings), 'font-size="14px" color="#6B6B6B"'),
+      ].join(''),
+      text: [`Hi ${name},`, `Thank you for reviewing ${r.title || 'your poster'}. As a thank-you, here is ${percent}% off your next order.`, `Your code: ${code}`, 'Add the code in the note when you send your next order request, or mention it in our Instagram DM, and we take it off your total.', env.siteUrl, supportText(settings)],
+    };
+  },
+
+  /** To the admin, for everything one customer sent from the review page. extra.all: the reviews of that order. */
+  admin_new_review(r, settings, { all = [r], feedback, orderNumber } = {}) {
+    const link = `${env.adminUrl}/reviews?status=pending`;
+    const list = all.map((x) => `${stars(x.rating)}  ${x.title || 'Poster'}${x.comment ? `: ${x.comment}` : ''}${x.photos?.length ? ` (${x.photos.length} photo${x.photos.length === 1 ? '' : 's'})` : ''}`);
+    return {
+      subject: `New review from ${r.name}: ${stars(Math.round(all.reduce((n, x) => n + x.rating, 0) / all.length))}`,
+      preview: `${all.length} poster${all.length === 1 ? '' : 's'} reviewed${orderNumber ? ` on order ${orderNumber}` : ''}.`,
+      body: [
+        heading('New review'),
+        text(`${esc(r.name)} reviewed ${all.length === 1 ? 'a poster' : `${all.length} posters`}${orderNumber ? ` from order <strong>${esc(orderNumber)}</strong>` : ''}. It waits for you in Reviews.`),
+        text(list.map(esc).join('<br>')),
+        feedback ? facts([['Overall', feedback.overall ? stars(feedback.overall) : ''], ['Packing and delivery', feedback.delivery ? stars(feedback.delivery) : ''], ['Comment', feedback.comment], ['Can be shown', feedback.consent ? 'Yes' : 'No']].filter(([, v]) => v)) : '',
+        button(link, 'Open Reviews'),
+      ].join(''),
+      text: [`${r.name} reviewed ${all.length === 1 ? 'a poster' : `${all.length} posters`}${orderNumber ? ` from order ${orderNumber}` : ''}.`, list.join('\n'), feedback?.comment && `Packing and delivery: ${feedback.comment}`, `Open Reviews: ${link}`],
+    };
+  },
+};
+
+/** { subject, html, text } for a review email. */
+export async function renderReviewEmail(type, review, settings, extra) {
+  const reason = type === 'admin_new_review' ? 'admin' : 'order';
+  const { subject, preview, body, text: blocks } = REVIEW[type](review, settings, extra);
+  return { subject, html: await compile(frame({ preview, body, settings, reason }), type), text: textFrame(blocks, settings, reason) };
+}
+
 export { support, supportText };

@@ -4,13 +4,14 @@ import Order, { CLOSED_STATUSES, EDITABLE_STATUSES } from '../models/Order.js';
 import Settings from '../models/Settings.js';
 import { ApiError } from './ApiError.js';
 import { sendOrderEmail } from './emailService.js';
+import { cancelScheduled, scheduleReviewEmails } from './scheduler.js';
 import { ensureInvoice, reissueInvoice } from './invoice.js';
 import { balanceOf, inr, paymentStatusOf, paymentTotals } from './money.js';
 import { METHOD_LABEL } from './orderEmails.js';
 
-export const STATUS_NAMES = { new: 'New', confirmed: 'Confirmed', printing: 'Printing', packed: 'Packed', shipped: 'Shipped', delivered: 'Delivered', cancelled: 'Cancelled', returned: 'Returned' };
-/** Emails a status change sends (cancelling goes through cancelOrder, which sends its own). */
-export const STATUS_EMAIL = { shipped: 'shipped', delivered: 'delivered' };
+export const STATUS_NAMES = { new: 'New', confirmed: 'Confirmed', printing: 'Printing', packed: 'Packed', shipped: 'Shipped', out_for_delivery: 'Out for delivery', delivered: 'Delivered', cancelled: 'Cancelled', returned: 'Returned' };
+/** Emails a status change sends (cancelling goes through cancelOrder, which sends its own). Each can be off in Settings. */
+export const STATUS_EMAIL = { confirmed: 'confirmed', printing: 'printing', packed: 'packed', shipped: 'shipped', out_for_delivery: 'out_for_delivery', delivered: 'delivered' };
 /** "Undo cancel" works for this long, and only if nothing was refunded since. */
 export const UNDO_CANCEL_MS = 24 * 3600e3;
 
@@ -56,15 +57,18 @@ export async function changeStatus(order, status, { shipping = {}, sendEmail = f
   const before = { orderStatus: order.orderStatus, courier: order.courier, trackingId: order.trackingId, trackingUrl: order.trackingUrl, paymentStatus: order.paymentStatus };
   if (status === 'shipped') {
     const courier = (shipping.courier ?? order.courier ?? '').trim();
-    if (!courier) throw new ApiError(400, 'Enter the courier to mark the order as shipped.', { fields: { courier: 'Enter the courier' } });
+    // "Add tracking later": shipped without a courier yet; the tracking email goes when it is added
+    if (!courier && !shipping.later) throw new ApiError(400, 'Enter the courier, or choose Add tracking later.', { fields: { courier: 'Enter the courier' } });
     order.set({ courier, trackingId: (shipping.trackingId ?? order.trackingId ?? '').trim(), trackingUrl: (shipping.trackingUrl ?? order.trackingUrl ?? '').trim() });
   }
   const from = order.orderStatus;
   if (from !== status) {
     order.orderStatus = status;
     const now = new Date();
-    if (status === 'shipped') order.shippedAt = now;
+    if (status === 'shipped' || (status === 'out_for_delivery' && !order.shippedAt)) order.shippedAt = now;
     if (status === 'delivered') order.deliveredAt = now;
+    order.statusAt = { ...(order.statusAt || {}), [status]: now };
+    order.markModified('statusAt');
     order.closedAt = CLOSED_STATUSES.includes(status) ? now : undefined;
     note(order, user, 'status', `${STATUS_NAMES[from] || from} → ${STATUS_NAMES[status]}${status === 'shipped' ? ` (${[order.courier, order.trackingId].filter(Boolean).join(', ')})` : ''}`);
     // Cash is collected at the door, so a delivered Cash on Delivery order has been paid
@@ -79,6 +83,27 @@ export async function changeStatus(order, status, { shipping = {}, sendEmail = f
   await audit(user, 'order.status', 'order', { id: order._id, label: order.orderNumber, before, after: { orderStatus: order.orderStatus, courier: order.courier, trackingId: order.trackingId, trackingUrl: order.trackingUrl, paymentStatus: order.paymentStatus } });
   let email = null;
   if (sendEmail && STATUS_EMAIL[status]) email = await sendOrderEmail(order, STATUS_EMAIL[status], { auto: true, ...actor(user) });
+  // Reviews are asked for a few days after delivery, never for an order that came back
+  if (status === 'delivered' && from !== status) await scheduleReviewEmails(order);
+  if (['returned', 'cancelled'].includes(status)) await cancelScheduled(order._id, `The order was ${STATUS_NAMES[status].toLowerCase()}`);
+  return { order: await Order.findById(order._id), email };
+}
+
+/**
+ * Courier and tracking changed on the order page. Once the order has shipped, a new or changed tracking ID emails
+ * the customer ("Your tracking details are here" or "Updated tracking details"), once per tracking ID.
+ */
+export async function saveTracking(order, changes, { sendEmail = true, user } = {}) {
+  const before = { courier: order.courier, trackingId: order.trackingId, trackingUrl: order.trackingUrl };
+  order.set(Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v).trim()])));
+  if (JSON.stringify(before) === JSON.stringify({ courier: order.courier, trackingId: order.trackingId, trackingUrl: order.trackingUrl })) return { order, email: null };
+  note(order, user, 'edit', `Shipping details: ${[order.courier, order.trackingId].filter(Boolean).join(', ') || 'cleared'}`);
+  await order.save();
+  await audit(user, 'order.shipping', 'order', { id: order._id, label: order.orderNumber, before, after: { courier: order.courier, trackingId: order.trackingId, trackingUrl: order.trackingUrl } });
+  let email = null;
+  const shipped = ['shipped', 'out_for_delivery'].includes(order.orderStatus);
+  const newId = order.trackingId && order.trackingId !== before.trackingId;
+  if (sendEmail && shipped && newId) email = await sendOrderEmail(order, 'tracking', { auto: true, event: `${before.trackingId ? 'changed' : 'added'}:${order.trackingId}`, ...actor(user) });
   return { order: await Order.findById(order._id), email };
 }
 

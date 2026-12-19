@@ -14,7 +14,7 @@ import Gallery from '../components/product/Gallery';
 import { SizeGuide } from '../components/product/SizeComparison';
 import ProductGrid from '../components/ProductGrid';
 import QtyStepper from '../components/QtyStepper';
-import { ReviewCard, ReviewForm } from '../components/Reviews';
+import { ProductReviews } from '../components/Reviews';
 import Seo from '../components/Seo';
 import SizePicker from '../components/product/SizePicker';
 import { ErrorState } from '../components/States';
@@ -56,7 +56,6 @@ function ProductView({ product, related }) {
   const [qty, setQty] = useState(1);
   const [guide, setGuide] = useState(false);
   const [buttons, buttonsSeen] = useOnScreen();
-  const reviews = useFetch(`/reviews?product=${product._id}&limit=20`).data?.reviews || [];
 
   const option = options.find((o) => o.size === size);
   const set = product.type === 'set';
@@ -198,17 +197,7 @@ function ProductView({ product, related }) {
         </Reveal>
       </div>
 
-      <section id="reviews" className="scroll-mt-20 pt-16 lg:pt-24">
-        <Reveal><span className="eyebrow">What people say</span><h2 className="section-title">Reviews</h2></Reveal>
-        <Reveal className="mt-6 grid gap-6 lg:grid-cols-[7fr_6fr] lg:gap-16">
-          {reviews.length ? (
-            <ul className="grid content-start gap-4 sm:grid-cols-2">{reviews.map((r) => <li key={r._id}><ReviewCard review={r} /></li>)}</ul>
-          ) : (
-            <p className="text-ink-soft">No reviews yet. Own this poster? Be the first to write one.</p>
-          )}
-          <ReviewForm productId={product._id} />
-        </Reveal>
-      </section>
+      <ProductReviews productId={product._id} />
 
       {related.length > 0 && (
         <section className="pt-16 lg:pt-24">

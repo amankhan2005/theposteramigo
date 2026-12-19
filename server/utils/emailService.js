@@ -1,14 +1,16 @@
 // Sending emails: once per event, logged, retried, switchable in Settings > Emails, and updated by Resend's webhook.
 import { env } from '../config/env.js';
 import CreatorApplication from '../models/CreatorApplication.js';
-import EmailLog, { CREATOR_EMAIL_TYPES, REQUEST_EMAIL_TYPES } from '../models/EmailLog.js';
+import EmailLog, { CREATOR_EMAIL_TYPES, REQUEST_EMAIL_TYPES, REVIEW_EMAIL_TYPES } from '../models/EmailLog.js';
+import EmailOptOut from '../models/EmailOptOut.js';
+import Review from '../models/Review.js';
 import Order from '../models/Order.js';
 import OrderRequest from '../models/OrderRequest.js';
 import Settings from '../models/Settings.js';
 import { invoiceFileName, invoiceFor, invoicePdf } from './invoice.js';
 import { deliver, mailProvider } from './mail.js';
 import { EMAIL_NAMES, renderOrderEmail } from './orderEmails.js';
-import { renderCreatorEmail, renderRequestEmail } from './otherEmails.js';
+import { renderCreatorEmail, renderRequestEmail, renderReviewEmail } from './otherEmails.js';
 
 /** Waits before each retry: 1, 5 and 15 minutes. After the third retry the email is marked failed. */
 export const RETRY_DELAYS = [60e3, 5 * 60e3, 15 * 60e3];
@@ -16,8 +18,10 @@ const WITH_INVOICE = ['confirmed', 'invoice'];
 const isAdmin = (type) => type.startsWith('admin_');
 
 /** What an email is about: 'order', 'request' or 'creator'. */
-export const subjectOf = (type) => (REQUEST_EMAIL_TYPES.includes(type) ? 'request' : CREATOR_EMAIL_TYPES.includes(type) ? 'creator' : 'order');
-const MODELS = { order: Order, request: OrderRequest, creator: CreatorApplication };
+export const subjectOf = (type) => (REQUEST_EMAIL_TYPES.includes(type) ? 'request' : CREATOR_EMAIL_TYPES.includes(type) ? 'creator' : REVIEW_EMAIL_TYPES.includes(type) ? 'review' : 'order');
+const MODELS = { order: Order, request: OrderRequest, creator: CreatorApplication, review: Review };
+/** Review emails stop for an address that unsubscribed; order emails still go. */
+export const REVIEW_ASKS = ['review_request', 'review_reminder'];
 
 /** Where the admin alerts go. New creator applications can go to their own address (Settings > Collab). */
 function adminAddress(type, settings) {
@@ -31,22 +35,24 @@ function recipientOf(doc, type, settings) {
   const kind = subjectOf(type);
   if (kind === 'creator') return doc.email || '';
   if (kind === 'request') return doc.customer?.email || '';
+  if (kind === 'review') return doc.email || '';
   return doc.shippingAddress?.email || '';
 }
 
-const NO_ADDRESS = { order: 'The order has no email address', request: 'The request has no email address', creator: 'The application has no email address' };
+const NO_ADDRESS = { order: 'The order has no email address', request: 'The request has no email address', creator: 'The application has no email address', review: 'The review has no email address' };
 
 /** Subject, HTML, text and attachments for one order email, from the order as it is now. */
-export async function buildOrderEmail(order, type, custom, { event } = {}) {
+export async function buildOrderEmail(order, type, custom, { event, extra } = {}) {
   const settings = await Settings.get();
   // custom may be a saved sub-document: only its own fields
-  const message = await renderOrderEmail(type, order, settings, { subject: custom?.subject, message: custom?.message, event });
+  const message = await renderOrderEmail(type, order, settings, { subject: custom?.subject, message: custom?.message, event, ...extra, ...(type === 'tracking' && { updated: String(event || '').startsWith('changed:') }) });
   const attachments = [];
   if (WITH_INVOICE.includes(type)) {
     const inv = await invoiceFor(order);
     if (inv) attachments.push({ filename: invoiceFileName(inv), content: await invoicePdf(inv) });
   }
-  return { ...message, attachments, replyTo: isAdmin(type) ? order.shippingAddress?.email || undefined : env.mail.replyTo || settings.contactEmail };
+  const headers = message.unsubscribe ? { 'List-Unsubscribe': `<${message.unsubscribe}>` } : undefined;
+  return { ...message, attachments, headers, replyTo: isAdmin(type) ? order.shippingAddress?.email || undefined : env.mail.replyTo || settings.contactEmail };
 }
 
 /** Any email, by what it is about. */
@@ -54,8 +60,15 @@ async function buildEmail(doc, log) {
   const kind = subjectOf(log.type);
   if (kind === 'order') return buildOrderEmail(doc, log.type, log.custom, { event: log.event });
   const settings = await Settings.get();
-  const message = kind === 'request' ? await renderRequestEmail(log.type, doc, settings) : await renderCreatorEmail(log.type, doc, settings);
-  const replyTo = isAdmin(log.type) ? (kind === 'creator' ? doc.email : doc.customer?.email) || undefined : env.mail.replyTo || settings.contactEmail;
+  let message;
+  if (kind === 'request') message = await renderRequestEmail(log.type, doc, settings);
+  else if (kind === 'creator') message = await renderCreatorEmail(log.type, doc, settings);
+  else {
+    const order = doc.order ? await Order.findById(doc.order).select('orderNumber feedback').lean() : null;
+    const all = doc.order ? await Review.find({ order: doc.order, createdAt: { $gte: new Date(doc.createdAt.getTime() - 60e3) } }).sort({ line: 1 }).lean() : [doc];
+    message = await renderReviewEmail(log.type, doc, settings, { all, feedback: order?.feedback, orderNumber: order?.orderNumber });
+  }
+  const replyTo = isAdmin(log.type) ? (kind === 'creator' || kind === 'review' ? doc.email : doc.customer?.email) || undefined : env.mail.replyTo || settings.contactEmail;
   return { ...message, attachments: [], replyTo };
 }
 
@@ -76,11 +89,11 @@ async function attempt(log, { fresh = false } = {}) {
   log.status = 'sending';
   await log.save();
   try {
-    const { subject, html, text, attachments, replyTo } = await buildEmail(doc, log);
+    const { subject, html, text, attachments, replyTo, headers } = await buildEmail(doc, log);
     log.subject = subject;
     // The same key on a retry means Resend never sends it twice, even if an earlier try reached it but timed out here.
     const key = fresh ? `email-${log._id}-${log.attempts}` : `email-${log._id}`;
-    const { id } = await deliver({ to: log.to.split(',').map((s) => s.trim()), subject, html, text, replyTo, attachments, idempotencyKey: key, tags: [{ name: 'type', value: log.type }] });
+    const { id } = await deliver({ to: log.to.split(',').map((s) => s.trim()), subject, html, text, replyTo, attachments, headers, idempotencyKey: key, tags: [{ name: 'type', value: log.type }] });
     log.set({ status: 'sent', providerId: id, sentAt: new Date(), error: '', nextAttemptAt: undefined });
     await log.save();
     if (log.order && !isAdmin(log.type)) {
@@ -115,20 +128,24 @@ export async function sendEmail(doc, type, { auto = false, event = '', by, byNam
   if (auto && !autoEmailOn(type, settings)) return null;
   const kind = subjectOf(type);
   const address = to || recipientOf(doc, type, settings);
+  const stopped = REVIEW_ASKS.includes(type) && (await optedOut(address));
   let log;
   try {
     log = await EmailLog.create({
       [kind]: doc._id, type, event: String(event || ''), auto, to: address, custom, by, byName,
-      status: address ? 'queued' : 'skipped',
-      error: address ? '' : isAdmin(type) ? 'ADMIN_EMAIL is not set on Render' : NO_ADDRESS[kind],
+      status: address && !stopped ? 'queued' : 'skipped',
+      error: stopped ? 'The customer turned off review emails' : address ? '' : isAdmin(type) ? 'ADMIN_EMAIL is not set on Render' : NO_ADDRESS[kind],
     });
   } catch (err) {
     if (err.code === 11000) return null; // already sent (or being sent) for this event
     throw err;
   }
-  if (!address) return log;
+  if (!address || stopped) return log;
   return attempt(log);
 }
+
+/** Did this address ask for no review emails? */
+export const optedOut = async (email) => Boolean(email) && Boolean(await EmailOptOut.exists({ email: String(email).toLowerCase(), kind: 'reviews' }));
 
 /** The order emails, as before: sendEmail for an order. */
 export const sendOrderEmail = (order, type, options) => sendEmail(order, type, options);

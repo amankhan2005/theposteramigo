@@ -5,6 +5,7 @@ import { env } from '../config/env.js';
 import { balanceOf, inr } from './money.js';
 import { escapeHtml as esc } from './misc.js';
 import { lineThumb } from './emailThumbs.js';
+import { orderLink as signedOrderLink, reviewLink, reviewToken, trackingLink, unsubscribeLink } from './links.js';
 import { addWorkingDays } from './workingDays.js';
 
 const INK = '#111111';
@@ -18,7 +19,13 @@ const INSTAGRAM = 'https://www.instagram.com/theposteramigo/';
 
 export const EMAIL_NAMES = {
   confirmed: 'Order confirmed',
+  printing: 'Printing',
+  packed: 'Packed',
   shipped: 'Shipped',
+  tracking: 'Tracking details',
+  out_for_delivery: 'Out for delivery',
+  review_request: 'Review request',
+  review_reminder: 'Review reminder',
   delivered: 'Delivered',
   cancelled: 'Cancelled',
   payment: 'Payment received',
@@ -29,7 +36,7 @@ export const EMAIL_NAMES = {
   admin_cancelled: 'Cancelled order alert (to you)',
 };
 /** The emails the admin can send by hand from an order page. */
-export const MANUAL_EMAILS = ['confirmed', 'shipped', 'delivered', 'cancelled', 'refunded', 'invoice', 'custom'];
+export const MANUAL_EMAILS = ['confirmed', 'printing', 'packed', 'shipped', 'tracking', 'out_for_delivery', 'delivered', 'review_request', 'cancelled', 'refunded', 'invoice', 'custom'];
 
 export const METHOD_LABEL = { upi: 'UPI', cash: 'Cash', bank: 'Bank transfer', razorpay: 'Paid online (Razorpay)', cod: 'Cash on Delivery', other: 'Other' };
 export const PAYMENT_LABEL = { unpaid: 'Not paid yet', partial: 'Partly paid', paid: 'Paid', refunded: 'Refunded' };
@@ -165,7 +172,7 @@ const businessAddress = (settings) => (settings.business?.address || '').split('
  * The frame every email has: black header with the logo (client/public/brand/email-logo.png, served by the shop),
  * a yellow line, white page, black footer with the address, Instagram, the website and why they get it.
  */
-export function frame({ preview, body, settings, reason = 'order' }) {
+export function frame({ preview, body, settings, reason = 'order', unsubscribe = '' }) {
   const site = env.siteUrl.replace(/^https?:\/\//, '');
   const where = businessAddress(settings);
   return `<mjml lang="en-IN">
@@ -196,7 +203,7 @@ export function frame({ preview, body, settings, reason = 'order' }) {
     <mj-section background-color="${INK}" border-radius="0 0 16px 16px" padding="20px 0">
       <mj-column>
         <mj-text color="#BDBDBD" font-size="14px" line-height="1.6"><strong style="color:#FFFFFF">${esc(settings.business?.name || 'The Poster Amigo')}</strong>${where ? `<br>${esc(where)}` : ''}<br>Instagram: <a href="${INSTAGRAM}" style="color:${YELLOW};font-weight:700;text-decoration:none">@theposteramigo</a> &middot; <a href="${esc(env.siteUrl)}" style="color:#FFFFFF">${esc(site)}</a></mj-text>
-        <mj-text color="#8A8A8A" font-size="12px" line-height="1.5" padding-top="10px">${esc(REASONS[reason] || REASONS.order)}</mj-text>
+        <mj-text color="#8A8A8A" font-size="12px" line-height="1.5" padding-top="10px">${esc(REASONS[reason] || REASONS.order)}${unsubscribe ? ` <a href="${esc(unsubscribe)}" style="color:#BDBDBD">Stop review emails</a> (order emails still come).` : ''}</mj-text>
       </mj-column>
     </mj-section>
   </mj-wrapper>
@@ -204,10 +211,49 @@ export function frame({ preview, body, settings, reason = 'order' }) {
 </mjml>`;
 }
 
-export const textFrame = (blocks, settings, reason = 'order') => [...blocks.filter(Boolean), '--', [settings.business?.name || 'The Poster Amigo', businessAddress(settings)].filter(Boolean).join('\n'), `Instagram: ${INSTAGRAM}\n${env.siteUrl}`, REASONS[reason] || REASONS.order].join('\n\n');
+export const textFrame = (blocks, settings, reason = 'order', unsubscribe = '') => [...blocks.filter(Boolean), '--', [settings.business?.name || 'The Poster Amigo', businessAddress(settings)].filter(Boolean).join('\n'), `Instagram: ${INSTAGRAM}\n${env.siteUrl}`, REASONS[reason] || REASONS.order, unsubscribe && `Stop review emails: ${unsubscribe}`].filter(Boolean).join('\n\n');
 export const itemsText = (order) => order.items.map((i, n) => `${n + 1}. ${i.title}${i.code ? ` (${i.code})` : ''}${sizeOf(i) ? ` – ${sizeOf(i)}` : ''} × ${i.qty} – ${inr(i.price * i.qty)}`).join('\n');
 export const totalsText = (order) => totalRows(order).map(([k, v]) => `${k}: ${v}`).join('\n');
-const orderLink = (order) => (order.user ? `${env.siteUrl}/account` : `${env.siteUrl}/track-order`);
+/** The order's own page on the website (signed, no login needed). */
+const orderLink = (order) => (order._id ? signedOrderLink(order) : `${env.siteUrl}/track-order`);
+
+/** The lines a customer can review: every poster, photo or wall, not the extras typed in by the admin. */
+export const reviewableLines = (order) => order.items.map((item, line) => ({ item, line })).filter(({ item }) => !item.extra);
+
+/** Five stars, each a link to the review page with that rating chosen. Text stars work everywhere, no images. */
+function starLinks(order, line, token) {
+  const cells = [1, 2, 3, 4, 5].map((n) => `<td style="padding:0 2px"><a href="${esc(reviewLink(order, { line, rating: n, token }))}" title="${n} star${n === 1 ? '' : 's'}" style="font-size:28px;line-height:32px;color:${YELLOW};text-decoration:none;font-family:Arial,sans-serif">&#9733;</a></td>`);
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:6px"><tr>${cells.join('')}</tr></table>`;
+}
+
+function reviewEmail(order, settings, reminder) {
+  const name = firstName(order.shippingAddress.name);
+  const token = reviewToken(order);
+  const rows = reviewableLines(order).map(({ item, line }) => {
+    const src = lineThumb(item);
+    const picture = src ? `<td style="width:64px;padding:12px 12px 12px 0;vertical-align:top"><img src="${esc(src)}" width="56" alt="${esc(item.title)}" style="display:block;width:56px;height:auto;border-radius:4px;border:0"></td>` : '';
+    return `<tr>${picture}<td style="padding:12px 0;vertical-align:top;border-bottom:1px solid ${LINE}"><div style="font-weight:700;font-size:15px">${esc(item.title)}</div><div style="font-size:13px;color:${GREY}">${esc([item.code, sizeOf(item)].filter(Boolean).join(' · '))}</div>${starLinks(order, line, token)}</td></tr>`;
+  });
+  const title = reminder ? 'A quick reminder: how do your posters look?' : 'How do your posters look?';
+  return {
+    subject: reminder ? `Still time to review your order ${order.orderNumber}` : `How do your posters look, ${name}?`,
+    preview: 'Tap a star to rate each poster. It takes a minute.',
+    body: [
+      heading(title),
+      text(`Hi ${esc(name)}, we hope your order <strong>${esc(order.orderNumber)}</strong> looks great on your wall. Tap a star to rate each poster: it opens a short page where you can add a few words and a photo.`),
+      `<mj-table padding-top="4px" padding-bottom="0">${rows.join('')}</mj-table>`,
+      button(reviewLink(order, { token }), 'Share a photo of your wall'),
+      text('Your review helps other people choose, and we read every one.', 'font-size="14px" color="#6B6B6B"'),
+      divider(), text(support(settings), 'font-size="14px" color="#6B6B6B"'),
+    ].join(''),
+    text: [
+      `Hi ${name},`, `We hope your order ${order.orderNumber} looks great on your wall. How do your posters look?`,
+      reviewableLines(order).map(({ item, line }) => `${item.title}: rate it at ${reviewLink(order, { line, token })}`).join('\n'),
+      `Share a photo of your wall: ${reviewLink(order, { token })}`, supportText(settings),
+    ],
+    unsubscribe: order.shippingAddress?.email ? unsubscribeLink(order.shippingAddress.email) : '',
+  };
+}
 
 // ---------- The emails
 
@@ -225,7 +271,7 @@ const TEMPLATES = {
         small('Your order'), itemRows(order), totals(order),
         small('Shipping to'), address(order),
         small('What happens next'), text(esc(next)),
-        button(orderLink(order), order.user ? 'See your orders' : 'Track your order'),
+        button(orderLink(order), 'See your order'),
         divider(), text(support(settings), 'font-size="14px" color="#6B6B6B"'),
       ].join(''),
       text: [
@@ -233,40 +279,116 @@ const TEMPLATES = {
         `Order ID: ${order.orderNumber}\nDate: ${day(order.createdAt)}\nPayment: ${paymentText(order)}${order.invoice?.number ? `\nInvoice: ${order.invoice.number} (attached)` : ''}`,
         `Your order:\n${itemsText(order)}`, totalsText(order),
         `Shipping to:\n${addressLines(order.shippingAddress).join('\n')}`,
-        `What happens next:\n${next}`, `${order.user ? 'See your orders' : 'Track your order'}: ${orderLink(order)}`, supportText(settings),
+        `What happens next:\n${next}`, `See your order: ${orderLink(order)}`, supportText(settings),
       ],
+    };
+  },
+
+  printing(order, settings) {
+    const name = firstName(order.shippingAddress.name);
+    return {
+      subject: `Your posters are being printed: ${order.orderNumber}`,
+      preview: 'Your order is on our printer right now.',
+      body: [
+        heading('Your posters are being printed'),
+        text(`Hi ${esc(name)}, your order <strong>${esc(order.orderNumber)}</strong> is on our printer right now. We check every print before it is packed.`),
+        small('Your order'), itemRows(order),
+        button(orderLink(order), 'See your order'),
+        divider(), text(support(settings), 'font-size="14px" color="#6B6B6B"'),
+      ].join(''),
+      text: [`Hi ${name},`, `Your order ${order.orderNumber} is on our printer right now. We check every print before it is packed.`, `Your order:\n${itemsText(order)}`, `See your order: ${orderLink(order)}`, supportText(settings)],
+    };
+  },
+
+  packed(order, settings) {
+    const name = firstName(order.shippingAddress.name);
+    return {
+      subject: `Your order ${order.orderNumber} is packed`,
+      preview: 'It will be handed to the courier soon.',
+      body: [
+        heading('Your order is packed'),
+        text(`Hi ${esc(name)}, your posters are printed, checked and packed. It will be handed to the courier soon, and we email you the tracking details when it ships.`),
+        small('In the parcel'), itemRows(order), totals(order),
+        small('Shipping to'), address(order),
+        button(orderLink(order), 'See your order'),
+        divider(), text(support(settings), 'font-size="14px" color="#6B6B6B"'),
+      ].join(''),
+      text: [`Hi ${name},`, 'Your posters are printed, checked and packed. It will be handed to the courier soon, and we email you the tracking details when it ships.', `In the parcel:\n${itemsText(order)}`, totalsText(order), `Shipping to:\n${addressLines(order.shippingAddress).join('\n')}`, `See your order: ${orderLink(order)}`, supportText(settings)],
     };
   },
 
   shipped(order, settings) {
     const name = firstName(order.shippingAddress.name);
     const window = arrivalWindow(order, settings);
+    const track = trackingLink(order, settings);
+    const due = order.paymentMethod === 'cod' ? balanceOf(order).due : 0;
+    const later = !order.trackingId;
     return {
-      subject: `Your order ${order.orderNumber} is on its way`,
-      preview: `${order.courier ? `${order.courier}` : 'The courier'}${order.trackingId ? `, tracking ID ${order.trackingId}` : ''}.`,
+      subject: `Your order ${order.orderNumber} has been dispatched`,
+      preview: later ? 'Your posters are on their way. Tracking details follow soon.' : `${order.courier || 'The courier'}, tracking ID ${order.trackingId}.`,
       body: [
         heading('Your order is on its way'),
-        text(`Hi ${esc(name)}, your posters have left our studio.`),
+        text(`Hi ${esc(name)}, your posters have left our studio${order.courier ? ` with <strong>${esc(order.courier)}</strong>` : ''}.`),
         facts([['Order ID', order.orderNumber], ['Courier', order.courier], ['Tracking ID', order.trackingId], ['Expected delivery', window]]),
-        order.trackingUrl ? button(order.trackingUrl, 'Track your parcel') : '',
-        order.paymentMethod === 'cod' && balanceOf(order).due > 0 ? text(`Please keep <strong>${inr(balanceOf(order).due)}</strong> ready to pay the courier.`) : '',
-        small('In the parcel'), itemRows(order, { pictures: true }),
+        later ? text('We send you the tracking details as soon as the courier gives them to us.') : '',
+        track ? button(track, 'Track your order') : button(orderLink(order), 'See your order'),
+        due > 0 ? text(`Please keep <strong>${inr(due)}</strong> ready to pay the courier.`) : '',
+        small('In the parcel'), itemRows(order),
         small('Shipping to'), address(order),
+        track ? text(`<a href="${esc(orderLink(order))}" style="color:${INK}">See your order on our website</a>`, 'font-size="14px"') : '',
         divider(), text(support(settings), 'font-size="14px" color="#6B6B6B"'),
       ].join(''),
       text: [
-        `Hi ${name},`, 'Your order is on its way. Your posters have left our studio.',
-        [`Order ID: ${order.orderNumber}`, order.courier && `Courier: ${order.courier}`, order.trackingId && `Tracking ID: ${order.trackingId}`, order.trackingUrl && `Track your parcel: ${order.trackingUrl}`, window && `Expected delivery: ${window}`].filter(Boolean).join('\n'),
-        order.paymentMethod === 'cod' && balanceOf(order).due > 0 ? `Please keep ${inr(balanceOf(order).due)} ready to pay the courier.` : '',
-        `In the parcel:\n${itemsText(order)}`, `Shipping to:\n${addressLines(order.shippingAddress).join('\n')}`, supportText(settings),
+        `Hi ${name},`, `Your order is on its way. Your posters have left our studio${order.courier ? ` with ${order.courier}` : ''}.`,
+        [`Order ID: ${order.orderNumber}`, order.courier && `Courier: ${order.courier}`, order.trackingId && `Tracking ID: ${order.trackingId}`, track && `Track your order: ${track}`, window && `Expected delivery: ${window}`].filter(Boolean).join('\n'),
+        later ? 'We send you the tracking details as soon as the courier gives them to us.' : '',
+        due > 0 ? `Please keep ${inr(due)} ready to pay the courier.` : '',
+        `In the parcel:\n${itemsText(order)}`, `Shipping to:\n${addressLines(order.shippingAddress).join('\n')}`, `See your order: ${orderLink(order)}`, supportText(settings),
       ],
+    };
+  },
+
+  /** A tracking ID added or changed after the order shipped. extra.updated: there was one before. */
+  tracking(order, settings, { updated } = {}) {
+    const name = firstName(order.shippingAddress.name);
+    const track = trackingLink(order, settings);
+    const title = updated ? 'Updated tracking details' : 'Your tracking details are here';
+    return {
+      subject: `${title}: order ${order.orderNumber}`,
+      preview: `${order.courier || 'Courier'}, tracking ID ${order.trackingId}.`,
+      body: [
+        heading(title),
+        text(`Hi ${esc(name)}, ${updated ? 'the tracking details of your order have changed. Here are the new ones.' : 'here is how to follow your parcel.'}`),
+        facts([['Order ID', order.orderNumber], ['Courier', order.courier], ['Tracking ID', order.trackingId], ['Expected delivery', arrivalWindow(order, settings)]]),
+        track ? button(track, 'Track your order') : button(orderLink(order), 'See your order'),
+        text(`<a href="${esc(orderLink(order))}" style="color:${INK}">See your order on our website</a>`, 'font-size="14px"'),
+        divider(), text(support(settings), 'font-size="14px" color="#6B6B6B"'),
+      ].join(''),
+      text: [`Hi ${name},`, updated ? 'The tracking details of your order have changed.' : 'Here is how to follow your parcel.', [`Order ID: ${order.orderNumber}`, order.courier && `Courier: ${order.courier}`, `Tracking ID: ${order.trackingId}`, track && `Track your order: ${track}`].filter(Boolean).join('\n'), `See your order: ${orderLink(order)}`, supportText(settings)],
+    };
+  },
+
+  out_for_delivery(order, settings) {
+    const name = firstName(order.shippingAddress.name);
+    const track = trackingLink(order, settings);
+    const due = order.paymentMethod === 'cod' ? balanceOf(order).due : 0;
+    return {
+      subject: `Out for delivery today: order ${order.orderNumber}`,
+      preview: 'Your posters arrive today.',
+      body: [
+        heading('Your posters arrive today'),
+        text(`Hi ${esc(name)}, your order <strong>${esc(order.orderNumber)}</strong> is out for delivery. Please keep your phone close: the courier may call.`),
+        due > 0 ? text(`Please keep <strong>${inr(due)}</strong> ready to pay the courier.`) : '',
+        track ? button(track, 'Track your order') : button(orderLink(order), 'See your order'),
+        divider(), text(support(settings), 'font-size="14px" color="#6B6B6B"'),
+      ].join(''),
+      text: [`Hi ${name},`, `Your order ${order.orderNumber} is out for delivery. Please keep your phone close: the courier may call.`, due > 0 ? `Please keep ${inr(due)} ready to pay the courier.` : '', track ? `Track your order: ${track}` : `See your order: ${orderLink(order)}`, supportText(settings)],
     };
   },
 
   delivered(order, settings) {
     const name = firstName(order.shippingAddress.name);
     const tips = lines(settings.orderEmails?.careTips);
-    const review = settings.orderEmails?.reviewUrl || env.siteUrl;
     return {
       subject: `Delivered: your order ${order.orderNumber}`,
       preview: 'Your posters have arrived. Thank you for shopping with us.',
@@ -278,17 +400,24 @@ const TEMPLATES = {
         small('Share your wall'),
         text('Put them up, take a photo and tag <strong>@theposteramigo</strong> on Instagram. We share our favourite walls.'),
         button(INSTAGRAM, 'Open our Instagram'),
-        text('Happy with your order? A short review helps other people choose.'),
-        button(review, 'Write a review'),
+        text(`In a few days we will ask how they look. You can also <a href="${esc(reviewLink(order))}" style="color:${INK};font-weight:700">write a review now</a>.`, 'font-size="14px"'),
         divider(), text(`Something not right? Reply within 48 hours with a photo of the problem and we will fix it. ${support(settings)}`, 'font-size="14px" color="#6B6B6B"'),
       ].join(''),
       text: [
         `Hi ${name},`, `Your order ${order.orderNumber} has been delivered. Thank you for shopping with The Poster Amigo.`,
         tips.length ? `Looking after your posters:\n${tips.map((t) => `- ${t}`).join('\n')}` : '',
         `Share your wall: put them up, take a photo and tag @theposteramigo on Instagram. ${INSTAGRAM}`,
-        `Write a review: ${review}`, `Something not right? Reply within 48 hours with a photo of the problem and we will fix it.`, supportText(settings),
+        `Write a review: ${reviewLink(order)}`, 'Something not right? Reply within 48 hours with a photo of the problem and we will fix it.', supportText(settings),
       ],
     };
+  },
+
+  review_request(order, settings) {
+    return reviewEmail(order, settings, false);
+  },
+
+  review_reminder(order, settings) {
+    return reviewEmail(order, settings, true);
   },
 
   cancelled(order, settings) {
@@ -427,7 +556,11 @@ export async function renderOrderEmail(type, order, settings, extra = {}) {
   const make = TEMPLATES[type];
   if (!make) throw new Error(`Unknown email: ${type}`);
   const reason = type.startsWith('admin_') ? 'admin' : 'order';
-  const { subject, preview, body, text: blocks } = make(order, settings, extra);
-  const html = await compile(frame({ preview, body, settings, reason }), type);
-  return { subject, html, text: textFrame(blocks, settings, reason) };
+  const { subject, preview, body, text: blocks, unsubscribe } = make(order, settings, extra);
+  // Every customer email leads to the order's page on the website
+  const link = reason === 'order' && order._id ? orderLink(order) : '';
+  const more = link && !body.includes(esc(link)) ? text(`<a href="${esc(link)}" style="color:${INK}">See your order on our website</a>`, 'font-size="14px" padding-top="12px"') : '';
+  const html = await compile(frame({ preview, body: body + more, settings, reason, unsubscribe }), type);
+  const plain = link && !blocks.join('\n').includes(link) ? [...blocks, `See your order: ${link}`] : blocks;
+  return { subject, html, text: textFrame(plain, settings, reason, unsubscribe), unsubscribe };
 }

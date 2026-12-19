@@ -3,9 +3,7 @@ import Collection from '../models/Collection.js';
 import Order from '../models/Order.js';
 import Page from '../models/Page.js';
 import Product from '../models/Product.js';
-import Review from '../models/Review.js';
 import Settings from '../models/Settings.js';
-import Upload from '../models/Upload.js';
 import { analyseProduct } from '../utils/analyse.js';
 import { ApiError } from '../utils/ApiError.js';
 import { homeLayout } from '../utils/homeLayout.js';
@@ -163,27 +161,3 @@ export async function updatePage(req, res) {
   res.json({ page: found(page, 'Page') });
 }
 
-// ---------- Reviews
-export async function adminReviews(req, res) {
-  const { status, page, limit } = req.valid.query;
-  const filter = status === 'approved' ? { isApproved: true } : status === 'pending' ? { isApproved: false } : {};
-  const [reviews, total] = await Promise.all([
-    Review.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).populate('product', 'title slug').lean(),
-    Review.countDocuments(filter),
-  ]);
-  res.json({ reviews, total, page, pages: Math.ceil(total / limit) });
-}
-
-export async function moderateReview(req, res) {
-  const review = await Review.findByIdAndUpdate(req.valid.params.id, req.valid.body, { returnDocument: 'after' });
-  res.json({ review: found(review, 'Review') });
-}
-
-export async function deleteReview(req, res) {
-  const review = found(await Review.findByIdAndDelete(req.valid.params.id), 'Review');
-  if (review.image?.public_id) {
-    await deleteImage(review.image.public_id);
-    await Upload.deleteOne({ public_id: review.image.public_id });
-  }
-  res.json({ ok: true });
-}

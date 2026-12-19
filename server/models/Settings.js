@@ -2,21 +2,44 @@ import mongoose from 'mongoose';
 import { LINE_SIZES } from '../utils/sizes.js';
 
 /** Raised when stored settings need a one-off change. See utils/upgrade.js. */
-export const SETTINGS_VERSION = 10;
+export const SETTINGS_VERSION = 11;
+
+/** The shop's email address for customers. Emails are sent from MAIL_FROM; replies go to MAIL_REPLY_TO. */
+export const CONTACT_EMAIL = 'theposteramigo@gmail.com';
 
 /** The automatic emails that can be switched off, with who gets them, in the order Settings shows them. */
 export const AUTO_EMAILS = [
   ['confirmed', 'customer', 'Order received and confirmed'],
+  ['printing', 'customer', 'Printing', false],
+  ['packed', 'customer', 'Packed'],
+  ['shipped', 'customer', 'Shipped'],
+  ['tracking', 'customer', 'Tracking details added or changed after shipping'],
+  ['out_for_delivery', 'customer', 'Out for delivery', false],
+  ['delivered', 'customer', 'Delivered'],
+  ['review_request', 'customer', 'Review request after delivery'],
+  ['review_reminder', 'customer', 'Review reminder'],
+  ['review_thanks', 'customer', 'Thank-you code for an approved review'],
   ['payment', 'customer', 'Payment recorded'],
   ['refunded', 'customer', 'Refund recorded'],
-  ['shipped', 'customer', 'Shipped'],
-  ['delivered', 'customer', 'Delivered'],
   ['cancelled', 'customer', 'Order cancelled'],
   ['creator_received', 'creator', 'Application received'],
   ['admin_new_order', 'admin', 'New order'],
   ['admin_new_request', 'admin', 'New Instagram or WhatsApp order request'],
   ['admin_new_creator', 'admin', 'New creator application'],
   ['admin_cancelled', 'admin', 'Order cancelled'],
+  ['admin_new_review', 'admin', 'New review'],
+];
+
+/** Couriers with their tracking pages. {id} becomes the tracking ID. */
+export const DEFAULT_COURIERS = [
+  { name: 'India Post', trackingUrl: 'https://www.indiapost.gov.in/_layouts/15/dop.portal.tracking/trackconsignment.aspx?consignment={id}' },
+  { name: 'Delhivery', trackingUrl: 'https://www.delhivery.com/track/package/{id}' },
+  { name: 'DTDC', trackingUrl: 'https://www.dtdc.in/tracking.asp?strCnno={id}' },
+  { name: 'Blue Dart', trackingUrl: 'https://www.bluedart.com/web/guest/trackdartresult?trackFor=0&trackNo={id}' },
+  { name: 'Ekart', trackingUrl: 'https://ekartlogistics.com/shipmenttrack/{id}' },
+  { name: 'Xpressbees', trackingUrl: 'https://www.xpressbees.com/shipment/tracking?awbNo={id}' },
+  { name: 'Shiprocket', trackingUrl: 'https://shiprocket.co/tracking/{id}' },
+  { name: 'Hand delivery', trackingUrl: '' },
 ];
 
 export const COLLAB_APPROVED = {
@@ -81,7 +104,7 @@ const settingsSchema = new mongoose.Schema(
     minOrder: { type: Number, default: 249, min: 0 },
     paper: { type: String, default: '' }, // shown on the product page when filled in
     announcementText: { type: String, default: 'Free delivery across India · Minimum order {{minimum order}}' },
-    contactEmail: { type: String, default: 'hello@theposteramigo.shop' },
+    contactEmail: { type: String, default: CONTACT_EMAIL },
     replyTime: { type: String, default: 'Monday to Saturday, 10 am to 7 pm' }, // shown next to the contact buttons
     // Working days. Empty = not promised anywhere on the site
     delivery: {
@@ -121,10 +144,19 @@ const settingsSchema = new mongoose.Schema(
       type: [String],
       default: ['Printing & paper', 'Ink', 'Packaging', 'Courier/Shipping', 'Ads & marketing', 'Software & hosting', 'Equipment', 'Creator collabs', 'Other'],
     },
-    couriers: { type: [String], default: ['Delhivery', 'DTDC', 'India Post', 'Blue Dart', 'Shiprocket', 'Hand delivery'] },
+    couriers: { type: [{ _id: false, name: String, trackingUrl: { type: String, default: '' } }], default: DEFAULT_COURIERS },
     // Automatic emails, each one can be switched off in Admin > Settings > Emails. The collab approved and rejected
     // emails have their own switch in collab below.
-    emails: Object.fromEntries(AUTO_EMAILS.map(([key]) => [key, { type: Boolean, default: true }])),
+    emails: Object.fromEntries(AUTO_EMAILS.map(([key, , , on = true]) => [key, { type: Boolean, default: on }])),
+    // After delivery: the review request X days later, one reminder Y days after that (0 = no reminder), and an
+    // optional thank-you code for every approved review, whatever its rating
+    reviews: {
+      requestDays: { type: Number, default: 3, min: 0, max: 60 },
+      reminderDays: { type: Number, default: 7, min: 0, max: 60 },
+      reward: { type: Boolean, default: false },
+      rewardCode: { type: String, default: '' },
+      rewardPercent: { type: Number, default: 10, min: 1, max: 90 },
+    },
     // Text in the order emails
     orderEmails: {
       nextSteps: { type: String, default: 'We check every order and print it on our own paper. When it ships, we email you the courier and tracking link.' },

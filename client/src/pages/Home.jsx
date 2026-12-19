@@ -256,24 +256,33 @@ function Offers() {
   );
 }
 
+/** Real customers: featured reviews and customer walls. Hidden until at least 3 reviews are approved. */
 function Reviews() {
-  const { data } = useFetch('/reviews?limit=6');
-  const photos = useFetch('/reviews?withImage=true&limit=8').data?.reviews || [];
-  const reviews = data?.reviews || [];
-  if (!reviews.length) return null;
+  const { data } = useFetch('/reviews/home');
+  const reviews = data?.featured || [];
+  const walls = data?.walls || [];
+  if (!data || data.count < 3 || !reviews.length) return null;
   return (
     <section className="bg-surface">
       <div className="wrap section">
-        <SectionHead eyebrow="Real reviews" title="On your walls" text="What customers say, and how it looks at home." />
+        <SectionHead eyebrow="Real customers" title="On your walls" text="What buyers say, and how it looks at home." />
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
-          {reviews.map((r, i) => <Reveal as="li" order={i % 3} key={r._id}><ReviewCard review={{ ...r, image: undefined }} showProduct /></Reveal>)}
+          {reviews.map((r, i) => <Reveal as="li" order={i % 3} key={r._id}><ReviewCard review={r} showProduct /></Reveal>)}
         </ul>
-        {photos.length > 0 && (
-          <ul className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4 lg:gap-6">
-            {photos.map((r) => (
-              <li key={r._id}><img src={imageUrl(r.image.url, 480)} alt={`Wall photo from ${r.name}`} loading="lazy" className="aspect-square w-full rounded-[10px] object-cover" /></li>
-            ))}
-          </ul>
+        {walls.length > 0 && (
+          <>
+            <h3 className="mt-10 text-xl">Customer walls</h3>
+            <ul className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4 lg:gap-6">
+              {walls.map((r) => (
+                <li key={r._id}>
+                  <figure>
+                    <img src={imageUrl(r.photos[0].url, 480)} alt={`Wall of ${r.name}${r.product ? ` with ${r.product.title}` : ''}`} loading="lazy" className="aspect-square w-full rounded-[10px] object-cover" />
+                    <figcaption className="mt-1.5 text-sm text-ink-soft">{r.name}{r.product && <> · <Link className="underline hover:text-ink" to={`/product/${r.product.slug}`}>{r.product.title}</Link></>}</figcaption>
+                  </figure>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </div>
     </section>

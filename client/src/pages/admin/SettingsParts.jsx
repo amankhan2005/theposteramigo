@@ -120,7 +120,6 @@ export function OrderEmailFields({ value, onChange }) {
       <p className="-mt-3 text-ink-soft">Text in the order emails. Every email shows the contact email and the reply time below, and the business address in its footer.</p>
       <Field label="What happens next (in the confirmation)" as="textarea" rows={3} maxLength={600} value={v.nextSteps || ''} onChange={(e) => onChange({ nextSteps: e.target.value })} hint="The dispatch time from Delivery is added after it." />
       <Field label="Care tips (in the Delivered email)" as="textarea" rows={4} maxLength={1000} value={v.careTips || ''} onChange={(e) => onChange({ careTips: e.target.value })} hint="One tip per line" />
-      <Field label="Review link (in the Delivered email)" type="url" placeholder="https://" value={v.reviewUrl || ''} onChange={(e) => onChange({ reviewUrl: e.target.value })} hint="A Google review link, for example. Empty = the shop's home page." />
     </section>
   );
 }
@@ -129,7 +128,6 @@ const LISTS = [
   ['orderSources', 'Order sources', 'Where orders come from. Website orders are always "Website".'],
   ['revenueSources', 'Other revenue sources', 'For revenue that is not an order.'],
   ['expenseCategories', 'Expense categories', ''],
-  ['couriers', 'Couriers', 'Suggested when you mark an order as shipped.'],
 ];
 const toList = (text) => [...new Set(text.split('\n').map((s) => s.trim().slice(0, 40)).filter(Boolean))];
 
@@ -144,6 +142,55 @@ export function ListFields({ value, onChange }) {
           <Field key={key} label={label} as="textarea" rows={6} hint={hint || undefined} defaultValue={(value[key] || []).join('\n')} onChange={(e) => onChange({ [key]: toList(e.target.value) })} />
         ))}
       </div>
+    </section>
+  );
+}
+
+/**
+ * Couriers: a name, and the courier's tracking page with {id} where the tracking ID goes. The Track your order
+ * button in the emails and on the order page is built from it, unless a full link is pasted on the order.
+ */
+export function CourierFields({ value, onChange }) {
+  const list = (value || []).map((c) => (typeof c === 'string' ? { name: c, trackingUrl: '' } : c));
+  const edit = (i, changes) => onChange(list.map((c, n) => (n === i ? { ...c, ...changes } : c)));
+  return (
+    <section id="couriers" className="space-y-4">
+      <h2 className="text-xl">Couriers</h2>
+      <p className="-mt-3 text-ink-soft">Suggested when you mark an order as shipped. Put <code className="rounded bg-surface px-1">{'{id}'}</code> in the tracking link where the tracking ID goes.</p>
+      <ul className="space-y-3">
+        {list.map((c, i) => (
+          <li key={i} className="grid gap-2 rounded-xl border border-line p-3 sm:grid-cols-[12rem_1fr_auto] sm:items-end">
+            <Field label="Name" required maxLength={40} value={c.name} onChange={(e) => edit(i, { name: e.target.value })} />
+            <Field label="Tracking link" type="url" placeholder="https://www.example.com/track/{id}" value={c.trackingUrl || ''} onChange={(e) => edit(i, { trackingUrl: e.target.value })} />
+            <button type="button" className="btn-outline btn-sm" onClick={() => onChange(list.filter((_, n) => n !== i))} aria-label={`Remove ${c.name || 'courier'}`}>Remove</button>
+          </li>
+        ))}
+      </ul>
+      {list.length < 20 && <button type="button" className="btn-outline btn-sm" onClick={() => onChange([...list, { name: '', trackingUrl: '' }])}>Add a courier</button>}
+    </section>
+  );
+}
+
+/** When the review emails go, and the optional thank-you code for every approved review. */
+export function ReviewFields({ value, onChange }) {
+  const v = value || {};
+  const num = (k) => (e) => onChange({ [k]: e.target.value === '' ? '' : Number(e.target.value) });
+  return (
+    <section id="reviews" className="space-y-4">
+      <h2 className="text-xl">Reviews</h2>
+      <p className="-mt-3 text-ink-soft">After an order is delivered, the customer gets an email asking how the posters look, with stars to tap. Never for cancelled or returned orders, and never after they reviewed or turned review emails off.</p>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Ask for a review (days after delivery)" type="number" min={0} max={60} required value={v.requestDays ?? 3} onChange={num('requestDays')} />
+        <Field label="Reminder (days after the request)" type="number" min={0} max={60} required value={v.reminderDays ?? 7} onChange={num('reminderDays')} hint="0 = no reminder" />
+      </div>
+      <Check label="Thank-you code for every approved review" checked={Boolean(v.reward)} onChange={(e) => onChange({ reward: e.target.checked })} />
+      {v.reward && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Discount code" required maxLength={30} value={v.rewardCode || ''} onChange={(e) => onChange({ rewardCode: e.target.value.toUpperCase() })} hint="Sent when you approve a review, whatever the rating" />
+          <Field label="Discount (%)" type="number" min={1} max={90} required value={v.rewardPercent ?? 10} onChange={num('rewardPercent')} />
+          <p className="text-sm text-ink-soft sm:col-span-2">There are no codes at checkout yet: the email asks the customer to put the code in their next order note or Instagram message, and you take it off by hand.</p>
+        </div>
+      )}
     </section>
   );
 }

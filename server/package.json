@@ -16,6 +16,7 @@
     "create-admin": "node seed/seed.js --admin-only",
     "admin": "node seed/admin.js",
     "migrate-orders": "node seed/migrate-orders.js",
+    "replace-contact-email": "node seed/replace-contact-email.js",
     "test": "node --test tests/*.test.js",
     "import-posters": "node seed/import-posters.js",
     "check-emoji": "node ../client/scripts/check-emoji.js",

@@ -38,4 +38,4 @@ export function normalizeOrder(o) {
 }
 
 /** An order page's answer ({ order, emails, invoices }) with every list there. */
-export const normalizeOrderView = (view) => view && { ...view, order: normalizeOrder(view.order), emails: list(view.emails), invoices: list(view.invoices), files: list(view.files) };
+export const normalizeOrderView = (view) => view && { ...view, order: normalizeOrder(view.order), emails: list(view.emails), invoices: list(view.invoices), files: list(view.files), scheduled: list(view.scheduled) };

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import * as admin from '../controllers/admin.js';
 import { changePassword } from '../controllers/auth.js';
+import * as reviews from '../controllers/reviews.js';
 import * as emails from '../controllers/adminEmails.js';
 import * as orders from '../controllers/adminOrders.js';
 import * as finance from '../controllers/finance.js';
@@ -90,6 +91,9 @@ router.post('/orders/:id/emails', validate({ params: s.id, body: s.adminSendEmai
 router.get('/emails/setup', emails.setup);
 router.post('/emails/test', validate({ body: s.adminTestEmails }), emails.sendTest);
 router.get('/emails/test/:type', validate({ params: s.testEmailParams }), emails.previewTest);
+router.get('/emails/scheduled', validate({ query: s.scheduledQuery }), emails.listScheduled);
+router.post('/emails/scheduled/:id/send', id, emails.sendScheduled);
+router.post('/emails/scheduled/:id/cancel', id, emails.cancelScheduled);
 router.get('/emails', validate({ query: s.adminEmailQuery }), orders.listEmails);
 router.post('/emails/:id/retry', id, orders.retry);
 
@@ -161,8 +165,8 @@ router.get('/settings', admin.getSettings);
 router.put('/settings', validate({ body: s.adminSettings }), admin.updateSettings);
 router.put('/pages/:slug', validate({ params: s.slug, body: s.adminPage }), admin.updatePage);
 
-router.get('/reviews', validate({ query: s.adminListQuery }), admin.adminReviews);
-router.patch('/reviews/:id', validate({ params: s.id, body: s.adminReview }), admin.moderateReview);
-router.delete('/reviews/:id', id, admin.deleteReview);
+router.get('/reviews', validate({ query: s.adminReviewQuery }), reviews.adminReviews);
+router.patch('/reviews/:id', validate({ params: s.id, body: s.adminReview }), reviews.moderateReview);
+router.delete('/reviews/:id', id, reviews.deleteReview);
 
 export default router;

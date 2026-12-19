@@ -59,7 +59,6 @@ router.get('/products/:slug', validate({ params: s.slug }), catalogue.getProduct
 
 router.post('/upload/custom', uploadLimiter, uploadImage('custom-prints', { isPrivate: true }), saveUpload('custom'));
 router.post('/upload/polaroid', polaroidsOn, packLimiter, uploadImage(polaroidFolder, { isPrivate: true, small: true }), saveUpload('polaroid'));
-router.post('/upload/review', uploadLimiter, uploadImage('reviews'), saveUpload('review'));
 
 router.post('/cart/price', validate({ body: s.cart }), orders.cartPrice);
 // The cart of a logged-in customer, the same on every device
@@ -72,9 +71,17 @@ router.post('/orders/verify', orders.ordersOn, validate({ body: s.verifyPayment 
 router.get('/orders/mine', requireUser, orders.myOrders);
 router.get('/orders/:orderNumber/invoice.pdf', requireUser, validate({ params: s.myInvoice }), orders.myInvoice);
 router.post('/orders/track', trackLimiter, validate({ body: s.track }), orders.trackOrder);
+// The order page every email links to (a signed link, no login)
+router.get('/orders/view', trackLimiter, validate({ query: s.token }), orders.viewOrder);
+router.post('/orders/:orderNumber/review-link', requireUser, validate({ params: s.orderNumberParams }), reviews.myReviewLink);
 
 router.get('/reviews', validate({ query: s.reviewQuery }), reviews.listReviews);
-router.post('/reviews', reviewLimiter, validate({ body: s.createReview }), reviews.createReview);
+router.get('/reviews/home', reviews.homeReviews);
+// The review page, from the signed link in the review email: only buyers of a delivered order review
+router.get('/reviews/order', trackLimiter, validate({ query: s.token }), reviews.reviewPage);
+router.post('/reviews/upload', uploadLimiter, reviews.checkUploadToken, uploadImage('reviews', { isPrivate: true }), saveUpload('review'));
+router.post('/reviews', reviewLimiter, validate({ body: s.submitReviews }), reviews.submitReviews);
+router.post('/emails/unsubscribe', trackLimiter, validate({ body: s.token }), reviews.unsubscribe);
 
 router.use('/admin', adminRoutes);
 

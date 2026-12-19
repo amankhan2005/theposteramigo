@@ -22,6 +22,8 @@ const Checkout = lazy(() => import('./pages/Checkout'));
 const OrderSuccess = lazy(() => import('./pages/OrderSuccess'));
 const RequestSent = lazy(() => import('./pages/RequestSent'));
 const TrackOrder = lazy(() => import('./pages/TrackOrder'));
+const Review = lazy(() => import('./pages/Review'));
+const Unsubscribe = lazy(() => import('./pages/Unsubscribe'));
 const Login = lazy(() => import('./pages/Login'));
 const Account = lazy(() => import('./pages/Account'));
 const Faq = lazy(() => import('./pages/Faq'));
@@ -84,6 +86,8 @@ export default function App() {
         <Route path="order-success" element={<OrderSuccess />} />
         <Route path="request-sent" element={<RequestSent />} />
         <Route path="track-order" element={<TrackOrder />} />
+        <Route path="review" element={<Review />} />
+        <Route path="unsubscribe" element={<Unsubscribe />} />
         <Route path="login" element={<Login />} />
         <Route path="account" element={<Account />} />
         <Route path="faq" element={<Faq />} />

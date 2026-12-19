@@ -54,7 +54,7 @@ Only `MONGO_URI`, `JWT_SECRET` and `CLIENT_URL` are needed to start. Without Clo
 | `RAZORPAY_WEBHOOK_SECRET` | The secret you choose when adding the webhook (see below) |
 | `RESEND_API_KEY` | From Resend > API keys. Sends order and creator emails. Without it nothing is sent, and while you develop each email is saved in `server/outbox` |
 | `MAIL_FROM` | The sender, on a domain verified in Resend, like `The Poster Amigo <orders@theposteramigo.shop>` |
-| `MAIL_REPLY_TO` | Where replies go, like `hello@theposteramigo.shop`. Optional |
+| `MAIL_REPLY_TO` | Where replies go, like `theposteramigo@gmail.com`. Optional |
 | `RESEND_WEBHOOK_SECRET` | The signing secret of the Resend webhook (see Go live). Records delivered, bounced and complained |
 | `ADMIN_URL` | Optional. The admin panel address used in emails and on labels. Defaults to `https://admin.` + your domain |
 | `GOOGLE_CLIENT_ID` | The client ID of your Google OAuth "Web application" client, for Continue with Google. Leave empty to hide the button. No client secret is needed |

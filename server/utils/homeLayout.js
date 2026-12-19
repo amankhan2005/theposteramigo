@@ -16,7 +16,7 @@ export const HOME_SECTIONS = [
   ['spotlight', 'Gallery wall (Aesthetic)', false],
   ['bestSellers', 'Best sellers', false],
   ['offers', 'Offers', false],
-  ['reviews', 'Reviews', false, 'Appears once you have approved a review'],
+  ['reviews', 'Real customers: reviews and customer walls', false, 'Shows once at least 3 reviews are approved'],
   ['marquee', 'Moving strip of collection names', false],
   ['vibes', 'Shop by vibe', false],
   ['howItWorks', 'How it works', false],

@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import Category from '../models/Category.js';
 import Collection from '../models/Collection.js';
 import Faq from '../models/Faq.js';
@@ -8,7 +9,7 @@ import WallLayout from '../models/WallLayout.js';
 import Order, { CONFIRMED } from '../models/Order.js';
 import Product, { productCode } from '../models/Product.js';
 import EmailLog, { dropOldEmailIndex } from '../models/EmailLog.js';
-import Settings, { COLLAB_APPROVED, COLLAB_REJECTED, SETTINGS_VERSION } from '../models/Settings.js';
+import Settings, { COLLAB_APPROVED, COLLAB_REJECTED, DEFAULT_COURIERS, SETTINGS_VERSION } from '../models/Settings.js';
 import { pages } from '../seed/data.js';
 import { faqs } from '../seed/faqs.js';
 import { ensureInvoice } from './invoice.js';
@@ -52,6 +53,7 @@ export async function upgradeStore() {
   if ((await version()) < 8) await pocketAndWalls();
   if ((await version()) < 9) await splitSection();
   if ((await version()) < 10) await automaticEmails();
+  if ((await version()) < 11) await courierLinks();
   await dropOldEmailIndex();
   await EmailLog.createIndexes();
   await giveProductCodes(); // also after an import that ran with older code
@@ -286,4 +288,24 @@ async function addSizes() {
   // Last, so that an interrupted upgrade starts again
   await Settings.collection.updateOne({ _id: saved._id }, { $set: set, $unset: { shippingTiers: '', 'prices.customA4': '' } });
   console.log('Shop updated: four poster sizes, free delivery and a minimum order');
+}
+
+/**
+ * Version 11: couriers get their tracking page (the list was names only), and the new emails get their default
+ * switches (printing and out for delivery start off, the rest on). Reviews from before were not tied to an order.
+ */
+async function courierLinks() {
+  const saved = await Settings.collection.findOne({ key: 'store' });
+  const known = new Map(DEFAULT_COURIERS.map((c) => [c.name.toLowerCase(), c]));
+  const names = (saved?.couriers || []).map((c) => (typeof c === 'string' ? c : c?.name)).filter(Boolean);
+  const couriers = names.length ? names.map((name) => ({ name, trackingUrl: known.get(name.toLowerCase())?.trackingUrl || '' })) : DEFAULT_COURIERS;
+  for (const c of DEFAULT_COURIERS) if (!couriers.some((x) => x.name.toLowerCase() === c.name.toLowerCase())) couriers.splice(couriers.length - (couriers.at(-1)?.name === 'Hand delivery' ? 1 : 0), 0, c);
+  const set = { version: 11, couriers };
+  for (const [key, on] of [['printing', false], ['out_for_delivery', false], ['packed', true], ['tracking', true], ['review_request', true], ['review_reminder', true], ['review_thanks', true], ['admin_new_review', true]]) {
+    if (saved?.emails?.[key] === undefined) set[`emails.${key}`] = on;
+  }
+  await Settings.collection.updateOne({ key: 'store' }, { $set: set });
+  // Old reviews: approved or waiting, written on the product page by anyone
+  await mongoose.connection.collection('reviews').updateMany({ status: { $exists: false } }, [{ $set: { status: { $cond: ['$isApproved', 'approved', 'pending'] }, verified: false, consent: true } }]);
+  console.log('Upgraded the settings to version 11: courier tracking links, status and review emails');
 }

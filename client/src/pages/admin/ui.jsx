@@ -14,12 +14,21 @@ export const Title = ({ children, action }) => (
 );
 
 /** Admin names of order statuses, in the order an order moves through them. */
-export const STATUS = { new: 'New', confirmed: 'Confirmed', printing: 'Printing', packed: 'Packed', shipped: 'Shipped', delivered: 'Delivered', cancelled: 'Cancelled', returned: 'Returned' };
+export const STATUS = { new: 'New', confirmed: 'Confirmed', printing: 'Printing', packed: 'Packed', shipped: 'Shipped', out_for_delivery: 'Out for delivery', delivered: 'Delivered', cancelled: 'Cancelled', returned: 'Returned' };
+/** The usual way through. Out for delivery is optional, so the next step after Shipped is Delivered. */
 export const FLOW = ['new', 'confirmed', 'printing', 'packed', 'shipped', 'delivered'];
+export const nextStatus = (status) => (status === 'out_for_delivery' ? 'delivered' : FLOW[FLOW.indexOf(status) + 1]);
+/** The email each status sends (when its switch in Settings > Emails is on). */
+export const STATUS_EMAIL = { confirmed: 'confirmed', printing: 'printing', packed: 'packed', shipped: 'shipped', out_for_delivery: 'out_for_delivery', delivered: 'delivered' };
+/** Courier names from Settings > Couriers (older settings kept plain names). */
+export const courierNames = (couriers = []) => couriers.map((c) => (typeof c === 'string' ? c : c.name)).filter(Boolean);
+/** "Mark packed", the words on the Next step button. */
+export const markAs = (status) => `Mark ${STATUS[status]?.toLowerCase()}`;
 export const PAYMENT = { unpaid: 'Unpaid', partial: 'Partly paid', paid: 'Paid', refunded: 'Refunded' };
 /** Every email the log can show, including the automatic ones that cannot be sent by hand. */
 export const EMAIL_NAMES = {
-  confirmed: 'Order confirmed', invoice: 'Invoice', shipped: 'Shipped', delivered: 'Delivered', cancelled: 'Cancelled', payment: 'Payment received', refunded: 'Refunded', custom: 'Custom message',
+  confirmed: 'Order confirmed', invoice: 'Invoice', printing: 'Printing', packed: 'Packed', shipped: 'Shipped', tracking: 'Tracking details', out_for_delivery: 'Out for delivery', delivered: 'Delivered',
+  review_request: 'Review request', review_reminder: 'Review reminder', review_thanks: 'Review: thank-you code', admin_new_review: 'New review alert (to you)', cancelled: 'Cancelled', payment: 'Payment received', refunded: 'Refunded', custom: 'Custom message',
   admin_new_order: 'New order alert (to you)', admin_cancelled: 'Cancelled order alert (to you)', admin_new_request: 'New request alert (to you)', admin_new_creator: 'New creator alert (to you)',
   creator_received: 'Creator: application received', creator_approved: 'Creator: approved', creator_rejected: 'Creator: not this time',
 };
@@ -27,7 +36,7 @@ export const METHODS = { upi: 'UPI', cash: 'Cash', bank: 'Bank transfer', razorp
 
 const TONES = {
   new: 'bg-brand text-ink', confirmed: 'bg-line text-ink', printing: 'bg-line text-ink', packed: 'bg-ink/10 text-ink ring-1 ring-inset ring-ink/30',
-  shipped: 'bg-ink text-white', delivered: 'bg-white text-ink ring-1 ring-inset ring-ink', cancelled: 'bg-white text-ink-soft line-through ring-1 ring-inset ring-line', returned: 'bg-white text-ink-soft ring-1 ring-inset ring-line',
+  shipped: 'bg-ink text-white', out_for_delivery: 'bg-ink text-brand', delivered: 'bg-white text-ink ring-1 ring-inset ring-ink', cancelled: 'bg-white text-ink-soft line-through ring-1 ring-inset ring-line', returned: 'bg-white text-ink-soft ring-1 ring-inset ring-line',
 };
 export const StatusBadge = ({ status }) => <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${TONES[status] || ''}`}>{STATUS[status] || status}</span>;
 const PAY_TONES = { unpaid: 'text-error ring-error/50', partial: 'text-ink ring-ink/40', paid: 'text-ink-soft ring-line', refunded: 'text-ink-soft ring-line line-through' };

@@ -1,85 +1,85 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Camera } from 'lucide-react';
-import toast from 'react-hot-toast';
-import api, { uploadImage } from '../api/client';
-import { checkImageFile } from '../utils/files';
+import { BadgeCheck } from 'lucide-react';
+import { useFetch } from '../hooks/useFetch';
 import { formatDate } from '../utils/format';
 import { imageUrl } from '../utils/image';
-import Field from './Field';
-import Stars, { StarInput } from './Stars';
+import Modal from './Modal';
+import Stars from './Stars';
 
+/** The photos of a review, small; a tap opens one big. */
+function Photos({ photos, name }) {
+  const [open, setOpen] = useState(null);
+  if (!photos?.length) return null;
+  return (
+    <>
+      <div className={`mt-4 grid gap-2 ${photos.length > 1 ? 'grid-cols-3' : ''}`}>
+        {photos.map((p, i) => (
+          <button key={p.url} type="button" className="overflow-hidden rounded-xl" onClick={() => setOpen(p)} aria-label={`Open photo ${i + 1} from ${name}`}>
+            <img src={imageUrl(p.url, 480)} alt="" loading="lazy" className={`w-full object-cover ${photos.length > 1 ? 'aspect-square' : 'aspect-[4/3]'}`} />
+          </button>
+        ))}
+      </div>
+      {open && (
+        <Modal title={`Photo from ${name}`} onClose={() => setOpen(null)}>
+          <img src={imageUrl(open.url, 1200)} alt={`Photo from ${name}`} className="max-h-[75dvh] w-full rounded-xl object-contain" />
+        </Modal>
+      )}
+    </>
+  );
+}
+
+/** One review: stars, words, wall photos, who and when, Verified buyer, and the shop's reply. */
 export function ReviewCard({ review, showProduct = false }) {
+  const photos = review.photos || (review.image?.url ? [review.image] : []);
   return (
     <article className="card flex h-full flex-col p-5">
       <Stars value={review.rating} />
-      <p className="mt-3 whitespace-pre-line break-words">{review.comment}</p>
-      {review.image?.url && (
-        <img src={imageUrl(review.image.url, 480)} alt={`Photo from ${review.name}`} loading="lazy" className="mt-4 aspect-[4/3] w-full rounded-xl object-cover" />
-      )}
-      <p className="mt-auto pt-4 text-sm text-ink-soft">
+      {review.comment && <p className="mt-3 whitespace-pre-line break-words">{review.comment}</p>}
+      <Photos photos={photos} name={review.name} />
+      <p className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 pt-4 text-sm text-ink-soft">
         <span className="font-semibold text-ink">{review.name}</span>
-        {showProduct && review.product && <> on <Link to={`/product/${review.product.slug}`} className="underline hover:text-ink">{review.product.title}</Link></>}
-        {' · '}{formatDate(review.createdAt)}
+        {review.verified && <span className="inline-flex items-center gap-1 text-ink"><BadgeCheck size={15} aria-hidden="true" /> Verified buyer</span>}
+        <span>
+          {showProduct && review.product && <>on <Link to={`/product/${review.product.slug}`} className="underline hover:text-ink">{review.product.title}</Link> · </>}
+          {formatDate(review.createdAt)}
+        </span>
       </p>
+      {review.reply?.text && (
+        <div className="mt-3 rounded-xl bg-surface p-3 text-sm">
+          <p className="font-semibold">Reply from The Poster Amigo</p>
+          <p className="mt-1 whitespace-pre-line break-words">{review.reply.text}</p>
+        </div>
+      )}
     </article>
   );
 }
 
-export function ReviewForm({ productId }) {
-  const [rating, setRating] = useState(0);
-  const [photo, setPhoto] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [errors, setErrors] = useState({});
-  const [done, setDone] = useState(false);
-  const fileRef = useRef(null);
+const SORTS = [['newest', 'Newest'], ['photos', 'With photos'], ['highest', 'Highest rated']];
 
-  const pick = (e) => {
-    const file = e.target.files[0];
-    const problem = file && checkImageFile(file);
-    if (problem) toast.error(problem);
-    setPhoto(file && !problem ? file : null);
-  };
-
-  const submit = async (e) => {
-    e.preventDefault();
-    const form = new FormData(e.currentTarget);
-    if (!rating) return setErrors({ rating: 'Choose a star rating' });
-    setBusy(true);
-    setErrors({});
-    try {
-      const image = photo ? await uploadImage('/upload/review', photo) : undefined;
-      await api.post('/reviews', {
-        product: productId, rating, name: form.get('name'), comment: form.get('comment'),
-        image: image && { public_id: image.public_id },
-      });
-      setDone(true);
-    } catch (err) {
-      setErrors(err.fields || {});
-      toast.error(err.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  if (done) return <p className="card p-5" role="status">Thanks for the review! It will appear here once we have checked it.</p>;
+/** A poster's reviews from real buyers, with the average. Nothing shows while there are none. */
+export function ProductReviews({ productId }) {
+  const [sort, setSort] = useState('newest');
+  const [limit, setLimit] = useState(6);
+  const { data } = useFetch(`/reviews?product=${productId}&sort=${sort}&limit=${limit}`);
+  const summary = data?.summary;
+  if (!summary) return null;
   return (
-    <form onSubmit={submit} className="card space-y-4 p-5" noValidate>
-      <h3 className="text-lg">Write a review</h3>
-      <div>
-        <StarInput value={rating} onChange={setRating} />
-        {errors.rating && <p className="text-sm text-error" role="alert">{errors.rating}</p>}
+    <section id="reviews" className="scroll-mt-20 pt-16 lg:pt-24" aria-labelledby="reviews-title">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <span className="eyebrow">What buyers say</span>
+          <h2 id="reviews-title" className="section-title">Reviews</h2>
+          <p className="mt-2 flex items-center gap-2"><Stars value={Math.round(summary.average)} size={18} /> <strong>{summary.average.toFixed(1)}</strong> <span className="text-ink-soft">from {summary.count} buyer{summary.count === 1 ? '' : 's'}</span></p>
+        </div>
+        {summary.count > 1 && (
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Sort reviews">
+            {SORTS.filter(([v]) => v !== 'photos' || summary.photos > 0).map(([v, l]) => <button key={v} type="button" className={`chip ${sort === v ? 'chip-on' : ''}`} aria-pressed={sort === v} onClick={() => setSort(v)}>{l}</button>)}
+          </div>
+        )}
       </div>
-      <Field label="Your name" name="name" autoComplete="name" maxLength={60} required error={errors.name} />
-      <Field label="Your review" name="comment" as="textarea" rows={3} maxLength={1000} required error={errors.comment} />
-      <div>
-        <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={pick} />
-        <button type="button" className="btn-outline btn-sm" onClick={() => fileRef.current.click()}>
-          <Camera size={16} aria-hidden="true" /> {photo ? 'Change photo' : 'Add a wall photo'}
-        </button>
-        {photo && <span className="ml-3 break-all text-sm text-ink-soft">{photo.name}</span>}
-      </div>
-      <button className="btn-dark" disabled={busy}>{busy ? 'Sending…' : 'Send review'}</button>
-    </form>
+      <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{data.reviews.map((r) => <li key={r._id}><ReviewCard review={r} /></li>)}</ul>
+      {data.total > data.reviews.length && <button type="button" className="btn-outline mt-6" onClick={() => setLimit(limit + 12)}>Show more reviews</button>}
+    </section>
   );
 }

@@ -4,7 +4,7 @@ import { LINE_SIZES } from '../utils/sizes.js';
 import { addressFields } from './User.js';
 
 /** In the order an order moves through them. Cancelled and returned can happen at any point. */
-export const ORDER_STATUSES = ['new', 'confirmed', 'printing', 'packed', 'shipped', 'delivered', 'cancelled', 'returned'];
+export const ORDER_STATUSES = ['new', 'confirmed', 'printing', 'packed', 'shipped', 'out_for_delivery', 'delivered', 'cancelled', 'returned'];
 /** Finished: nothing more will happen to these. */
 export const CLOSED_STATUSES = ['delivered', 'cancelled', 'returned'];
 /** Items, address and prices can be changed until the order leaves. */
@@ -108,6 +108,13 @@ const orderSchema = new mongoose.Schema(
     trackingUrl: { type: String, default: '' },
     shippedAt: Date,
     deliveredAt: Date,
+    // When each status was reached, for the step tracker the customer sees ({ printing: Date, packed: Date… })
+    statusAt: { type: mongoose.Schema.Types.Mixed, default: undefined },
+    // From the review page after delivery: the order as a whole, and the packing and delivery
+    feedback: {
+      type: { _id: false, overall: Number, delivery: Number, comment: String, consent: Boolean, at: Date },
+      default: undefined,
+    },
     closedAt: Date, // when it was delivered, cancelled or returned. The customer's photos are deleted some time after
     photosRemovedAt: Date,
 

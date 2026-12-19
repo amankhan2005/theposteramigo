@@ -63,3 +63,24 @@ export async function openPhoto(file, longest = PREVIEW) {
 }
 
 export const fileSize = (bytes) => (bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
+
+/**
+ * A wall photo for a review, made smaller before it is sent: 1600 pixels on the long side as a JPEG, so it
+ * uploads quickly on mobile data. iPhone photos are converted first. Returns a File ready to upload.
+ */
+export async function compressPhoto(file, longest = 1600) {
+  const source = await withoutHeic(file);
+  const problem = checkImageFile(source);
+  if (problem && !(source.size > MAX_IMAGE_BYTES && IMAGE_TYPES.includes(source.type))) throw new Error(problem);
+  try {
+    const bitmap = await createImageBitmap(source);
+    const scale = Math.min(1, longest / Math.max(bitmap.width, bitmap.height));
+    const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(bitmap.width * scale), height: Math.round(bitmap.height * scale) });
+    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.82));
+    if (blob) return new File([blob], source.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' });
+  } catch { /* older browsers send the photo as it is */ }
+  if (source.size > MAX_IMAGE_BYTES) throw new Error('That image is over 10 MB. Please choose a smaller one.');
+  return source;
+}

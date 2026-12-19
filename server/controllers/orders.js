@@ -9,6 +9,8 @@ import { lineThumb, watermarkUrl } from '../utils/emailThumbs.js';
 import { normalizeOrder } from '../utils/orderShape.js';
 import { newOrderNumber } from '../utils/misc.js';
 import { afterOrderConfirmed } from '../utils/orderOps.js';
+import Review from '../models/Review.js';
+import { checkOrderToken, trackingLink } from '../utils/links.js';
 import { priceCart } from '../utils/priceCart.js';
 
 const razorpay = env.razorpayReady
@@ -140,8 +142,9 @@ export async function razorpayWebhook(req, res) {
 }
 
 export async function myOrders(req, res) {
-  const orders = await Order.find({ user: req.user._id, ...CONFIRMED }).sort({ createdAt: -1 }).limit(100);
-  res.json({ orders: orders.map(summary) });
+  const [orders, settings] = await Promise.all([Order.find({ user: req.user._id, ...CONFIRMED }).sort({ createdAt: -1 }).limit(100), Settings.get()]);
+  const reviewed = new Set((await Review.distinct('order', { order: { $in: orders.map((o) => o._id) } })).map(String));
+  res.json({ orders: orders.map((o) => ({ ...summary(o, settings), reviewed: reviewed.has(String(o._id)) })) });
 }
 
 /** The customer's own invoice, from "Your orders". */
@@ -157,9 +160,20 @@ export async function trackOrder(req, res) {
   const { orderId, phone } = req.valid.body;
   const order = await Order.findOne({ orderNumber: orderId, 'shippingAddress.phone': phone, ...CONFIRMED });
   if (!order) throw new ApiError(404, 'No order matches that order ID and phone number. Please check both and try again.');
-  // No address or email here: this page needs no login.
-  const { shippingAddress, ...safe } = summary(order);
-  res.json({ order: { ...safe, shippingAddress: { city: shippingAddress.city, state: shippingAddress.state } } });
+  res.json({ order: publicSummary(order, await Settings.get()) });
+}
+
+/** No address or email: these pages need no login. */
+const publicSummary = (order, settings) => {
+  const { shippingAddress, ...safe } = summary(order, settings);
+  return { ...safe, shippingAddress: { name: shippingAddress.name?.split(/\s+/)[0] || '', city: shippingAddress.city, state: shippingAddress.state } };
+};
+
+/** The order page every email links to: /track-order?t=... (a signed link, so no order ID and phone are needed). */
+export async function viewOrder(req, res) {
+  const order = await Order.findOne({ _id: checkOrderToken(req.valid.query.t), ...CONFIRMED });
+  if (!order) throw new ApiError(404, 'Order not found');
+  res.json({ order: publicSummary(order, await Settings.get()) });
 }
 
 /** The first photos of a pack, for the small pile in an order. */
@@ -167,8 +181,19 @@ const stack = ({ widthIn, heightIn, ratio, prints }) => ({
   widthIn, heightIn, ratio, prints: prints.slice(0, 4).map(({ photo, crop, filter }) => ({ url: photo.url, crop, filter })),
 });
 
-const summary = (doc) => summaryOf(normalizeOrder(doc));
-const summaryOf = (o) => ({
+const summary = (doc, settings) => summaryOf(normalizeOrder(doc), settings);
+
+/** When each step of the tracker was reached. Older orders have no statusAt: their known dates fill in. */
+const stepDates = (o) => {
+  const at = { ...(o.statusAt || {}) };
+  at.confirmed ||= o.invoice?.date || o.createdAt;
+  if (o.shippedAt) at.shipped ||= o.shippedAt;
+  if (o.deliveredAt) at.delivered ||= o.deliveredAt;
+  if (o.cancellation?.at) at.cancelled ||= o.cancellation.at;
+  return at;
+};
+
+const summaryOf = (o, settings) => ({
   orderNumber: o.orderNumber,
   createdAt: o.createdAt,
   // Pictures are small watermarked copies (utils/emailThumbs.js), never the full-size files, as in the emails
@@ -196,5 +221,7 @@ const summaryOf = (o) => ({
   courier: o.courier,
   trackingId: o.trackingId,
   trackingUrl: o.trackingUrl,
+  trackingLink: trackingLink(o, settings),
+  statusAt: stepDates(o),
   invoice: o.invoice?.number ? { number: o.invoice.number } : undefined,
 });
