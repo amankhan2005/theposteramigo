@@ -73,12 +73,21 @@ export async function toA4(file, { trim = [0, 0, 0, 0], fit, ratio: shape = A4 }
 /** Save a picture in Cloudinary, or in server/uploads when Cloudinary is not set up. folder is like "products/pop". */
 export async function storePicture(buffer, folder, name) {
   if (env.cloudinaryReady) {
-    const up = await new Promise((resolve, reject) => {
+    const send = () => new Promise((resolve, reject) => {
       cloudinary.uploader
-        .upload_stream({ folder, public_id: name, overwrite: true }, (err, res) => (err ? reject(new Error(err.message)) : resolve(res)))
+        .upload_stream({ folder, public_id: name, overwrite: true, timeout: 180000 }, (err, res) => (err ? reject(new Error(err.message)) : resolve(res)))
         .end(buffer);
     });
-    return { url: up.secure_url, public_id: up.public_id };
+    for (let tries = 1; ; tries++) {
+      try {
+        const up = await send();
+        return { url: up.secure_url, public_id: up.public_id };
+      } catch (err) {
+        if (tries === 4) throw err;
+        console.log(`  Upload of ${name} failed (${err.message}), trying again`);
+        await new Promise((r) => setTimeout(r, 5000 * tries));
+      }
+    }
   }
   await fs.mkdir(path.join(UPLOAD_DIR, folder), { recursive: true });
   await fs.writeFile(path.join(UPLOAD_DIR, folder, `${name}.jpg`), buffer);
