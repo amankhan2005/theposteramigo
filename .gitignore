@@ -9,3 +9,4 @@ server/uploads/
 .vercel
 backups/
 server/outbox
+server/private-uploads/

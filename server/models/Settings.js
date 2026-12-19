@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import { LINE_SIZES } from '../utils/sizes.js';
 
 /** Raised when stored settings need a one-off change. See utils/upgrade.js. */
-export const SETTINGS_VERSION = 6;
+export const SETTINGS_VERSION = 7;
 
 const days = (value) => ({ type: Number, default: value, min: 0 });
 const email = (subject, body) => ({ on: { type: Boolean, default: false }, subject: { type: String, default: subject }, body: { type: String, default: body } });
@@ -68,7 +68,32 @@ const settingsSchema = new mongoose.Schema(
     // Switches. Everything stays in the database while a switch is off, so it can come back as it was.
     polaroidsEnabled: { type: Boolean, default: false }, // custom polaroid packs: pages, menus, questions and orders
     websiteOrdersEnabled: { type: Boolean, default: false }, // false = customers send their cart on Instagram instead of checking out
-    homeSections: [{ _id: false, key: String, visible: Boolean }], // empty = the order in utils/homeLayout.js
+    homeSections: [{ _id: false, key: String, visible: Boolean }],
+    // On invoices, labels and order emails. GSTIN empty = no tax lines on invoices.
+    business: {
+      name: { type: String, default: 'The Poster Amigo' },
+      address: { type: String, default: '' }, // several lines
+      state: { type: String, default: '' }, // for CGST + SGST or IGST
+      phone: { type: String, default: '' },
+      email: { type: String, default: '' }, // empty = the contact email
+      gstin: { type: String, default: '' },
+      gstRate: { type: Number, default: 12, min: 0, max: 28 }, // prices include it
+      hsn: { type: String, default: '4911' },
+    },
+    // Lists the admin can change. Order sources, where other revenue comes from, expense categories, couriers.
+    orderSources: { type: [String], default: ['Instagram', 'WhatsApp', 'Website', 'Offline/Event', 'Other'] },
+    revenueSources: { type: [String], default: ['Instagram', 'WhatsApp', 'Offline/Event', 'Wholesale', 'Collab/Sponsorship', 'Other'] },
+    expenseCategories: {
+      type: [String],
+      default: ['Printing & paper', 'Ink', 'Packaging', 'Courier/Shipping', 'Ads & marketing', 'Software & hosting', 'Equipment', 'Creator collabs', 'Other'],
+    },
+    couriers: { type: [String], default: ['Delhivery', 'DTDC', 'India Post', 'Blue Dart', 'Shiprocket', 'Hand delivery'] },
+    // Text in the order emails
+    orderEmails: {
+      nextSteps: { type: String, default: 'We check every order and print it on our own paper. When it ships, we email you the courier and tracking link.' },
+      careTips: { type: String, default: 'Keep your posters out of direct sunlight so the colours stay bright.\nUse removable mounting strips or a frame, not tape on the print.\nWipe them with a dry, soft cloth.' },
+      reviewUrl: { type: String, default: '' }, // empty = the shop's home page
+    }, // empty = the order in utils/homeLayout.js
     collab: {
       perks: {
         type: [{ _id: false, title: String, text: String }],

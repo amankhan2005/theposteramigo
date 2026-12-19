@@ -4,7 +4,9 @@ import Order, { CONFIRMED } from '../models/Order.js';
 import Settings from '../models/Settings.js';
 import { env } from '../config/env.js';
 import { ApiError } from '../utils/ApiError.js';
+import { invoiceFileName, invoiceFor, invoicePdf } from '../utils/invoice.js';
 import { newOrderNumber } from '../utils/misc.js';
+import { afterOrderConfirmed } from '../utils/orderOps.js';
 import { priceCart } from '../utils/priceCart.js';
 
 const razorpay = env.razorpayReady
@@ -58,9 +60,14 @@ export async function createOrder(req, res) {
     total: cart.total,
     shippingAddress,
     paymentMethod,
+    source: 'Website',
+    timeline: [{ type: 'created', text: `Order placed on the website (${paymentMethod === 'cod' ? 'Cash on Delivery' : 'online payment'})` }],
   });
 
-  if (paymentMethod === 'cod') return res.status(201).json({ order: summary(order) });
+  if (paymentMethod === 'cod') {
+    confirmed(order._id);
+    return res.status(201).json({ order: summary(order) });
+  }
 
   try {
     const rzp = await razorpay.orders.create({
@@ -88,13 +95,20 @@ const sameSignature = (a, b) => {
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 };
 
-// Safe to call twice: the browser and the webhook can both report the same payment.
+/** Invoice and emails, after the customer's request has been answered. Problems are logged, never shown to them. */
+const confirmed = (id) => afterOrderConfirmed(id).catch((err) => console.error('After the order:', err.message));
+
+// Safe to call twice: the browser and the webhook can both report the same payment. Only the first one counts it.
 const markPaid = async (razorpayOrderId, razorpayPaymentId) => {
-  await Order.updateOne(
-    { razorpayOrderId, paymentStatus: { $in: ['pending', 'failed'] } },
-    { paymentStatus: 'paid', razorpayPaymentId }
+  const order = await Order.findOne({ razorpayOrderId });
+  if (!order) return null;
+  const payment = { kind: 'payment', amount: order.total, date: new Date(), method: 'razorpay', reference: razorpayPaymentId, note: 'Paid on the website' };
+  const { modifiedCount } = await Order.updateOne(
+    { _id: order._id, paymentStatus: 'unpaid' },
+    { paymentStatus: 'paid', amountPaid: order.total, razorpayPaymentId, $push: { payments: payment, timeline: { at: new Date(), type: 'payment', text: `Paid online: ${razorpayPaymentId}` } } }
   );
-  return Order.findOne({ razorpayOrderId });
+  if (modifiedCount) confirmed(order._id);
+  return Order.findById(order._id);
 };
 
 export async function verifyPayment(req, res) {
@@ -128,6 +142,15 @@ export async function myOrders(req, res) {
   res.json({ orders: orders.map(summary) });
 }
 
+/** The customer's own invoice, from "Your orders". */
+export async function myInvoice(req, res) {
+  const order = await Order.findOne({ orderNumber: req.valid.params.orderNumber, user: req.user._id, ...CONFIRMED });
+  const inv = order && (await invoiceFor(order));
+  if (!inv) throw new ApiError(404, 'This order has no invoice yet.');
+  res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${invoiceFileName(inv)}"`, 'Cache-Control': 'private, no-store' });
+  res.send(await invoicePdf(inv));
+}
+
 export async function trackOrder(req, res) {
   const { orderId, phone } = req.valid.body;
   const order = await Order.findOne({ orderNumber: orderId, 'shippingAddress.phone': phone, ...CONFIRMED });
@@ -145,15 +168,20 @@ const stack = ({ widthIn, heightIn, ratio, prints }) => ({
 const summary = (o) => ({
   orderNumber: o.orderNumber,
   createdAt: o.createdAt,
-  items: o.items.map(({ title, size, type, image, isCustom, crop, price, qty, pack }) => ({ title, size, type, image, isCustom, crop, price, qty, pack: pack?.prints?.length ? stack(pack) : undefined })),
+  items: o.items.map(({ title, code, size, type, image, isCustom, extra, crop, price, qty, pack }) => ({ title, code, size, type, image, isCustom, extra, crop, price, qty, pack: pack?.prints?.length ? stack(pack) : undefined })),
   subtotal: o.subtotal,
   discount: o.discount,
+  extraDiscount: o.extraDiscount,
   appliedOffers: o.appliedOffers,
   shippingFee: o.shippingFee,
   total: o.total,
   shippingAddress: o.shippingAddress,
   paymentMethod: o.paymentMethod,
   paymentStatus: o.paymentStatus,
+  amountPaid: o.amountPaid,
   orderStatus: o.orderStatus,
+  courier: o.courier,
   trackingId: o.trackingId,
+  trackingUrl: o.trackingUrl,
+  invoice: o.invoice?.number ? { number: o.invoice.number } : undefined,
 });

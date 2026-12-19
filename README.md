@@ -36,7 +36,7 @@ npm install
 npm run dev               # http://localhost:5173
 ```
 
-The admin panel is at http://localhost:5173/admin.
+The admin panel is at http://localhost:5173/admin, or at http://admin.localhost:5173 to try it on its own address the way it runs live.
 
 Only `MONGO_URI`, `JWT_SECRET` and `CLIENT_URL` are needed to start. Without Cloudinary keys, images are saved in `server/uploads`. Without Razorpay keys, checkout offers Cash on Delivery only, so custom prints and polaroid packs cannot be ordered.
 
@@ -52,10 +52,15 @@ Only `MONGO_URI`, `JWT_SECRET` and `CLIENT_URL` are needed to start. Without Clo
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | From the Cloudinary dashboard. Required in production |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | From Razorpay > Account & Settings > API keys |
 | `RAZORPAY_WEBHOOK_SECRET` | The secret you choose when adding the webhook (see below) |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | The mailbox that sends the creator emails. Without it nothing is sent, and while you develop each email is saved in `server/outbox` |
+| `RESEND_API_KEY` | From Resend > API keys. Sends order and creator emails. Without it nothing is sent, and while you develop each email is saved in `server/outbox` |
+| `MAIL_FROM` | The sender, on a domain verified in Resend, like `The Poster Amigo <orders@theposteramigo.shop>` |
+| `MAIL_REPLY_TO` | Where replies go, like `hello@theposteramigo.shop`. Optional |
+| `RESEND_WEBHOOK_SECRET` | The signing secret of the Resend webhook (see Go live). Records delivered, bounced and complained |
+| `ADMIN_URL` | Optional. The admin panel address used in emails and on labels. Defaults to `https://admin.` + your domain |
 | `GOOGLE_CLIENT_ID` | The client ID of your Google OAuth "Web application" client, for Continue with Google. Leave empty to hide the button. No client secret is needed |
 | `WHATSAPP_NUMBER` | Country code and number, digits only, like `91XXXXXXXXXX`. Leave empty to hide WhatsApp buttons |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Used only by the seed scripts |
+| `ADMIN_EMAIL` | Gets the new order alerts. Separate several with commas. The first is also used by the seed scripts |
+| `ADMIN_PASSWORD` | Used only by the seed scripts |
 | `PORT` | Defaults to 5001, because macOS uses 5000. Render sets this itself |
 
 ### client/.env
@@ -72,7 +77,8 @@ These values are public, so never put a secret here.
 | Where | Command | What it does |
 | --- | --- | --- |
 | server | `npm run dev` | Start the API and restart on changes |
-| server | `npm test` | Test the price, offer and minimum order rules |
+| server | `npm test` | Test prices, offers, money totals, invoice numbers and cart merging |
+| server | `TEST_MONGO_URI=mongodb://127.0.0.1:27017/tpa-test npm run test:db` | Test order emails (each sent once), invoice numbering, payments and retries on a throwaway database. The name must contain "test"; it is emptied |
 | server | `npm run setup` | First-time setup. Safe to run again |
 | server | `npm run import-new` | Import the pictures in `posters/new` as drafts (see below) |
 | server | `npm run import-polaroids` | Add the pictures in `posters/polaroids` as polaroid samples (see below) |
@@ -172,17 +178,21 @@ Admin > Home layout sets the order of the sections and hides the ones you do not
 2. **Cloudinary.** Create an account and copy the three keys.
 3. **Render (API).** Choose New > Blueprint and pick this repository. `render.yaml` sets everything up and asks for your keys. Add the custom domain `api.theposteramigo.shop`. A free Render plan also works, but it sleeps when idle, so the first visitor can wait up to a minute.
 4. **Seed the live database.** Put the live `MONGO_URI` and Cloudinary keys in your local `server/.env`, then run `npm run seed` and `npm run import-posters` once.
-5. **Vercel (website).** Import the repository, set the root directory to `client`, and add both `VITE_` variables. Add the domains `theposteramigo.shop` and `www.theposteramigo.shop`.
+5. **Vercel (website).** Import the repository, set the root directory to `client`, and add both `VITE_` variables. Add the domains `theposteramigo.shop`, `www.theposteramigo.shop` and `admin.theposteramigo.shop`, all to this same project. For the admin one, add the CNAME record Vercel shows (name `admin`) at your DNS provider.
 6. **Razorpay.** Under Payment Capture, turn on automatic capture. Then add a webhook:
    - URL: `https://api.theposteramigo.shop/api/webhooks/razorpay`
    - Events: `payment.captured` and `order.paid`
    - Secret: any long random string, also saved as `RAZORPAY_WEBHOOK_SECRET` on Render
 
    The webhook confirms the order even if the customer closes the page right after paying by UPI.
-7. **Google sign-in.** In Google Cloud Console > APIs & Services > Credentials, open your OAuth client ID (type Web application). Under Authorized JavaScript origins add `https://theposteramigo.shop`, `https://www.theposteramigo.shop`, `http://localhost` and `http://localhost:5173`. No redirect URI is needed: the button uses Google's pop-up, which hands the signed token straight to the page. Put the client ID in `GOOGLE_CLIENT_ID` on Render.
-8. **Place a test order** with Razorpay test keys before you switch to live keys.
+7. **Google sign-in.** In Google Cloud Console > APIs & Services > Credentials, open your OAuth client ID (type Web application). Under Authorized JavaScript origins add `https://theposteramigo.shop`, `https://www.theposteramigo.shop`, `https://admin.theposteramigo.shop`, `http://localhost` and `http://localhost:5173`. No redirect URI is needed: the button uses Google's pop-up, which hands the signed token straight to the page. Put the client ID in `GOOGLE_CLIENT_ID` on Render.
+8. **Resend (emails).** Add the domain `theposteramigo.shop` in Resend > Domains and add the DNS records it shows (DKIM, and SPF and MX for its `send` subdomain) at your DNS provider. When it says Verified, create an API key with "Sending access" and save it as `RESEND_API_KEY` on Render, with `MAIL_FROM`, `MAIL_REPLY_TO` and `ADMIN_EMAIL`. Then add a webhook in Resend > Webhooks:
+   - URL: `https://api.theposteramigo.shop/api/webhooks/resend`
+   - Events: `email.delivered`, `email.bounced`, `email.complained`
+   - Copy its signing secret into `RESEND_WEBHOOK_SECRET` on Render
+9. **Place a test order** with Razorpay test keys before you switch to live keys.
 
-The website and API must share the same main domain. Login cookies will not work between, say, `something.vercel.app` and `something.onrender.com`. If the API address changes, update `client/vercel.json` too.
+The website, admin and API must share the same main domain. Login cookies will not work between, say, `something.vercel.app` and `something.onrender.com`. If the API address changes, update `client/vercel.json` too.
 
 ## How things work
 
@@ -214,6 +224,22 @@ The website and API must share the same main domain. Login cookies will not work
 
 **Single and split versions.** They are separate products because the artwork is a different shape. Link them with "Same design as" in the product form, and the product page shows a format switch. For a split poster, upload one wide image and the shop cuts it into three panels.
 
+**Admin panel.** It lives at `https://admin.theposteramigo.shop`, from the same Vercel project as the shop. `/admin` on the shop sends you there. It shows only the admin login and panel, tells search engines not to index it (a `noindex` tag and an `X-Robots-Tag` header), and has its own `robots.txt` that blocks everything. Logged-in customers who are not admins see "You don't have access". Locally and on `*.vercel.app` previews it stays at `/admin`.
+
+**Orders.** Admin > Orders can search by order ID, name, phone, email or poster code, and filter by status, payment, method, source and dates. Tick orders to mark them packed or shipped, print labels, download invoices as a ZIP, or export CSV or Excel. An order moves New, Confirmed, Printing, Packed, Shipped, Delivered, or Cancelled or Returned, and its timeline keeps who did what and when. Marking it Shipped asks for the courier and tracking. Payments are a list: record each payment or refund with its method, and the order shows what is paid and what is still due. Cash on Delivery is recorded as paid when the order is marked Delivered.
+
+**New order** (Admin > New order) is for orders from Instagram, WhatsApp or in person. Find the customer or type them in (the pincode fills in the city and state), add posters by name or code, a customer's photo, or any other line with its own price. Offers apply by themselves; you can type the discount instead, add an extra discount or a delivery charge. Pick the source (the list is in Settings) and the payment. Saving makes the invoice and, if there is an email, sends the confirmation. Orders can be edited until they ship; each edit is logged and makes a new version of the invoice.
+
+**Order emails.** Customers get Order confirmed (with the invoice PDF), Shipped, Delivered, and Cancelled or Refunded. You get a "New order" alert at `ADMIN_EMAIL`. Each one goes once per order, however often a status is set. A failed send is tried again after 1, 5 and 15 minutes; after that it shows in Admin > Emails and on the dashboard with a Retry button. "Send email" on an order shows a preview with that order's real details and can send any of them again, or your own message. The texts under the order details (next steps, poster care, review link) are in Admin > Settings. The templates are in `server/utils/orderEmails.js`.
+
+**Invoices** are numbered per financial year: `TPA/2026-27/0001`, starting again at 0001 each April. A number is never reused, also when an order is cancelled. Your business name, address and contact come from Admin > Settings > Business; the GST lines appear only if you fill in a GSTIN. Customers can download theirs from Your orders.
+
+**Labels.** 4 × 6 inch (one per page, for thermal printers) or A4 with four per sheet. Each has the address with a large pincode, a barcode and a QR code of the order, the item count, a COD amount or PREPAID, and the courier and tracking once known. Tick "Packing slip" to add a checklist page. After printing, the panel asks whether to mark the orders Packed.
+
+**Money.** Admin > Finance counts order revenue by itself, from payments on the day they were received (refunds count against it). Add other revenue (events, wholesale) and expenses with a category and a receipt photo or PDF. Receipts are stored privately and open through a link that lasts 5 minutes. An expense can repeat every month. Reports show revenue, expenses, profit, orders, average order and unpaid money for any period, with charts and tables, and export to CSV or Excel. Every change to money, orders or emails is in Admin > Activity log.
+
+**Cart on every device.** Logged-in customers have their cart saved on the server. Logging in merges the cart from this device (the same poster and size keeps the higher quantity). Posters that were removed from the shop drop out with a notice. Guests keep their cart in the browser only. Polaroid packs stay on the device where they were made.
+
 **Online orders** exist before they are paid. Unfinished ones are kept out of the order list, stats and print queue. See them under Orders > Unpaid online.
 
 **Link previews.** WhatsApp and Instagram do not run JavaScript, so `client/vercel.json` sends their bots to `/share/product/:slug` on the API, which returns the right title, price and picture.
@@ -222,5 +248,6 @@ The website and API must share the same main domain. Login cookies will not work
 
 ## Good to know
 
-- Emails are sent for creator applications only. There are no order emails or "forgot password" link yet.
+- There is no "forgot password" link yet.
+- `npm audit` in `server` reports moderate issues inside MJML's command-line tools. The shop only uses MJML to turn its own templates into HTML, never on outside input.
 - `npm audit` reports issues in React Router 6 that are fixed only in version 7. They need a site to navigate to addresses taken from outside input, which this one never does.

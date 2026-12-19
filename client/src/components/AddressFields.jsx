@@ -88,7 +88,7 @@ export function PlaceFields(props) {
   const found = usePincode(props);
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <Field label="Pincode" inputMode="numeric" autoComplete="postal-code" className="sm:col-span-2" hint={found || 'We fill in your city and state'} {...bind('pincode')} />
+      <Field label="Pincode" inputMode="numeric" autoComplete="postal-code" className="sm:col-span-2" hint={found || 'We fill in the city and state'} {...bind('pincode')} />
       <Field label="City" autoComplete="address-level2" maxLength={80} {...bind('city')} />
       <Field label="State" as="select" autoComplete="address-level1" {...bind('state')}>
         <option value="">Choose your state</option>

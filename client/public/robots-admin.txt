@@ -1,0 +1,3 @@
+# The admin panel. Nothing here is for search engines.
+User-agent: *
+Disallow: /

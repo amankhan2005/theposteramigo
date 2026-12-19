@@ -8,8 +8,9 @@ import { DEFAULT_SIZE, kindOf, SIZE_KEYS, SIZES, SPLIT_SIZES } from './sizes.js'
 /**
  * Turn raw cart items from the browser into priced lines, using only database values.
  * The browser sends ids, sizes and quantities; any price it sends is never read.
+ * admin: an order typed in by the admin can have a poster that is not in the shop (a draft, out of stock).
  */
-export async function priceCart(items) {
+export async function priceCart(items, { admin = false } = {}) {
   const settings = await Settings.get();
   const productIds = items.filter((i) => !i.isCustom).map((i) => i.productId);
   const uploadIds = items.filter((i) => i.isCustom).flatMap((i) => (i.size === PACK ? i.prints.map((p) => p.public_id) : i.customImage.public_id));
@@ -44,7 +45,7 @@ export async function priceCart(items) {
     }
     const product = productById.get(item.productId);
     const option = product && optionsOf(product, settings).find((o) => o.size === item.size);
-    const available = Boolean(option && product.isActive && product.stockStatus === 'in_stock');
+    const available = Boolean(option && (admin || (product.isActive && product.stockStatus === 'in_stock')));
     return {
       index,
       isCustom: false,

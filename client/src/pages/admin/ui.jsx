@@ -3,37 +3,50 @@ import { Link } from 'react-router-dom';
 import { ImagePlus, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { uploadImage } from '../../api/client';
-import { formatDateTime, rupees, STATUS_LABEL } from '../../utils/format';
+import { formatDateTime, rupees } from '../../utils/format';
 import { checkImageFile } from '../../utils/files';
 import { imageUrl } from '../../utils/image';
 import { PACK } from '../../utils/polaroid';
+import { ADMIN } from '../../utils/adminHost';
 
 export const Title = ({ children, action }) => (
   <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><h1 className="text-3xl">{children}</h1>{action}</div>
 );
 
+/** Admin names of order statuses, in the order an order moves through them. */
+export const STATUS = { new: 'New', confirmed: 'Confirmed', printing: 'Printing', packed: 'Packed', shipped: 'Shipped', delivered: 'Delivered', cancelled: 'Cancelled', returned: 'Returned' };
+export const FLOW = ['new', 'confirmed', 'printing', 'packed', 'shipped', 'delivered'];
+export const PAYMENT = { unpaid: 'Unpaid', partial: 'Partly paid', paid: 'Paid', refunded: 'Refunded' };
+export const METHODS = { upi: 'UPI', cash: 'Cash', bank: 'Bank transfer', razorpay: 'Razorpay', cod: 'Cash on Delivery', other: 'Other' };
+
 const TONES = {
-  placed: 'bg-line text-ink', printing: 'bg-brand text-ink', shipped: 'bg-ink text-white',
-  delivered: 'bg-white text-ink ring-1 ring-inset ring-ink', cancelled: 'bg-white text-ink-soft line-through ring-1 ring-inset ring-line',
+  new: 'bg-brand text-ink', confirmed: 'bg-line text-ink', printing: 'bg-line text-ink', packed: 'bg-ink/10 text-ink ring-1 ring-inset ring-ink/30',
+  shipped: 'bg-ink text-white', delivered: 'bg-white text-ink ring-1 ring-inset ring-ink', cancelled: 'bg-white text-ink-soft line-through ring-1 ring-inset ring-line', returned: 'bg-white text-ink-soft ring-1 ring-inset ring-line',
 };
-export const StatusBadge = ({ status }) => <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${TONES[status]}`}>{STATUS_LABEL[status]}</span>;
+export const StatusBadge = ({ status }) => <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${TONES[status] || ''}`}>{STATUS[status] || status}</span>;
+const PAY_TONES = { unpaid: 'text-error ring-error/50', partial: 'text-ink ring-ink/40', paid: 'text-ink-soft ring-line', refunded: 'text-ink-soft ring-line line-through' };
+export const PaymentBadge = ({ status }) => <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${PAY_TONES[status] || ''}`}>{PAYMENT[status] || status}</span>;
 
-const paid = (o) => (o.paymentStatus === 'pending' ? (o.paymentMethod === 'cod' ? 'COD, collect' : 'Not paid') : o.paymentStatus === 'paid' ? 'Paid' : o.paymentStatus);
-
-export function OrderRows({ orders }) {
+/** A row per order: number, who, when, total, what is still owed, payment and status. select: optional checkboxes. */
+export function OrderRows({ orders, selected, onSelect }) {
   return (
     <ul className="card divide-y divide-line">
       {orders.map((o) => (
-        <li key={o._id}>
-          <Link to={`/admin/orders/${o._id}`} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 px-4 py-3 transition hover:bg-surface md:grid-cols-[10rem_1fr_7rem_8rem_8rem]">
+        <li key={o._id} className="flex items-stretch">
+          {selected && (
+            <label className="flex shrink-0 cursor-pointer items-center pl-3 sm:pl-4">
+              <input type="checkbox" className="h-5 w-5 accent-ink" checked={selected.has(o._id)} onChange={() => onSelect(o._id)} aria-label={`Choose ${o.orderNumber}`} />
+            </label>
+          )}
+          <Link to={`${ADMIN}/orders/${o._id}`} className="grid min-w-0 flex-1 grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 px-3 py-3 transition hover:bg-surface sm:px-4 md:grid-cols-[9.5rem_1fr_6.5rem_6.5rem_6.5rem]">
             <span className="font-semibold">{o.orderNumber}</span>
             <span className="order-3 min-w-0 truncate text-sm text-ink-soft md:order-none">
-              {o.shippingAddress.name}, {o.shippingAddress.city} · {formatDateTime(o.createdAt)}
-              {o.items.some((i) => i.size === PACK) && <span className="ml-2 font-semibold text-ink">Polaroids</span>}
-              {o.items.some((i) => i.isCustom && i.size !== PACK) && <span className="ml-2 font-semibold text-ink">Custom</span>}
+              {o.shippingAddress?.name}, {o.shippingAddress?.city} · {formatDateTime(o.createdAt)} · {o.source}{o.instagramHandle ? ` @${o.instagramHandle}` : ''}
+              {o.items?.some((i) => i.size === PACK) && <span className="ml-2 font-semibold text-ink">Polaroids</span>}
+              {o.items?.some((i) => i.isCustom && i.size !== PACK) && <span className="ml-2 font-semibold text-ink">Photo</span>}
             </span>
-            <span className="order-2 text-right font-semibold tabular-nums md:order-none">{rupees(o.total)}</span>
-            <span className="order-5 hidden text-sm capitalize text-ink-soft md:order-none md:block">{paid(o)}</span>
+            <span className="order-2 text-right tabular-nums md:order-none"><span className="font-semibold">{rupees(o.total)}</span>{o.due > 0 && o.paymentStatus !== 'refunded' && <span className="block text-xs text-error">{rupees(o.due)} due</span>}</span>
+            <span className="order-5 md:order-none md:text-right"><PaymentBadge status={o.paymentStatus} /></span>
             <span className="order-4 text-right md:order-none"><StatusBadge status={o.orderStatus} /></span>
           </Link>
         </li>

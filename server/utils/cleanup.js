@@ -1,4 +1,4 @@
-import Order, { CONFIRMED } from '../models/Order.js';
+import Order, { CLOSED_STATUSES, CONFIRMED } from '../models/Order.js';
 import Upload from '../models/Upload.js';
 import { deleteImage } from './storage.js';
 
@@ -15,12 +15,12 @@ const photosIn = (order) => order.items.flatMap((i) => [i.customImage?.public_id
 export async function cleanPhotos(now = Date.now()) {
   const ago = (days) => new Date(now - days * DAY);
   const orders = await Order.find({ 'items.isCustom': true, photosRemovedAt: null })
-    .select('items.customImage items.pack.prints.photo orderStatus paymentMethod paymentStatus closedAt updatedAt createdAt')
+    .select('items.customImage items.pack.prints.photo orderStatus paymentMethod paymentStatus source closedAt updatedAt createdAt')
     .lean();
   const confirmed = new Set((await Order.find({ 'items.isCustom': true, ...CONFIRMED }).distinct('_id')).map(String));
   const isOpen = (o) => {
     if (!confirmed.has(String(o._id))) return o.createdAt > ago(KEEP_PHOTOS.unordered); // an online payment that was never finished
-    return !['delivered', 'cancelled'].includes(o.orderStatus) || (o.closedAt || o.updatedAt) > ago(KEEP_PHOTOS.finished);
+    return !CLOSED_STATUSES.includes(o.orderStatus) || (o.closedAt || o.updatedAt) > ago(KEEP_PHOTOS.finished);
   };
   const needed = new Set(orders.filter(isOpen).flatMap(photosIn));
 

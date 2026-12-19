@@ -1,99 +1,380 @@
-import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
-import { Download, FileArchive, Printer } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { ChevronDown, Download, FileArchive, FileText, Mail, Pencil, Printer, RotateCw, Trash2 } from 'lucide-react';
+import { InstagramIcon } from '../../components/BrandIcons';
+import toast from 'react-hot-toast';
 import api, { API_URL } from '../../api/client';
 import Field from '../../components/Field';
 import { Row } from '../../components/CartParts';
+import LineImage from '../../components/LineImage';
+import Modal from '../../components/Modal';
+import Polaroid from '../../components/polaroids/Polaroid';
 import { BackLink, ErrorState, Spinner } from '../../components/States';
+import { isSplit } from '../../config/mockup';
 import { useFetch } from '../../hooks/useFetch';
-import { formatDateTime, paymentLabel, rupees, STATUS_LABEL, whatsappLink } from '../../utils/format';
+import { ADMIN } from '../../utils/adminHost';
+import { formatDate, formatDateTime, rupees, whatsappLink } from '../../utils/format';
 import { downloadUrl } from '../../utils/image';
 import { FILTERS, PACK } from '../../utils/polaroid';
 import { sizeLabel, sizeOf } from '../../utils/sizes';
-import LineImage from '../../components/LineImage';
-import Polaroid from '../../components/polaroids/Polaroid';
-import { isSplit } from '../../config/mockup';
-import { attempt, Title } from './ui';
+import { openFile, PrintLabels } from './Orders';
+import { attempt, Check, FLOW, METHODS, PaymentBadge, STATUS, StatusBadge, Title } from './ui';
+
+export const EMAILS = [['confirmed', 'Order confirmed'], ['invoice', 'Invoice'], ['shipped', 'Shipped'], ['delivered', 'Delivered'], ['cancelled', 'Cancelled'], ['refunded', 'Refunded'], ['custom', 'Custom message']];
+const EMAIL_STATUS = { queued: 'Waiting', sending: 'Sending', retrying: 'Will retry', sent: 'Sent', failed: 'Failed', skipped: 'Not sent', delivered: 'Delivered', bounced: 'Bounced', complained: 'Marked as spam' };
+const today = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
 
 export default function OrderDetail() {
   const { id } = useParams();
   const { data, error, reload } = useFetch(`/admin/orders/${id}`);
-  const [order, setOrder] = useState(null);
-  const [form, setForm] = useState({ orderStatus: '', trackingId: '' });
-  const [busy, setBusy] = useState(false);
-
-  const load = (o) => {
-    setOrder(o);
-    setForm({ orderStatus: o.orderStatus, trackingId: o.trackingId || '' });
-  };
-  useEffect(() => { if (data) load(data.order); }, [data]);
+  const settings = useFetch('/admin/settings').data?.settings;
+  const [view, setView] = useState(null);
+  const [dialog, setDialog] = useState(null); // { kind: 'status' | 'payment' | 'email' | 'labels', ... }
+  useEffect(() => { if (data) setView(data); }, [data]);
 
   if (error) return <ErrorState error={error} onRetry={reload} />;
-  if (!order) return <Spinner />;
-
-  const save = async (changes, message) => {
-    setBusy(true);
-    const res = await attempt(() => api.patch(`/admin/orders/${id}`, changes), message);
-    if (res) load(res.order);
-    setBusy(false);
-  };
+  if (!view) return <Spinner />;
+  const { order, emails, invoices } = view;
   const a = order.shippingAddress;
-  const unpaid = order.paymentMethod === 'razorpay' && order.paymentStatus === 'pending';
-  const message = `Hi ${a.name.split(' ')[0]}, an update on your Poster Amigo order ${order.orderNumber}: ${STATUS_LABEL[order.orderStatus].toLowerCase()}.${order.trackingId ? ` Tracking ID: ${order.trackingId}` : ''}`;
+  const close = () => setDialog(null);
+  /** Run a change; the answer is the whole order again. */
+  const run = async (action, success) => {
+    const res = await attempt(action, success);
+    if (res && res.order) {
+      setView(res);
+      if (res.email?.status === 'failed' || res.email?.status === 'retrying') toast.error(`The email did not go yet: ${res.email.error}. It is retried by itself; see Emails below.`, { duration: 8000 });
+      else if (res.email?.status === 'skipped') toast(`No email sent: ${res.email.error}`);
+    }
+    return res;
+  };
+  const next = FLOW[FLOW.indexOf(order.orderStatus) + 1];
+  const changeTo = (status) => {
+    if (['shipped', 'delivered', 'cancelled'].includes(status)) return setDialog({ kind: 'status', status });
+    run(() => api.post(`/admin/orders/${id}/status`, { status }), `Marked as ${STATUS[status].toLowerCase()}`);
+  };
+  const waMessage = `Hi ${a.name.split(' ')[0]}, an update on your Poster Amigo order ${order.orderNumber}: ${STATUS[order.orderStatus].toLowerCase()}.${order.trackingId ? ` Tracking ID: ${order.trackingId}` : ''}${order.trackingUrl ? ` ${order.trackingUrl}` : ''}`;
 
   return (
     <>
-      <BackLink to="/admin/orders">Orders</BackLink>
-      <div className="mt-2"><Title>{order.orderNumber}</Title></div>
-      <p className="-mt-4 mb-6 text-ink-soft">{formatDateTime(order.createdAt)} · {paymentLabel(order)}</p>
-      {unpaid && <p className="mb-5 rounded-xl border border-ink/30 bg-surface p-4 font-medium text-ink">This order has not been paid for. Do not print it.</p>}
-      <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
-        <section className="card p-5" aria-label="Items">
-          <ul className="divide-y divide-line">
-            {order.items.map((i, n) => (
-              <li key={n} className="flex gap-4 py-4 first:pt-0">
-                <LineImage line={i} alt={i.title} className="h-28 w-24" />
-                <div className="min-w-0">
-                  <p className="font-semibold">{i.title}</p>
-                  <p className="text-sm text-ink-soft"><strong className="text-ink">{sizeLabel(i, { long: true })}</strong> · {rupees(i.price)} × <strong className="text-ink">{i.qty}</strong></p>
-                  {i.size === PACK ? <PackFiles item={i} line={n} order={order} /> : i.isCustom && <CustomImage item={i} orderNumber={order.orderNumber} />}
-                </div>
-              </li>
-            ))}
-          </ul>
-          {order.items.some((i) => i.size === PACK) && !order.photosRemovedAt && (
-            <p className="border-t border-line py-4"><a href={`${API_URL}/admin/orders/${order._id}/photos.zip`} className="btn-outline btn-sm"><FileArchive size={16} aria-hidden="true" /> Download originals (ZIP)</a></p>
-          )}
-          <dl className="space-y-1.5 border-t border-line pt-4 tabular-nums">
-            <Row label="Subtotal" value={rupees(order.subtotal)} />
-            {order.discount > 0 && <Row label={`Discount (${order.appliedOffers.map((o) => `${o.label}${o.times > 1 ? ` × ${o.times}` : ''}`).join(', ')})`} value={`−${rupees(order.discount)}`} />}
-            <Row label="Delivery" value={order.shippingFee ? rupees(order.shippingFee) : 'Free'} />
-            <Row className="text-lg font-bold" label="Total" value={rupees(order.total)} />
-          </dl>
-          {order.razorpayPaymentId && <p className="mt-3 break-all text-sm text-ink-soft">Razorpay payment ID: {order.razorpayPaymentId}</p>}
-        </section>
+      <BackLink to={`${ADMIN}/orders`}>Orders</BackLink>
+      <div className="mt-2"><Title action={<div className="flex flex-wrap gap-2"><StatusBadge status={order.orderStatus} /><PaymentBadge status={order.paymentStatus} /></div>}>{order.orderNumber}</Title></div>
+      <p className="-mt-4 mb-5 text-ink-soft">
+        {formatDateTime(order.createdAt)} · {order.source}
+        {order.instagramHandle && <> · <a className="link" href={`https://www.instagram.com/${order.instagramHandle}/`} target="_blank" rel="noreferrer">@{order.instagramHandle}</a></>}
+        {order.invoice?.number && <> · Invoice {order.invoice.number}{order.invoice.version > 1 ? ` (v${order.invoice.version})` : ''}</>}
+      </p>
+      {!order.confirmed && <p className="mb-5 rounded-xl border border-ink/30 bg-surface p-4 font-medium text-ink">This online payment was never finished. Do not print it. Record a payment if they paid another way, or cancel it.</p>}
 
-        <div className="space-y-6">
-          <form className="card space-y-4 p-5" onSubmit={(e) => { e.preventDefault(); save(form, 'Order updated'); }}>
-            <h2 className="text-lg">Update order</h2>
-            <Field label="Status" as="select" value={form.orderStatus} onChange={(e) => setForm({ ...form, orderStatus: e.target.value })}>
-              {Object.entries(STATUS_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            </Field>
-            <Field label="Tracking ID" value={form.trackingId} onChange={(e) => setForm({ ...form, trackingId: e.target.value })} />
-            <button className="btn-primary w-full" disabled={busy}>Save changes</button>
-            {order.paymentStatus === 'paid' && (
-              <button type="button" className="btn-outline w-full" disabled={busy} onClick={() => window.confirm('Mark this order as refunded? This only updates the record. Send the money back from your Razorpay dashboard.') && save({ paymentStatus: 'refunded' }, 'Marked as refunded')}>Mark as refunded</button>
-            )}
-          </form>
+      {/* What to do next */}
+      <div className="card mb-6 flex flex-wrap items-center gap-2 p-3">
+        {next && order.confirmed && <button className="btn-primary btn-sm" onClick={() => changeTo(next)}>Mark as {STATUS[next].toLowerCase()}</button>}
+        <label className="sr-only" htmlFor="status">Change status</label>
+        <select id="status" className="select-pill" value="" onChange={(e) => e.target.value && changeTo(e.target.value)}>
+          <option value="">Change status…</option>
+          {Object.entries(STATUS).filter(([v]) => v !== order.orderStatus).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </select>
+        <Menu label={<><Mail size={16} aria-hidden="true" /> Send email</>}>
+          {EMAILS.map(([type, name]) => <button key={type} role="menuitem" className="block w-full px-4 py-2.5 text-left hover:bg-surface" onClick={() => setDialog({ kind: 'email', type })}>{name}</button>)}
+        </Menu>
+        <Menu label={<><FileText size={16} aria-hidden="true" /> Invoice</>} disabled={!order.confirmed}>
+          <button role="menuitem" className="block w-full px-4 py-2.5 text-left hover:bg-surface" onClick={() => openFile(`/admin/orders/${id}/invoice.pdf`)}>Open to print</button>
+          <a role="menuitem" className="block px-4 py-2.5 hover:bg-surface" href={`${API_URL}/admin/orders/${id}/invoice.pdf?download=1`}>Download PDF</a>
+          {invoices.slice(1).map((v) => <button key={v.version} role="menuitem" className="block w-full px-4 py-2.5 text-left text-sm text-ink-soft hover:bg-surface" onClick={() => openFile(`/admin/orders/${id}/invoice.pdf?version=${v.version}`)}>Version {v.version}, {formatDate(v.createdAt)}</button>)}
+        </Menu>
+        <button className="btn-outline btn-sm" onClick={() => setDialog({ kind: 'labels' })}><Printer size={16} aria-hidden="true" /> Label</button>
+        {order.editable && <Link to={`${ADMIN}/orders/${id}/edit`} className="btn-outline btn-sm"><Pencil size={16} aria-hidden="true" /> Edit order</Link>}
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
+        <div className="min-w-0 space-y-6">
+          <Items order={order} />
+          <Payments order={order} onAdd={(kind) => setDialog({ kind: 'payment', payment: kind })} onRemove={(p) => window.confirm(`Remove this ${p.kind} of ${rupees(p.amount)}? It is kept in the activity log.`) && run(() => api.delete(`/admin/orders/${id}/payments/${p._id}`), 'Removed')} />
+          <Emails emails={emails} onRetry={(e) => attempt(() => api.post(`/admin/emails/${e._id}/retry`)).then((r) => { if (r) { toast[r.email.status === 'sent' ? 'success' : 'error'](r.email.status === 'sent' ? 'Email sent' : `Still failing: ${r.email.error}`); reload(); } })} />
+          <Timeline order={order} />
+        </div>
+        <div className="min-w-0 space-y-6">
           <section className="card p-5">
-            <h2 className="text-lg">Deliver to</h2>
+            <h2 className="text-lg">Customer</h2>
             <address className="mt-2 select-all break-words not-italic leading-relaxed">{a.name}<br />{a.address}<br />{a.landmark && <>Landmark: {a.landmark}<br /></>}{a.city}, {a.state} {a.pincode}<br />{a.phone}</address>
-            <p className="mt-1 break-all text-ink-soft">{a.email}</p>
-            <a href={whatsappLink(`91${a.phone}`, message)} target="_blank" rel="noreferrer" className="btn-outline btn-sm mt-4">WhatsApp customer</a>
+            {a.email ? <p className="mt-1 break-all text-ink-soft">{a.email}</p> : <p className="mt-1 text-sm text-ink-soft">No email, so no emails can be sent.</p>}
+            <div className="mt-4 flex flex-wrap gap-2">
+              <a href={whatsappLink(`91${a.phone}`, waMessage)} target="_blank" rel="noreferrer" className="btn-outline btn-sm">WhatsApp</a>
+              {order.instagramHandle && <a href="https://ig.me/m/theposteramigo" target="_blank" rel="noreferrer" className="btn-outline btn-sm"><InstagramIcon size={16} /> Instagram DMs</a>}
+              <a href={`tel:+91${a.phone}`} className="btn-outline btn-sm">Call</a>
+            </div>
           </section>
+          <Shipping order={order} couriers={settings?.couriers || []} onSave={(body) => run(() => api.put(`/admin/orders/${id}/shipping`, body), 'Shipping details saved')} />
+          <Notes order={order} onSave={(notes) => run(() => api.put(`/admin/orders/${id}/notes`, { notes }), 'Notes saved')} />
         </div>
       </div>
+
+      {dialog?.kind === 'status' && <StatusDialog order={order} status={dialog.status} couriers={settings?.couriers || []} onClose={close} onSave={async (body) => (await run(() => api.post(`/admin/orders/${id}/status`, body), `Marked as ${STATUS[body.status].toLowerCase()}`)) && close()} />}
+      {dialog?.kind === 'payment' && <PaymentDialog order={order} kind={dialog.payment} onClose={close} onSave={async (body) => (await run(() => api.post(`/admin/orders/${id}/payments`, body), body.kind === 'refund' ? 'Refund recorded' : 'Payment recorded')) && close()} />}
+      {dialog?.kind === 'email' && <EmailDialog order={order} type={dialog.type} onClose={close} onSent={(res) => { setView(res); close(); }} />}
+      {dialog?.kind === 'labels' && <PrintLabels ids={[id]} onClose={close} onPacked={async () => { await run(() => api.post(`/admin/orders/${id}/status`, { status: 'packed' }), 'Marked as packed'); close(); }} />}
     </>
+  );
+}
+
+/** A button that opens a small list. Closes on a click outside or Escape. */
+function Menu({ label, children, disabled }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const away = (e) => !ref.current?.contains(e.target) && setOpen(false);
+    const esc = (e) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', esc); };
+  }, [open]);
+  return (
+    <div ref={ref} className="relative">
+      <button type="button" className="btn-outline btn-sm" aria-haspopup="menu" aria-expanded={open} disabled={disabled} onClick={() => setOpen((o) => !o)}>{label} <ChevronDown size={16} aria-hidden="true" /></button>
+      {open && <div role="menu" className="absolute left-0 z-30 mt-1 min-w-[12rem] overflow-hidden rounded-xl border border-line bg-white py-1 shadow-lg" onClick={() => setOpen(false)}>{children}</div>}
+    </div>
+  );
+}
+
+function Items({ order }) {
+  return (
+    <section className="card p-5" aria-label="Items">
+      <ul className="divide-y divide-line">
+        {order.items.map((i, n) => (
+          <li key={n} className="flex gap-4 py-4 first:pt-0">
+            {i.extra ? <span className="flex h-24 w-20 shrink-0 items-center justify-center rounded-lg bg-surface text-xs text-ink-soft">Extra</span> : <LineImage line={i} alt={i.title} className="h-28 w-24" />}
+            <div className="min-w-0">
+              <p className="font-semibold">{i.title}{i.code && <span className="ml-2 text-sm font-normal text-ink-soft">{i.code}</span>}</p>
+              <p className="text-sm text-ink-soft">{!i.extra && <><strong className="text-ink">{sizeLabel(i, { long: true })}</strong> · </>}{rupees(i.price)} × <strong className="text-ink">{i.qty}</strong> = {rupees(i.price * i.qty)}</p>
+              {i.size === PACK ? <PackFiles item={i} line={n} order={order} /> : i.isCustom && <CustomImage item={i} orderNumber={order.orderNumber} />}
+            </div>
+          </li>
+        ))}
+      </ul>
+      {order.items.some((i) => i.size === PACK) && !order.photosRemovedAt && (
+        <p className="border-t border-line py-4"><a href={`${API_URL}/admin/orders/${order._id}/photos.zip`} className="btn-outline btn-sm"><FileArchive size={16} aria-hidden="true" /> Download originals (ZIP)</a></p>
+      )}
+      <dl className="space-y-1.5 border-t border-line pt-4 tabular-nums">
+        <Row label="Subtotal" value={rupees(order.subtotal)} />
+        {order.discount > 0 && <Row label={order.discountSetByHand ? 'Discount' : `Offer (${order.appliedOffers.map((o) => `${o.label}${o.times > 1 ? ` × ${o.times}` : ''}`).join(', ')})`} value={`−${rupees(order.discount)}`} />}
+        {order.extraDiscount > 0 && <Row label="Extra discount" value={`−${rupees(order.extraDiscount)}`} />}
+        <Row label="Delivery" value={order.shippingFee ? rupees(order.shippingFee) : 'Free'} />
+        <Row className="text-lg font-bold" label="Total" value={rupees(order.total)} />
+      </dl>
+    </section>
+  );
+}
+
+function Payments({ order, onAdd, onRemove }) {
+  const { balance } = order;
+  return (
+    <section className="card p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg">Payments</h2>
+        <span className="text-sm text-ink-soft">{METHODS[order.paymentMethod]}</span>
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        <div className="rounded-lg bg-surface p-3"><p className="text-sm text-ink-soft">Paid</p><p className="text-xl font-bold tabular-nums">{rupees(balance.net)}</p></div>
+        <div className={`rounded-lg p-3 ${balance.due > 0 ? 'bg-brand' : 'bg-surface'}`}><p className="text-sm">Balance due</p><p className="text-xl font-bold tabular-nums">{rupees(balance.due)}</p></div>
+      </div>
+      {balance.overpaid > 0 && <p className="mt-2 text-sm font-medium">Paid {rupees(balance.overpaid)} more than the total.</p>}
+      {order.payments.length > 0 && (
+        <ul className="mt-4 divide-y divide-line">
+          {order.payments.map((p) => (
+            <li key={p._id} className="flex items-start justify-between gap-3 py-2.5">
+              <span className="min-w-0 text-sm">
+                <strong className={p.kind === 'refund' ? 'text-error' : ''}>{p.kind === 'refund' ? 'Refund ' : ''}{p.kind === 'refund' ? '−' : ''}{rupees(p.amount)}</strong> · {METHODS[p.method]} · {formatDate(p.date)}
+                {p.reference && <span className="block break-all text-ink-soft">Ref: {p.reference}</span>}
+                {p.note && <span className="block text-ink-soft">{p.note}</span>}
+              </span>
+              <button type="button" className="icon-btn -mr-2 -mt-2 shrink-0" aria-label={`Remove ${p.kind} of ${rupees(p.amount)}`} onClick={() => onRemove(p)}><Trash2 size={16} /></button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button className="btn-dark btn-sm" onClick={() => onAdd('payment')}>Record payment</button>
+        {balance.net > 0 && <button className="btn-outline btn-sm" onClick={() => onAdd('refund')}>Record refund</button>}
+      </div>
+    </section>
+  );
+}
+
+function Emails({ emails, onRetry }) {
+  return (
+    <section className="card p-5">
+      <h2 className="text-lg">Emails</h2>
+      {emails.length === 0 ? <p className="mt-2 text-sm text-ink-soft">No emails yet.</p> : (
+        <ul className="mt-2 divide-y divide-line">
+          {emails.map((e) => {
+            const bad = ['failed', 'bounced', 'complained', 'retrying', 'skipped'].includes(e.status);
+            return (
+              <li key={e._id} className="flex items-start justify-between gap-3 py-2.5 text-sm">
+                <span className="min-w-0">
+                  <strong>{EMAILS.find(([t]) => t === e.type)?.[1] || 'New order alert'}</strong>{e.auto ? '' : ' (sent by hand)'} · <span className={bad ? 'font-semibold text-error' : ''}>{EMAIL_STATUS[e.status]}</span>
+                  <span className="block break-all text-ink-soft">{e.to || 'no address'} · {formatDateTime(e.sentAt || e.createdAt)}</span>
+                  {e.error && <span className="block text-error">{e.error}</span>}
+                </span>
+                {['failed', 'retrying', 'bounced', 'skipped'].includes(e.status) && <button className="btn-outline btn-sm shrink-0" onClick={() => onRetry(e)}><RotateCw size={16} aria-hidden="true" /> Retry</button>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function Timeline({ order }) {
+  return (
+    <section className="card p-5">
+      <h2 className="text-lg">Timeline</h2>
+      <ol className="mt-3 space-y-3 border-l-2 border-line pl-4">
+        {[...order.timeline].reverse().map((t, i) => (
+          <li key={i} className="relative text-sm">
+            <span className="absolute -left-[1.3rem] top-1.5 h-2.5 w-2.5 rounded-full bg-ink" aria-hidden="true" />
+            <p className="font-medium">{t.text}</p>
+            <p className="text-ink-soft">{formatDateTime(t.at)}{t.byName ? ` · ${t.byName}` : ''}</p>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function Shipping({ order, couriers, onSave }) {
+  const [form, setForm] = useState({ courier: order.courier, trackingId: order.trackingId, trackingUrl: order.trackingUrl });
+  useEffect(() => setForm({ courier: order.courier, trackingId: order.trackingId, trackingUrl: order.trackingUrl }), [order.courier, order.trackingId, order.trackingUrl]);
+  const changed = form.courier !== order.courier || form.trackingId !== order.trackingId || form.trackingUrl !== order.trackingUrl;
+  return (
+    <form className="card space-y-3 p-5" onSubmit={(e) => { e.preventDefault(); onSave(form); }}>
+      <h2 className="text-lg">Shipping</h2>
+      {order.shippedAt && <p className="text-sm text-ink-soft">Shipped {formatDateTime(order.shippedAt)}{order.deliveredAt ? `, delivered ${formatDateTime(order.deliveredAt)}` : ''}</p>}
+      <Field label="Courier" list="order-couriers" value={form.courier} onChange={(e) => setForm({ ...form, courier: e.target.value })} />
+      <datalist id="order-couriers">{couriers.map((c) => <option key={c} value={c} />)}</datalist>
+      <Field label="Tracking ID" value={form.trackingId} onChange={(e) => setForm({ ...form, trackingId: e.target.value })} />
+      <Field label="Tracking link" type="url" placeholder="https://" value={form.trackingUrl} onChange={(e) => setForm({ ...form, trackingUrl: e.target.value })} />
+      {changed && <button className="btn-dark btn-sm w-full">Save shipping details</button>}
+    </form>
+  );
+}
+
+function Notes({ order, onSave }) {
+  const [notes, setNotes] = useState(order.notes || '');
+  useEffect(() => setNotes(order.notes || ''), [order.notes]);
+  return (
+    <form className="card space-y-3 p-5" onSubmit={(e) => { e.preventDefault(); onSave(notes); }}>
+      <Field as="textarea" rows={3} label="Notes for the team" hint="Never shown to the customer" value={notes} onChange={(e) => setNotes(e.target.value)} />
+      {notes !== (order.notes || '') && <button className="btn-dark btn-sm w-full">Save notes</button>}
+    </form>
+  );
+}
+
+const STATUS_COPY = {
+  shipped: ['Mark as shipped', 'Send the Shipped email to the customer', true],
+  delivered: ['Mark as delivered', 'Send the Delivered email to the customer', true],
+  cancelled: ['Cancel this order', 'Send the Cancelled email to the customer', false],
+};
+
+function StatusDialog({ order, status, couriers, onClose, onSave }) {
+  const [title, emailLabel, emailOn] = STATUS_COPY[status];
+  const [form, setForm] = useState({ courier: order.courier || couriers[0] || '', trackingId: order.trackingId || '', trackingUrl: order.trackingUrl || '' });
+  const [sendEmail, setSendEmail] = useState(emailOn && Boolean(order.shippingAddress.email));
+  const [busy, setBusy] = useState(false);
+  const ship = status === 'shipped';
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    await onSave({ status, sendEmail, ...(ship ? form : {}) });
+    setBusy(false);
+  };
+  return (
+    <Modal title={title} onClose={onClose} footer={<button form="status-form" className="btn-primary w-full" disabled={busy}>{busy ? 'Saving…' : title}</button>}>
+      <form id="status-form" onSubmit={submit} className="space-y-4">
+        {ship && (
+          <>
+            <Field label="Courier" list="status-couriers" required value={form.courier} onChange={(e) => setForm({ ...form, courier: e.target.value })} />
+            <datalist id="status-couriers">{couriers.map((c) => <option key={c} value={c} />)}</datalist>
+            <Field label="Tracking ID" value={form.trackingId} onChange={(e) => setForm({ ...form, trackingId: e.target.value })} />
+            <Field label="Tracking link" type="url" placeholder="https://" hint="The customer gets a Track your parcel button" value={form.trackingUrl} onChange={(e) => setForm({ ...form, trackingUrl: e.target.value })} />
+          </>
+        )}
+        {status === 'delivered' && order.paymentMethod === 'cod' && order.balance.due > 0 && <p className="rounded-lg bg-surface p-3 text-sm">{rupees(order.balance.due)} will be recorded as collected on delivery.</p>}
+        {status === 'cancelled' && order.balance.net > 0 && <p className="rounded-lg bg-surface p-3 text-sm">They paid {rupees(order.balance.net)}. Record the refund in Payments when you send it.</p>}
+        <Check label={emailLabel} checked={sendEmail} disabled={!order.shippingAddress.email} onChange={(e) => setSendEmail(e.target.checked)} />
+        {!order.shippingAddress.email && <p className="text-sm text-ink-soft">This order has no email address.</p>}
+      </form>
+    </Modal>
+  );
+}
+
+function PaymentDialog({ order, kind, onClose, onSave }) {
+  const refund = kind === 'refund';
+  const [form, setForm] = useState({ amount: String(refund ? order.balance.net : order.balance.due || ''), date: today(), method: refund && order.paymentMethod === 'cod' ? 'upi' : order.paymentMethod, reference: '', note: '' });
+  const [sendEmail, setSendEmail] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    await onSave({ kind, ...form, amount: Number(form.amount), sendEmail });
+    setBusy(false);
+  };
+  return (
+    <Modal title={refund ? 'Record a refund' : 'Record a payment'} onClose={onClose} footer={<button form="payment-form" className="btn-primary w-full" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>}>
+      <form id="payment-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+        <Field label="Amount (₹)" type="number" inputMode="decimal" min="1" step="any" required value={form.amount} onChange={set('amount')} />
+        <Field label="Date" type="date" required max={today()} value={form.date} onChange={set('date')} />
+        <Field label="Method" as="select" value={form.method} onChange={set('method')}>{Object.entries(METHODS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Field>
+        <Field label="Reference or UTR" value={form.reference} onChange={set('reference')} />
+        <Field className="sm:col-span-2" label="Note" value={form.note} onChange={set('note')} />
+        {refund && <div className="sm:col-span-2"><Check label="Send the Refunded email to the customer" checked={sendEmail} disabled={!order.shippingAddress.email} onChange={(e) => setSendEmail(e.target.checked)} /></div>}
+      </form>
+    </Modal>
+  );
+}
+
+/** Preview an email with this order's real details, then send it. */
+function EmailDialog({ order, type, onClose, onSent }) {
+  const custom = type === 'custom';
+  const [to, setTo] = useState(order.shippingAddress.email || '');
+  const [subject, setSubject] = useState(`About your order ${order.orderNumber}`);
+  const [message, setMessage] = useState(`Hi ${order.shippingAddress.name.split(' ')[0]},\n\n`);
+  const [preview, setPreview] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const q = custom ? `?${new URLSearchParams({ subject, message })}` : '';
+      api.get(`/admin/orders/${order._id}/emails/${type}/preview${q}`).then(setPreview, (err) => setPreview({ error: err.message }));
+    }, custom ? 500 : 0);
+    return () => clearTimeout(timer);
+  }, [order._id, type, custom, subject, message]);
+  const send = async () => {
+    setBusy(true);
+    const res = await attempt(() => api.post(`/admin/orders/${order._id}/emails`, { type, to, ...(custom ? { subject, message } : {}) }));
+    setBusy(false);
+    if (!res) return;
+    if (res.email.status === 'sent') toast.success(`Email sent to ${to}`);
+    else toast.error(`Not sent yet: ${res.email.error}`, { duration: 8000 });
+    onSent(res);
+  };
+  return (
+    <Modal place="wide" title={`Send email: ${EMAILS.find(([t]) => t === type)[1]}`} onClose={onClose} footer={<button className="btn-primary w-full" disabled={busy || !to || (custom && !message.trim())} onClick={send}>{busy ? 'Sending…' : `Send to ${to || '…'}`}</button>}>
+      <div className="grid gap-5 lg:grid-cols-[18rem_1fr]">
+        <div className="space-y-4">
+          <Field label="To" type="email" required value={to} onChange={(e) => setTo(e.target.value)} hint={order.shippingAddress.email ? undefined : 'This order has no email. Type one to send it.'} />
+          {custom && <Field label="Subject" value={subject} onChange={(e) => setSubject(e.target.value)} />}
+          {custom && <Field as="textarea" rows={8} label="Message" value={message} onChange={(e) => setMessage(e.target.value)} hint="A blank line starts a new paragraph" />}
+          {preview?.subject && !custom && <p className="text-sm"><span className="text-ink-soft">Subject:</span> {preview.subject}</p>}
+          {preview?.attachments?.length > 0 && <p className="text-sm"><span className="text-ink-soft">Attached:</span> {preview.attachments.join(', ')}</p>}
+          <p className="text-sm text-ink-soft">This sends now, even if the same email went before. It is logged on the order.</p>
+        </div>
+        <div className="min-h-[24rem] overflow-hidden rounded-xl border border-line bg-surface">
+          {preview?.error && <p className="p-4 text-error">{preview.error}</p>}
+          {preview?.html ? <iframe title="Email preview" srcDoc={preview.html} sandbox="" className="h-[60dvh] w-full bg-white" /> : !preview?.error && <Spinner label="Loading the preview" />}
+        </div>
+      </div>
+    </Modal>
   );
 }
 

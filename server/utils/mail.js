@@ -1,33 +1,66 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import nodemailer from 'nodemailer';
+import { Resend } from 'resend';
 import { env } from '../config/env.js';
 import { escapeHtml } from './misc.js';
 
-const OUTBOX = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'outbox');
-const { host, port, user, pass, from } = env.smtp;
-export const mailReady = Boolean(host && from);
+/**
+ * Where emails go. In production: Resend (RESEND_API_KEY and MAIL_FROM on Render). In development without a key:
+ * saved as files in server/outbox, so they can be opened in a browser. Nothing else in the app knows which it is.
+ */
+export const OUTBOX = process.env.MAIL_OUTBOX || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'outbox');
+const { resendKey, from, replyTo: defaultReplyTo } = env.mail;
+const resend = resendKey ? new Resend(resendKey) : null;
+export const mailReady = Boolean(resend && from);
+export const mailProvider = mailReady ? 'resend' : env.isProd ? 'none' : 'outbox';
 
-const transport = mailReady
-  ? nodemailer.createTransport({ host, port, secure: port === 465, auth: user ? { user, pass } : undefined, connectionTimeout: 10000, socketTimeout: 20000 })
-  : null;
+const fileName = (subject) => `${new Date().toISOString().replace(/[:.]/g, '-')} ${subject.replace(/[^\w -]+/g, '').slice(0, 60).trim()}`;
 
-/** Sends an email. Never throws, so a mail problem cannot break a form. Resolves to whether it was sent. */
-export async function sendMail({ to, subject, html, text, replyTo }) {
-  try {
-    if (transport) {
-      await transport.sendMail({ from, to, subject, html, text, replyTo });
-      return true;
-    }
-    if (!env.isProd) {
-      await fs.mkdir(OUTBOX, { recursive: true });
-      await fs.writeFile(path.join(OUTBOX, `${new Date().toISOString().replace(/[:.]/g, '-')} ${subject.replace(/[^\w -]+/g, '').slice(0, 60)}.html`), html);
-    }
-  } catch (err) {
-    console.error(`Could not send the email "${subject}":`, err.message);
+/**
+ * Send one email. Throws when it could not be sent, with a message for the admin.
+ * attachments: [{ filename, content: Buffer }]. idempotencyKey: Resend sends a key only once in 24 hours.
+ * Resolves to { id }: Resend's message ID, or the outbox file.
+ */
+export async function deliver({ to, subject, html, text, replyTo = defaultReplyTo, attachments = [], idempotencyKey, tags }) {
+  if (mailProvider === 'resend') {
+    const { data, error } = await resend.emails.send(
+      { from, to, subject, html, text, replyTo: replyTo || undefined, attachments: attachments.map((a) => ({ filename: a.filename, content: a.content })), tags },
+      idempotencyKey ? { idempotencyKey } : undefined
+    );
+    if (error) throw new Error(`Resend: ${error.message || error.name || 'the email was refused'}`);
+    return { id: data.id };
   }
-  return false;
+  if (mailProvider === 'outbox') {
+    const base = path.join(OUTBOX, fileName(subject));
+    await fs.mkdir(OUTBOX, { recursive: true });
+    await fs.writeFile(`${base}.html`, html);
+    if (text) await fs.writeFile(`${base}.txt`, `To: ${[to].flat().join(', ')}\nSubject: ${subject}\n\n${text}`);
+    for (const a of attachments) await fs.writeFile(`${base} ${a.filename}`, a.content);
+    return { id: `outbox:${path.basename(base)}` };
+  }
+  throw new Error('Email is not set up. Add RESEND_API_KEY and MAIL_FROM on Render.');
+}
+
+/** Sends an email and never throws, so a mail problem cannot break a form. Resolves to whether it was sent. */
+export async function sendMail(message) {
+  try {
+    await deliver(message);
+    return mailProvider === 'resend';
+  } catch (err) {
+    console.error(`Could not send the email "${message.subject}":`, err.message);
+    return false;
+  }
+}
+
+/** Checks a Resend webhook and returns its event. Throws when the signature is wrong. */
+export function verifyWebhook(payload, headers) {
+  const checker = resend || new Resend('re_unused'); // checking a signature needs only the secret
+  return checker.webhooks.verify({
+    payload,
+    headers: { id: headers['svix-id'], timestamp: headers['svix-timestamp'], signature: headers['svix-signature'] },
+    webhookSecret: env.mail.webhookSecret,
+  });
 }
 
 const INK = '#111111';

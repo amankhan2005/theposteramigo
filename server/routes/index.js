@@ -2,6 +2,7 @@ import { Router } from 'express';
 import Settings from '../models/Settings.js';
 import { ApiError } from '../utils/ApiError.js';
 import * as auth from '../controllers/auth.js';
+import * as cart from '../controllers/cart.js';
 import * as catalogue from '../controllers/catalogue.js';
 import { apply } from '../controllers/creators.js';
 import { listFaqs } from '../controllers/faqs.js';
@@ -51,9 +52,14 @@ router.post('/upload/polaroid', polaroidsOn, packLimiter, uploadImage(polaroidFo
 router.post('/upload/review', uploadLimiter, uploadImage('reviews'), saveUpload('review'));
 
 router.post('/cart/price', validate({ body: s.cart }), orders.cartPrice);
+// The cart of a logged-in customer, the same on every device
+router.get('/cart', requireUser, cart.getCart);
+router.put('/cart', requireUser, validate({ body: s.cartSync }), cart.putCart);
+router.post('/cart/merge', requireUser, validate({ body: s.cartSync }), cart.mergeCart);
 router.post('/orders', orders.ordersOn, orderLimiter, validate({ body: s.createOrder }), orders.createOrder);
 router.post('/orders/verify', orders.ordersOn, validate({ body: s.verifyPayment }), orders.verifyPayment);
 router.get('/orders/mine', requireUser, orders.myOrders);
+router.get('/orders/:orderNumber/invoice.pdf', requireUser, validate({ params: s.myInvoice }), orders.myInvoice);
 router.post('/orders/track', trackLimiter, validate({ body: s.track }), orders.trackOrder);
 
 router.get('/reviews', validate({ query: s.reviewQuery }), reviews.listReviews);

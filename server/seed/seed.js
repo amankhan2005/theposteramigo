@@ -27,7 +27,7 @@ async function seedStore() {
 }
 
 async function seedAdmin() {
-  const email = (process.env.ADMIN_EMAIL || 'admin@theposteramigo.shop').toLowerCase();
+  const email = ((process.env.ADMIN_EMAIL || '').split(',')[0].trim() || 'admin@theposteramigo.shop').toLowerCase();
   const existing = await User.findOne({ email });
   if (existing && !adminOnly) {
     if (existing.role === 'admin') return console.log(`Admin already exists: ${email}`);

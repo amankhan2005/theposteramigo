@@ -1,5 +1,5 @@
-import { lazy, Suspense } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { lazy, Suspense, useEffect } from 'react';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import Layout from './components/Layout';
 import { Spinner } from './components/States';
 import { useStore } from './context/StoreContext';
@@ -9,6 +9,7 @@ import Home from './pages/Home';
 import New from './pages/New';
 import Product from './pages/Product';
 import Shop from './pages/Shop';
+import { ADMIN_HOST, ADMIN_URL, adminOnOwnHost } from './utils/adminHost';
 
 // The pages people land on most are in the main file, so their posters start loading sooner. The rest load when opened.
 const CustomPrint = lazy(() => import('./pages/CustomPrint'));
@@ -26,6 +27,14 @@ const Policy = lazy(() => import('./pages/Policy'));
 const Contact = lazy(() => import('./pages/Contact'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 const Admin = lazy(() => import('./pages/admin/Admin'));
+const AdminLogin = lazy(() => import('./pages/admin/AdminLogin'));
+
+/** On the live shop the admin panel is on its own subdomain: /admin/orders opens admin.…/orders. */
+function ToAdminHost() {
+  const { pathname, search } = useLocation();
+  useEffect(() => { window.location.replace(`${ADMIN_URL}${pathname.replace(/^\/admin/, '')}${search}`); }, [pathname, search]);
+  return <Spinner label="Opening the admin panel" />;
+}
 
 /** A page that is only open while its switch in Admin > Settings is on. It waits for the live settings, so it never sends people away on a guess. */
 function Switch({ on, otherwise, children }) {
@@ -35,9 +44,20 @@ function Switch({ on, otherwise, children }) {
 }
 
 export default function App() {
+  // The admin subdomain is only the admin panel and its login: no shop pages, header or footer
+  if (ADMIN_HOST) {
+    return (
+      <Suspense fallback={<Spinner />}>
+        <Routes>
+          <Route path="login" element={<AdminLogin />} />
+          <Route path="*" element={<Admin />} />
+        </Routes>
+      </Suspense>
+    );
+  }
   return (
     <Routes>
-      <Route path="/admin/*" element={<Suspense fallback={<Spinner />}><Admin /></Suspense>} />
+      <Route path="/admin/*" element={adminOnOwnHost ? <ToAdminHost /> : <Suspense fallback={<Spinner />}><Admin /></Suspense>} />
       <Route element={<Suspense fallback={<Spinner />}><CheckoutLayout /></Suspense>}>
         <Route path="checkout" element={<Switch on="websiteOrdersEnabled" otherwise="/cart"><Checkout /></Switch>} />
       </Route>

@@ -5,11 +5,14 @@ import { sizeLabel } from '../utils/sizes';
 import { Row } from './CartParts';
 import LineImage from './LineImage';
 
-const STEPS = ['placed', 'printing', 'shipped', 'delivered'];
+const STEPS = ['new', 'printing', 'shipped', 'delivered'];
+// The shop has more steps than customers need to see: confirmed counts as placed, packed as printing
+const STEP_OF = { new: 0, confirmed: 0, printing: 1, packed: 1, shipped: 2, delivered: 3 };
 
 export function StatusTimeline({ status }) {
   if (status === 'cancelled') return <p className="notice-error font-bold">This order was cancelled.</p>;
-  const current = STEPS.indexOf(status);
+  if (status === 'returned') return <p className="notice-error font-bold">This order was returned.</p>;
+  const current = STEP_OF[status] ?? 0;
   return (
     <ol className="grid grid-cols-4">
       {STEPS.map((step, i) => {
@@ -40,7 +43,8 @@ export function OrderItems({ order }) {
       </ul>
       <dl className="mt-4 space-y-1.5 border-t border-line pt-4 tabular-nums">
         <Row label="Subtotal" value={rupees(order.subtotal)} />
-        {order.discount > 0 && <Row className="font-medium" label={order.appliedOffers?.map((o) => o.label).join(' + ') || 'Offer discount'} value={`−${rupees(order.discount)}`} />}
+        {order.discount > 0 && <Row className="font-medium" label={order.appliedOffers?.map((o) => o.label).join(' + ') || 'Discount'} value={`−${rupees(order.discount)}`} />}
+        {order.extraDiscount > 0 && <Row label="Extra discount" value={`−${rupees(order.extraDiscount)}`} />}
         <Row label="Delivery" value={order.shippingFee ? rupees(order.shippingFee) : <span className="badge">FREE</span>} />
         <Row className="pt-1 text-lg font-bold" label="Total" value={rupees(order.total)} />
       </dl>

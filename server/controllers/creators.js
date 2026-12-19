@@ -49,12 +49,12 @@ async function sendFirstEmails(a) {
     to: collab.alertEmail || contactEmail,
     replyTo: a.email,
     subject: `New creator application: ${a.name}, ${a.platform} ${a.followers}`,
-    text: `${own.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join('\n')}\n\n${env.siteUrl}/admin/creators/${a._id}`,
+    text: `${own.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join('\n')}\n\n${env.adminUrl}/creators/${a._id}`,
     html: emailPage({
       title: 'New creator application',
       preview: `${a.name}, ${a.platform}, ${a.followers} followers`,
       instagram: false,
-      body: details(own.map(([k, v]) => [k === 'Your ideas' ? 'Ideas' : k, v])) + button(`${env.siteUrl}/admin/creators/${a._id}`, 'Open the application'),
+      body: details(own.map(([k, v]) => [k === 'Your ideas' ? 'Ideas' : k, v])) + button(`${env.adminUrl}/creators/${a._id}`, 'Open the application'),
     }),
   });
   const at = new Date();

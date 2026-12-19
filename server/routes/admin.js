@@ -1,10 +1,14 @@
 import { Router } from 'express';
 import * as admin from '../controllers/admin.js';
+import * as orders from '../controllers/adminOrders.js';
+import * as finance from '../controllers/finance.js';
+import { saveUpload } from '../controllers/uploads.js';
 import * as catalogue from '../controllers/adminCatalogue.js';
 import * as creators from '../controllers/creators.js';
 import * as faqs from '../controllers/faqs.js';
 import * as polaroids from '../controllers/polaroids.js';
 import { requireAdmin } from '../middleware/auth.js';
+import { uploadReceipt } from '../middleware/receipt.js';
 import { uploadImage } from '../middleware/upload.js';
 import { validate } from '../middleware/validate.js';
 import { schemas as s } from '../utils/schemas.js';
@@ -14,8 +18,10 @@ router.use(requireAdmin);
 
 const id = validate({ params: s.id });
 
-router.get('/stats', admin.stats);
+router.get('/stats', orders.dashboard);
 router.post('/upload', uploadImage('products'), admin.adminUpload);
+// A customer's photo for an order typed in by hand. Private, like the ones customers upload.
+router.post('/upload/custom', uploadImage('custom-prints', { isPrivate: true }), saveUpload('custom'));
 
 router.get('/products', validate({ query: s.adminListQuery }), admin.adminProducts);
 router.post('/products', validate({ body: s.adminProduct }), admin.createProduct);
@@ -42,9 +48,40 @@ router.post('/imports/reject', validate({ body: s.adminIds }), catalogue.rejectI
 router.post('/imports/restore', catalogue.restoreImports);
 router.put('/imports/:id', validate({ params: s.id, body: s.adminImport }), catalogue.updateImport);
 
-router.get('/orders', validate({ query: s.adminListQuery }), admin.adminOrders);
-router.get('/orders/:id', id, admin.adminOrder);
-router.patch('/orders/:id', validate({ params: s.id, body: s.adminOrder }), admin.updateOrder);
+// Orders. Routes without :id come first.
+router.get('/orders', validate({ query: s.adminOrderQuery }), orders.listOrders);
+router.post('/orders', validate({ body: s.adminNewOrder }), orders.createAdminOrder);
+router.post('/orders/price', validate({ body: s.adminOrderPrice }), orders.priceAdminOrder);
+router.get('/orders/export', validate({ query: s.adminOrderQuery }), orders.exportOrders);
+router.get('/orders/labels.pdf', validate({ query: s.adminBulkIds }), orders.labels);
+router.get('/orders/invoices.zip', validate({ query: s.adminBulkIds }), orders.invoicesZip);
+router.post('/orders/bulk/status', validate({ body: s.adminBulkStatus }), orders.bulkStatus);
+router.get('/customers', validate({ query: s.searchQuery }), orders.findCustomers);
+router.get('/catalogue', validate({ query: s.searchQuery }), orders.findPosters);
+router.get('/orders/:id', id, orders.getOrder);
+router.put('/orders/:id', validate({ params: s.id, body: s.adminEditOrder }), orders.editAdminOrder);
+router.put('/orders/:id/notes', validate({ params: s.id, body: s.adminOrderNotes }), orders.saveNotes);
+router.post('/orders/:id/status', validate({ params: s.id, body: s.adminOrderStatus }), orders.setStatus);
+router.put('/orders/:id/shipping', validate({ params: s.id, body: s.adminOrderShipping }), orders.saveShipping);
+router.post('/orders/:id/payments', validate({ params: s.id, body: s.adminPayment }), orders.recordPayment);
+router.delete('/orders/:id/payments/:paymentId', validate({ params: s.paymentParams }), orders.deletePayment);
+router.get('/orders/:id/invoice.pdf', validate({ params: s.id, query: s.invoiceQuery }), orders.invoice);
+router.get('/orders/:id/emails/:type/preview', validate({ params: s.emailParams, query: s.emailPreviewQuery }), orders.previewEmail);
+router.post('/orders/:id/emails', validate({ params: s.id, body: s.adminSendEmail }), orders.sendEmail);
+router.get('/emails', validate({ query: s.adminEmailQuery }), orders.listEmails);
+router.post('/emails/:id/retry', id, orders.retry);
+
+// Money
+router.get('/finance/report', validate({ query: s.financeReport }), finance.report);
+router.get('/finance/entries', validate({ query: s.financeQuery }), finance.listEntries);
+router.get('/finance/revenue', validate({ query: s.financeQuery }), finance.listRevenue);
+router.post('/finance/entries', validate({ body: s.financeEntry }), finance.createEntry);
+router.post('/finance/receipt', uploadReceipt, finance.uploadedReceipt);
+router.put('/finance/entries/:id', validate({ params: s.id, body: s.financeEntry }), finance.updateEntry);
+router.delete('/finance/entries/:id', id, finance.deleteEntry);
+router.get('/finance/entries/:id/receipt', id, finance.receipt);
+router.get('/finance/export', validate({ query: s.financeExport }), finance.exportFinance);
+router.get('/audit', validate({ query: s.auditQuery }), finance.auditLog);
 
 router.get('/orders/:id/photos.zip', id, polaroids.originalPhotos);
 router.get('/orders/:id/packs/:line/sheets.pdf', validate({ params: s.packLine }), polaroids.printSheets);

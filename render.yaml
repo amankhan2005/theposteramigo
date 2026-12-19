@@ -15,7 +15,7 @@ services:
       - key: NODE_ENV
         value: production
       - key: CLIENT_URL
-        value: https://theposteramigo.shop,https://www.theposteramigo.shop
+        value: https://www.theposteramigo.shop,https://theposteramigo.shop
       - key: JWT_SECRET
         generateValue: true
       - key: MONGO_URI
@@ -36,13 +36,13 @@ services:
         sync: false
       - key: GOOGLE_CLIENT_ID
         sync: false
-      - key: SMTP_HOST
-        sync: false
-      - key: SMTP_PORT
-        sync: false
-      - key: SMTP_USER
-        sync: false
-      - key: SMTP_PASS
+      - key: RESEND_API_KEY
         sync: false
       - key: MAIL_FROM
+        sync: false
+      - key: MAIL_REPLY_TO
+        sync: false
+      - key: RESEND_WEBHOOK_SECRET
+        sync: false
+      - key: ADMIN_EMAIL
         sync: false

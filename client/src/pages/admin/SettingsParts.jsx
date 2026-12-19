@@ -82,3 +82,64 @@ export function CollabFields({ value, onChange, contactEmail }) {
     </section>
   );
 }
+
+/** On invoices, shipping labels and order emails. */
+export function BusinessFields({ value, onChange, states }) {
+  const v = value || {};
+  const set = (k) => (e) => onChange({ [k]: e.target.value });
+  return (
+    <section className="space-y-4">
+      <h2 className="text-xl">Business details</h2>
+      <p className="-mt-3 text-ink-soft">Printed on invoices (the From of every shipping label too). Leave GSTIN empty if you are not registered: invoices then have no tax lines.</p>
+      <Field label="Business name" required maxLength={80} value={v.name || ''} onChange={set('name')} />
+      <Field label="Address" as="textarea" rows={3} maxLength={400} value={v.address || ''} onChange={set('address')} hint="One line per line, as it should be printed" />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="State" as="select" value={v.state || ''} onChange={set('state')} hint="Decides CGST + SGST or IGST">
+          <option value="">Choose</option>{states.map((s) => <option key={s}>{s}</option>)}
+        </Field>
+        <Field label="Phone" type="tel" maxLength={30} value={v.phone || ''} onChange={set('phone')} />
+        <Field label="Email on invoices" type="email" value={v.email || ''} onChange={set('email')} hint="Empty = the contact email" />
+        <Field label="GSTIN (optional)" maxLength={15} value={v.gstin || ''} onChange={(e) => onChange({ gstin: e.target.value.toUpperCase() })} />
+        {v.gstin && <Field label="GST rate (%)" type="number" min={0} max={28} step="any" value={v.gstRate ?? 12} onChange={set('gstRate')} hint="Prices include it" />}
+        {v.gstin && <Field label="HSN code" maxLength={10} value={v.hsn || ''} onChange={set('hsn')} />}
+      </div>
+    </section>
+  );
+}
+
+/** The words in the order emails that are not taken from the order itself. */
+export function OrderEmailFields({ value, onChange }) {
+  const v = value || {};
+  return (
+    <section className="space-y-4">
+      <h2 className="text-xl">Order emails</h2>
+      <p className="-mt-3 text-ink-soft">Sent with Resend. The confirmation goes when an order is made, Shipped and Delivered when you mark an order so. Every email shows the contact email and the reply time above.</p>
+      <Field label="What happens next (in the confirmation)" as="textarea" rows={3} maxLength={600} value={v.nextSteps || ''} onChange={(e) => onChange({ nextSteps: e.target.value })} hint="The dispatch time from Delivery is added after it." />
+      <Field label="Care tips (in the Delivered email)" as="textarea" rows={4} maxLength={1000} value={v.careTips || ''} onChange={(e) => onChange({ careTips: e.target.value })} hint="One tip per line" />
+      <Field label="Review link (in the Delivered email)" type="url" placeholder="https://" value={v.reviewUrl || ''} onChange={(e) => onChange({ reviewUrl: e.target.value })} hint="A Google review link, for example. Empty = the shop's home page." />
+    </section>
+  );
+}
+
+const LISTS = [
+  ['orderSources', 'Order sources', 'Where orders come from. Website orders are always "Website".'],
+  ['revenueSources', 'Other revenue sources', 'For revenue that is not an order.'],
+  ['expenseCategories', 'Expense categories', ''],
+  ['couriers', 'Couriers', 'Suggested when you mark an order as shipped.'],
+];
+const toList = (text) => [...new Set(text.split('\n').map((s) => s.trim().slice(0, 40)).filter(Boolean))];
+
+/** Lists the team chooses from. One per line; renaming one does not change entries already saved. */
+export function ListFields({ value, onChange }) {
+  return (
+    <section className="space-y-4">
+      <h2 className="text-xl">Lists</h2>
+      <p className="-mt-3 text-ink-soft">One per line. Renaming an item does not change orders or entries already saved with the old name.</p>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {LISTS.map(([key, label, hint]) => (
+          <Field key={key} label={label} as="textarea" rows={6} hint={hint || undefined} defaultValue={(value[key] || []).join('\n')} onChange={(e) => onChange({ [key]: toList(e.target.value) })} />
+        ))}
+      </div>
+    </section>
+  );
+}

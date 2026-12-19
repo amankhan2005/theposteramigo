@@ -5,7 +5,9 @@ import express from 'express';
 import helmet from 'helmet';
 import { connectDB } from './config/db.js';
 import { assertEnv, env } from './config/env.js';
+import { startRepeats } from './controllers/finance.js';
 import { razorpayWebhook } from './controllers/orders.js';
+import { resendWebhook } from './controllers/webhooks.js';
 import { shareProduct, sitemap } from './controllers/seo.js';
 import { loadUser } from './middleware/auth.js';
 import { errorHandler, notFound } from './middleware/error.js';
@@ -13,7 +15,8 @@ import { apiLimiter, sameOriginOnly } from './middleware/security.js';
 import routes from './routes/index.js';
 import { UPLOAD_DIR } from './utils/storage.js';
 import { startCleanup } from './utils/cleanup.js';
-import { mailReady } from './utils/mail.js';
+import { startEmailRetries } from './utils/emailService.js';
+import { mailProvider } from './utils/mail.js';
 import { upgradeStore } from './utils/upgrade.js';
 
 assertEnv();
@@ -30,6 +33,7 @@ app.get('/share/product/:slug', shareProduct);
 
 // The webhook signature covers the raw bytes, so this must run before express.json().
 app.post('/api/webhooks/razorpay', express.raw({ type: 'application/json', limit: '1mb' }), razorpayWebhook);
+app.post('/api/webhooks/resend', express.raw({ type: 'application/json', limit: '1mb' }), resendWebhook);
 
 app.use(cors({ origin: env.clientUrls, credentials: true }));
 app.use('/api', apiLimiter, sameOriginOnly, express.json({ limit: '800kb' }), cookieParser(), loadUser, routes);
@@ -45,10 +49,13 @@ await upgradeStore();
 const server = app.listen(env.port, () => {
   console.log(`API running on http://localhost:${env.port}`);
   if (!env.cloudinaryReady) console.warn('Cloudinary keys are not set: saving images to server/uploads (development only)');
-  if (!mailReady) console.warn(`Email is not set up: ${env.isProd ? 'no emails are sent' : 'emails are saved in server/outbox (development only)'}`);
+  if (mailProvider !== 'resend') console.warn(`Email is not set up (RESEND_API_KEY, MAIL_FROM): ${env.isProd ? 'no emails are sent' : 'emails are saved in server/outbox (development only)'}`);
+  if (!env.adminEmails.length) console.warn('ADMIN_EMAIL is not set: nobody gets the new order emails');
   if (!env.razorpayReady) console.warn('Razorpay keys are not set: only Cash on Delivery is available');
 });
 startCleanup();
+startEmailRetries();
+startRepeats();
 server.on('error', (err) => {
   console.error(err.code === 'EADDRINUSE' ? `Port ${env.port} is already in use. Set PORT in .env.` : err);
   process.exit(1);

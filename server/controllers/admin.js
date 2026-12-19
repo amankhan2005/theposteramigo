@@ -1,6 +1,6 @@
 import Category from '../models/Category.js';
 import Collection from '../models/Collection.js';
-import Order, { CONFIRMED } from '../models/Order.js';
+import Order from '../models/Order.js';
 import Page from '../models/Page.js';
 import Product from '../models/Product.js';
 import Review from '../models/Review.js';
@@ -9,38 +9,15 @@ import Upload from '../models/Upload.js';
 import { analyseProduct } from '../utils/analyse.js';
 import { ApiError } from '../utils/ApiError.js';
 import { homeLayout } from '../utils/homeLayout.js';
-import { escapeRegex, startOfTodayIST, uniqueSlug } from '../utils/misc.js';
-import { deleteImage, printFiles } from '../utils/storage.js';
+import { escapeRegex, uniqueSlug } from '../utils/misc.js';
+import { audit } from '../utils/orderOps.js';
+import { deleteImage } from '../utils/storage.js';
 import { uncategorisedId } from './adminCatalogue.js';
 
 const found = (doc, what) => {
   if (!doc) throw new ApiError(404, `${what} not found`);
   return doc;
 };
-
-// ---------- Dashboard
-export async function stats(_req, res) {
-  const today = startOfTodayIST();
-  const monthAgo = new Date(today.getTime() - 29 * 24 * 3600 * 1000);
-  const sales = { $and: [CONFIRMED, { orderStatus: { $ne: 'cancelled' }, paymentStatus: { $ne: 'refunded' } }] };
-  const sum = async (since) => {
-    const [r] = await Order.aggregate([
-      { $match: since ? { $and: [sales, { createdAt: { $gte: since } }] } : sales },
-      { $group: { _id: null, revenue: { $sum: '$total' }, orders: { $sum: 1 } } },
-    ]);
-    return { revenue: r?.revenue ?? 0, orders: r?.orders ?? 0 };
-  };
-  const [day, month, all, pendingOrders, pendingReviews, activeProducts, recent] = await Promise.all([
-    sum(today),
-    sum(monthAgo),
-    sum(),
-    Order.countDocuments({ $and: [CONFIRMED, { orderStatus: { $in: ['placed', 'printing'] } }] }),
-    Review.countDocuments({ isApproved: false }),
-    Product.countDocuments({ isActive: true }),
-    Order.find(CONFIRMED).sort({ createdAt: -1 }).limit(8).lean(),
-  ]);
-  res.json({ today: day, last30Days: month, allTime: all, pendingOrders, pendingReviews, activeProducts, recent });
-}
 
 // ---------- Images
 export const adminUpload = (req, res) => res.status(201).json({ url: req.image.url, public_id: req.image.public_id });
@@ -49,7 +26,7 @@ export const adminUpload = (req, res) => res.status(201).json({ url: req.image.u
 export async function adminProducts(req, res) {
   const { search, page, limit } = req.valid.query;
   const filter = { 'review.state': { $nin: ['pending', 'rejected'] } }; // those are in Review imports
-  if (search) filter.title = new RegExp(escapeRegex(search), 'i');
+  if (search) filter.$or = [{ title: new RegExp(escapeRegex(search), 'i') }, { code: new RegExp(escapeRegex(search), 'i') }];
   const [products, total] = await Promise.all([
     Product.find(filter).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).populate('category', 'name').lean(),
     Product.countDocuments(filter),
@@ -125,54 +102,6 @@ async function removeProductImages(productId, images) {
   }
 }
 
-// ---------- Orders
-export async function adminOrders(req, res) {
-  const { search, status, page, limit } = req.valid.query;
-  const and = [];
-  if (status === 'unpaid') and.push({ paymentMethod: 'razorpay', paymentStatus: { $in: ['pending', 'failed'] } });
-  else {
-    and.push(CONFIRMED);
-    if (status) and.push({ orderStatus: status });
-  }
-  if (search) {
-    const rx = new RegExp(escapeRegex(search), 'i');
-    and.push({ $or: [{ orderNumber: rx }, { 'shippingAddress.name': rx }, { 'shippingAddress.phone': rx }] });
-  }
-  const filter = { $and: and };
-  const [orders, total] = await Promise.all([
-    Order.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(),
-    Order.countDocuments(filter),
-  ]);
-  res.json({ orders, total, page, pages: Math.ceil(total / limit) });
-}
-
-const withPrintFiles = (order) => ({
-  ...order,
-  items: order.items.map((i) => {
-    if (i.customImage) return { ...i, files: printFiles(i) };
-    return i.pack?.prints?.length ? { ...i, pack: { ...i.pack, prints: i.pack.prints.map((p) => ({ ...p, files: printFiles({ customImage: p.photo }) })) } } : i;
-  }),
-});
-
-export async function adminOrder(req, res) {
-  res.json({ order: withPrintFiles(found(await Order.findById(req.valid.params.id).lean(), 'Order')) });
-}
-
-export async function updateOrder(req, res) {
-  const order = found(await Order.findById(req.valid.params.id), 'Order');
-  const { orderStatus, trackingId, paymentStatus } = req.valid.body;
-  if (trackingId !== undefined) order.trackingId = trackingId;
-  if (paymentStatus) order.paymentStatus = paymentStatus;
-  if (orderStatus) {
-    if (orderStatus !== order.orderStatus) order.closedAt = ['delivered', 'cancelled'].includes(orderStatus) ? new Date() : undefined;
-    order.orderStatus = orderStatus;
-    // Cash is collected at the door, so a delivered COD order has been paid.
-    if (orderStatus === 'delivered' && order.paymentMethod === 'cod' && !paymentStatus) order.paymentStatus = 'paid';
-  }
-  await order.save();
-  res.json({ order: withPrintFiles(order.toObject()) });
-}
-
 // ---------- Settings and pages
 export async function getSettings(_req, res) {
   res.json({ settings: await Settings.get() });
@@ -180,8 +109,11 @@ export async function getSettings(_req, res) {
 
 export async function updateSettings(req, res) {
   const settings = await Settings.get();
+  const before = settings.toObject();
   settings.set(req.valid.body);
   await settings.save();
+  const changed = Object.keys(req.valid.body).filter((k) => JSON.stringify(before[k]) !== JSON.stringify(settings.toObject()[k]));
+  if (changed.length) await audit(req.user, 'settings.update', 'settings', { id: settings._id, label: `Settings: ${changed.join(', ')}`, before: Object.fromEntries(changed.map((k) => [k, before[k]])), after: Object.fromEntries(changed.map((k) => [k, settings.toObject()[k]])) });
   res.json({ settings });
 }
 

@@ -1,5 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import toast from 'react-hot-toast';
 import api from '../api/client';
+import { ADMIN_HOST } from '../utils/adminHost';
+import { useAuth } from './AuthContext';
 import { DEFAULT_SIZE } from '../config/mockup';
 import { flyToCart } from '../utils/flyToCart';
 import { PACK } from '../utils/polaroid';
@@ -9,7 +12,10 @@ const CartContext = createContext(null);
 export const useCart = () => useContext(CartContext);
 
 const STORAGE_KEY = 'tpa_cart';
+const OWNER_KEY = 'tpa_cart_owner'; // whose cart is in this browser: a user id, or empty for a guest
 export const MAX_QTY = 50;
+const SAVE_DELAY = 500;
+const RETRY_DELAYS = [2000, 5000, 10000, 30000];
 
 const keyOf = ({ isCustom, customImage, crop, productId, size, packId }) =>
   size === PACK ? `pack:${packId}` : isCustom ? `custom:${size}:${customImage.public_id}:${crop ? [crop.x, crop.y, crop.w, crop.rotate] : ''}` : `${productId}:${size}`;
@@ -29,8 +35,111 @@ const read = () => {
 export const toServerItem = ({ productId, size, isCustom, customImage, crop, qty, photos }) =>
   size === PACK ? { isCustom: true, size, qty, prints: photos.map((p) => ({ public_id: p.public_id, crop: p.crop, filter: p.filter, caption: p.caption, copies: p.copies })) } : isCustom ? { isCustom: true, size, qty, crop: crop || undefined, customImage: { public_id: customImage.public_id } } : { productId, size, qty };
 
+const owner = () => { try { return localStorage.getItem(OWNER_KEY) || ''; } catch { return ''; } };
+const setOwner = (id) => { try { localStorage.setItem(OWNER_KEY, id || ''); } catch { /* private mode */ } };
+// Polaroid packs stay in the browser that made them: their photos are kept there while they are edited
+const isPack = (i) => i.size === PACK;
+const fromServer = (list) => list.map((i) => ({ ...i, key: keyOf(i) }));
+const tellRemoved = (removed) => removed?.length && toast(`Removed from your cart, no longer available: ${removed.join(', ')}`, { id: 'cart-removed', duration: 6000 });
+
 export function CartProvider({ children }) {
+  const { user, loading: authLoading } = useAuth();
   const [items, setItems] = useState(read);
+  const [syncing, setSyncing] = useState(false);
+  // Logged in: the cart is also kept on the server, so every device shows the same one
+  const account = !ADMIN_HOST && !authLoading ? user?._id || '' : null; // null = not known yet
+  const ready = useRef(false); // the server cart has been loaded for this account
+  const changed = useRef(0); // goes up on every change made here; a save or load that is older is ignored
+  const saved = useRef(0);
+  const timer = useRef(null);
+  const tries = useRef(0);
+  const latestItems = useRef(items);
+  latestItems.current = items;
+
+  const keepPacks = (server) => [...fromServer(server), ...latestItems.current.filter(isPack)];
+
+  /** Send the whole cart. Optimistic: the screen already shows it. On failure, try again a little later. */
+  const save = useCallback(async () => {
+    clearTimeout(timer.current);
+    const version = changed.current;
+    try {
+      const res = await api.put('/cart', { items: latestItems.current.filter((i) => !isPack(i)).map(toServerItem) });
+      tries.current = 0;
+      saved.current = Math.max(saved.current, version);
+      tellRemoved(res.removed);
+      if (res.removed?.length && changed.current === version) setItems(keepPacks(res.items));
+    } catch (err) {
+      if (err.status === 401 || err.status === 400) return; // logged out, or a cart the server cannot take
+      timer.current = setTimeout(save, RETRY_DELAYS[Math.min(tries.current++, RETRY_DELAYS.length - 1)]);
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** The server's cart replaces this one, unless something changed here that is not saved yet. */
+  const load = useCallback(async () => {
+    const version = changed.current;
+    if (saved.current < version) return; // a save is on its way and has the newer cart
+    try {
+      const res = await api.get('/cart');
+      if (changed.current !== version) return;
+      tellRemoved(res.removed);
+      setItems(keepPacks(res.items));
+    } catch { /* keep what is on screen */ }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Logging in or out, or opening the shop already logged in
+  useEffect(() => {
+    if (account === null) return undefined;
+    ready.current = false;
+    clearTimeout(timer.current);
+    if (!account) {
+      // Logged out: this browser forgets the account's cart (it is still saved for the next login)
+      if (owner()) { setItems([]); setOwner(''); }
+      return undefined;
+    }
+    let live = true;
+    const guest = owner() === '' ? latestItems.current : [];
+    setSyncing(true);
+    (async () => {
+      try {
+        // A guest cart joins the saved one; the cart of this same account is simply loaded again
+        const res = guest.some((i) => !isPack(i))
+          ? await api.post('/cart/merge', { items: guest.filter((i) => !isPack(i)).map(toServerItem) })
+          : await api.get('/cart');
+        if (!live) return;
+        const packs = owner() === '' || owner() === account ? latestItems.current.filter(isPack) : [];
+        setOwner(account);
+        tellRemoved(res.removed);
+        setItems([...fromServer(res.items), ...packs]);
+        saved.current = changed.current;
+        ready.current = true;
+      } catch {
+        if (live) { setOwner(account); ready.current = true; } // carry on; the next change saves the cart
+      } finally {
+        if (live) setSyncing(false);
+      }
+    })();
+    return () => { live = false; };
+  }, [account]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Back to the tab (say, after adding posters on the phone): show what changed elsewhere
+  useEffect(() => {
+    if (!account) return undefined;
+    const onShow = () => document.visibilityState === 'visible' && ready.current && load();
+    document.addEventListener('visibilitychange', onShow);
+    window.addEventListener('focus', onShow);
+    return () => {
+      document.removeEventListener('visibilitychange', onShow);
+      window.removeEventListener('focus', onShow);
+    };
+  }, [account, load]);
+
+  // Every change made here is saved half a second later
+  useEffect(() => {
+    if (!account || !ready.current || changed.current <= saved.current) return;
+    clearTimeout(timer.current);
+    timer.current = setTimeout(save, SAVE_DELAY);
+  }, [items, account, save]);
+  useEffect(() => () => clearTimeout(timer.current), []);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [pricing, setPricing] = useState({ totals: null, loading: false, error: null });
   const [attempt, setAttempt] = useState(0);
@@ -74,6 +183,7 @@ export function CartProvider({ children }) {
 
   const add = useCallback((item, { open = true, from } = {}) => {
     const key = keyOf(item);
+    changed.current++;
     setItems((list) => {
       const existing = list.find((i) => i.key === key);
       if (!existing) return [...list, { ...item, key }];
@@ -85,27 +195,28 @@ export function CartProvider({ children }) {
   /** Put an edited polaroid pack back in its place, or add it when it is no longer there. */
   const savePack = useCallback((item) => {
     const key = keyOf(item);
+    changed.current++;
     setItems((list) => (list.some((i) => i.key === key) ? list.map((i) => (i.key === key ? { ...item, key, qty: i.qty } : i)) : [...list, { ...item, key }]));
     setDrawerOpen(true);
   }, []);
-  const setQty = useCallback(
-    (key, qty) => setItems((list) => list.map((i) => (i.key === key ? { ...i, qty: Math.max(1, Math.min(MAX_QTY, qty)) } : i))),
-    []
-  );
-  const remove = useCallback((key) => setItems((list) => list.filter((i) => i.key !== key)), []);
-  const clear = useCallback(() => setItems([]), []);
+  const setQty = useCallback((key, qty) => {
+    changed.current++;
+    setItems((list) => list.map((i) => (i.key === key ? { ...i, qty: Math.max(1, Math.min(MAX_QTY, qty)) } : i)));
+  }, []);
+  const remove = useCallback((key) => { changed.current++; setItems((list) => list.filter((i) => i.key !== key)); }, []);
+  const clear = useCallback(() => { changed.current++; setItems([]); }, []);
   const reprice = useCallback(() => setAttempt((n) => n + 1), []);
 
   const value = useMemo(
     () => ({
-      items, add, savePack, setQty, remove, clear, reprice,
+      items, add, savePack, setQty, remove, clear, reprice, syncing,
       count: items.reduce((n, i) => n + i.qty, 0),
       // Something in the cart can only be paid for online
       hasCustom: items.some((i) => i.isCustom),
       totals: pricing.totals, pricing: pricing.loading, priceError: pricing.error,
       drawerOpen, setDrawerOpen,
     }),
-    [items, add, savePack, setQty, remove, clear, reprice, pricing, drawerOpen]
+    [items, add, savePack, setQty, remove, clear, reprice, syncing, pricing, drawerOpen]
   );
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

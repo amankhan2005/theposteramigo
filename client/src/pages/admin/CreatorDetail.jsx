@@ -10,6 +10,7 @@ import { CREATOR_STATUS } from '../../utils/creators';
 import { formatDateTime, whatsappLink } from '../../utils/format';
 import { CreatorBadge } from './Creators';
 import { attempt, Title } from './ui';
+import { ADMIN } from '../../utils/adminHost';
 
 const EMAILS = { confirmation: 'Confirmation to the creator', alert: 'Alert to you', approved: 'Approval to the creator', rejected: 'Rejection to the creator' };
 const ProfileLink = ({ href }) => <a href={href} target="_blank" rel="noreferrer noopener" className="link break-all">{href.replace(/^https?:\/\/(www\.)?/, '')} <ExternalLink size={16} className="inline align-[-3px]" aria-hidden="true" /></a>;
@@ -41,12 +42,12 @@ export default function CreatorDetail({ onChange }) {
   };
   const remove = async () => {
     if (!window.confirm(`Delete the application of ${a.name} for good? This cannot be undone.`)) return;
-    if (await attempt(() => api.delete(`/admin/creators/${id}`), 'Application deleted')) { onChange(); navigate('/admin/creators'); }
+    if (await attempt(() => api.delete(`/admin/creators/${id}`), 'Application deleted')) { onChange(); navigate(`${ADMIN}/creators`); }
   };
   const first = a.name.split(' ')[0];
   return (
     <>
-      <BackLink to="/admin/creators">Creator applications</BackLink>
+      <BackLink to={`${ADMIN}/creators`}>Creator applications</BackLink>
       <div className="mt-2"><Title action={<CreatorBadge status={a.status} />}>{a.name}</Title></div>
       <p className="-mt-4 mb-6 text-ink-soft">Applied {formatDateTime(a.createdAt)}{a.sourcePage && `, from ${a.sourcePage}`}</p>
       <div className="grid items-start gap-6 lg:grid-cols-[3fr_2fr]">

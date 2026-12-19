@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import { Package, Plus } from 'lucide-react';
+import { FileText, Package, Plus } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { API_URL } from '../api/client';
 import AddressFields, { EMPTY_ADDRESS, validateAddress } from '../components/AddressFields';
 import { OrderItems, orderLine, StatusTimeline } from '../components/OrderView';
 import Modal from '../components/Modal';
@@ -10,6 +11,7 @@ import PageLayout from '../components/PageLayout';
 import { EmptyState, ErrorState, Spinner } from '../components/States';
 import { useAuth } from '../context/AuthContext';
 import { useFetch } from '../hooks/useFetch';
+import { ADMIN_URL } from '../utils/adminHost';
 import { paymentLabel, STATUS_LABEL } from '../utils/format';
 
 export default function Account() {
@@ -19,7 +21,7 @@ export default function Account() {
   return (
     <PageLayout
       crumbs={[['My account', '/account']]} title={`Hi, ${user.name.split(' ')[0]}`} text={user.email} seo={{ title: 'My account', noindex: true }}
-      actions={<>{user.role === 'admin' && <Link to="/admin" className="btn-dark btn-sm">Admin panel</Link>}<button className="btn-outline btn-sm" onClick={() => logout().catch((e) => toast.error(e.message))}>Log out</button></>}
+      actions={<>{user.role === 'admin' && <a href={ADMIN_URL} className="btn-dark btn-sm">Admin panel</a>}<button className="btn-outline btn-sm" onClick={() => logout().catch((e) => toast.error(e.message))}>Log out</button></>}
     >
       <div className="wrap"><div className="max-w-4xl">
         <Orders />
@@ -47,9 +49,12 @@ function Orders() {
               </summary>
               <div className="space-y-5 border-t border-line p-4 sm:p-5">
                 <StatusTimeline status={o.orderStatus} />
-                {o.trackingId && <p>Tracking ID: <strong className="select-all break-all">{o.trackingId}</strong></p>}
+                {(o.courier || o.trackingId) && (
+                  <p>{o.courier && <>Courier: <strong>{o.courier}</strong>{o.trackingId && ' · '}</>}{o.trackingId && <>Tracking ID: <strong className="select-all break-all">{o.trackingId}</strong></>}{o.trackingUrl && <> · <a href={o.trackingUrl} target="_blank" rel="noreferrer" className="link">Track parcel</a></>}</p>
+                )}
                 <p className="text-ink-soft">{paymentLabel(o)}</p>
                 <OrderItems order={o} />
+                {o.invoice && <a href={`${API_URL}/orders/${o.orderNumber}/invoice.pdf`} className="btn-outline btn-sm"><FileText size={16} aria-hidden="true" /> Download invoice {o.invoice.number}</a>}
               </div>
             </details>
           </li>

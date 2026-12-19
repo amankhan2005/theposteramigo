@@ -7,6 +7,7 @@ import { useFetch } from '../../hooks/useFetch';
 import { CREATOR_STATUS, FOLLOWERS, PLATFORMS } from '../../utils/creators';
 import { formatDate } from '../../utils/format';
 import { Title } from './ui';
+import { ADMIN } from '../../utils/adminHost';
 
 const TONES = { new: 'bg-brand text-ink', contacted: 'bg-line text-ink', shortlisted: 'bg-ink text-white', approved: 'bg-success text-white', rejected: 'bg-white text-error ring-1 ring-inset ring-error' };
 export const CreatorBadge = ({ status }) => <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${TONES[status]}`}>{CREATOR_STATUS[status]}</span>;
@@ -58,7 +59,7 @@ export default function Creators() {
                 <tr key={a._id} className="relative transition hover:bg-surface">
                   <td className="whitespace-nowrap px-4 py-3 text-ink-soft">{formatDate(a.createdAt)}</td>
                   {/* The link covers the whole row */}
-                  <td className="px-4 py-3"><Link to={`/admin/creators/${a._id}`} className="text-base font-semibold after:absolute after:inset-0">{a.name}</Link></td>
+                  <td className="px-4 py-3"><Link to={`${ADMIN}/creators/${a._id}`} className="text-base font-semibold after:absolute after:inset-0">{a.name}</Link></td>
                   <td className="px-4 py-3">{a.platform}</td>
                   <td className="whitespace-nowrap px-4 py-3 tabular-nums">{a.followers}</td>
                   <td className="px-4 py-3">{a.city}</td>

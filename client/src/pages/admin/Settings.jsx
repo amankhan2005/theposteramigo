@@ -6,7 +6,8 @@ import { ErrorState, Spinner } from '../../components/States';
 import { inches, sheetOf, SIZE_KEYS, SIZES, SPLIT_SIZES } from '../../config/mockup';
 import { useStore } from '../../context/StoreContext';
 import { useFetch } from '../../hooks/useFetch';
-import { CollabFields, DeliveryFields, PolaroidFields } from './SettingsParts';
+import { STATES } from '../../utils/states';
+import { BusinessFields, CollabFields, DeliveryFields, ListFields, OrderEmailFields, PolaroidFields } from './SettingsParts';
 import { attempt, Check, Title } from './ui';
 
 const GROUPS = [
@@ -42,9 +43,9 @@ export default function Settings() {
 
   const submit = async (e) => {
     e.preventDefault();
-    const { prices, compareAt, offers, minOrder, paper, announcementText, contactEmail, replyTime, delivery, polaroids, collab, websiteOrdersEnabled, polaroidsEnabled } = form;
+    const { prices, compareAt, offers, minOrder, paper, announcementText, contactEmail, replyTime, delivery, polaroids, collab, websiteOrdersEnabled, polaroidsEnabled, business, orderEmails, orderSources, revenueSources, expenseCategories, couriers } = form;
     setBusy(true);
-    const res = await attempt(() => api.put('/admin/settings', { prices, compareAt, offers, minOrder, paper, announcementText, contactEmail, replyTime, delivery, polaroids, collab, websiteOrdersEnabled, polaroidsEnabled }), 'Settings saved');
+    const res = await attempt(() => api.put('/admin/settings', { prices, compareAt, offers, minOrder, paper, announcementText, contactEmail, replyTime, delivery, polaroids, collab, websiteOrdersEnabled, polaroidsEnabled, business, orderEmails, orderSources, revenueSources, expenseCategories, couriers }), 'Settings saved');
     setBusy(false);
     if (res) { setForm(res.settings); reloadSettings(); }
   };
@@ -123,6 +124,9 @@ export default function Settings() {
         <PolaroidFields value={form.polaroids} onChange={(changes) => set({ polaroids: { ...form.polaroids, ...changes } })} />
         <DeliveryFields value={form.delivery} onChange={(changes) => set({ delivery: { ...form.delivery, ...changes } })} />
         <CollabFields value={form.collab} onChange={(changes) => set({ collab: { ...form.collab, ...changes } })} contactEmail={form.contactEmail} />
+        <BusinessFields value={form.business} states={STATES} onChange={(changes) => set({ business: { ...form.business, ...changes } })} />
+        <OrderEmailFields value={form.orderEmails} onChange={(changes) => set({ orderEmails: { ...form.orderEmails, ...changes } })} />
+        <ListFields value={form} onChange={set} />
         <section className="space-y-4">
           <h2 className="text-xl">Shop details</h2>
           <Field label="Announcement bar" maxLength={160} value={form.announcementText} onChange={(e) => set({ announcementText: e.target.value })} hint="Leave empty to hide the bar. {{minimum order}} shows the amount above." />

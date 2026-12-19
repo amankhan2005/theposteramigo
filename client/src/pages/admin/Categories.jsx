@@ -7,6 +7,7 @@ import Field from '../../components/Field';
 import { ErrorState, Spinner } from '../../components/States';
 import { Arrows, CategoryOptions, counts, CoverField, HomeRowField, toCover, useShelves } from './shelves';
 import { attempt, Title } from './ui';
+import { ADMIN } from '../../utils/adminHost';
 
 const BLANK = { name: '', collectionId: '', featuredOnHome: false, homeOrder: 0, coverImage: null };
 const toBody = (d) => ({ name: d.name, collectionId: d.collectionId, featuredOnHome: d.featuredOnHome, homeOrder: Number(d.homeOrder) || 0, coverImage: toCover(d.coverImage) });
@@ -88,7 +89,7 @@ export default function Categories() {
         </form>
       )}
       <p className="mb-4 max-w-3xl text-sm text-ink-soft">Drag a category to change its place or to move it to another collection. On a phone, use the arrows and Edit. Categories without posters in the shop stay hidden.</p>
-      {data.uncategorised?.drafts > 0 && <p className="card mb-5 max-w-3xl p-4 text-sm">{data.uncategorised.drafts} drafts have no category yet. <Link to="/admin/imports" className="link">Sort them in Review imports</Link></p>}
+      {data.uncategorised?.drafts > 0 && <p className="card mb-5 max-w-3xl p-4 text-sm">{data.uncategorised.drafts} drafts have no category yet. <Link to={`${ADMIN}/imports`} className="link">Sort them in Review imports</Link></p>}
       <div className="grid max-w-5xl items-start gap-5 lg:grid-cols-2">
         {shelves.map((s) => (
           <section

@@ -2,12 +2,19 @@ import 'dotenv/config';
 
 const isProd = process.env.NODE_ENV === 'production';
 const list = (v) => (v || '').split(',').map((s) => s.trim().replace(/\/$/, '')).filter(Boolean);
-/** A site on https://www.example.com is also reached as https://example.com (and the other way round): allow both. */
+/**
+ * A site on https://www.example.com is also reached as https://example.com (and the other way round): allow both,
+ * and https://admin.example.com for the admin panel. Other subdomains are taken as they are.
+ */
 const withTwins = (urls) => [...new Set(urls.flatMap((u) => {
+  if (/^http:\/\/localhost(:\d+)?$/.test(u)) return [u, u.replace('localhost', 'admin.localhost')]; // the admin panel in development
   const m = /^https:\/\/(www\.)?([^/:]+)$/.exec(u);
   if (!m || m[2] === 'localhost' || /^[\d.]+$/.test(m[2])) return [u];
-  return [u, `https://${m[1] ? '' : 'www.'}${m[2]}`];
+  if (!m[1] && m[2].split('.').length > 2) return [u]; // admin.example.com
+  // and the admin panel, on its own subdomain of the same site (the auth cookie works there because it is the same site)
+  return [u, `https://${m[1] ? '' : 'www.'}${m[2]}`, `https://admin.${m[2]}`];
 }))];
+const emailList = (v) => (v || '').split(',').map((s) => s.trim()).filter(Boolean);
 
 export const env = {
   isProd,
@@ -26,19 +33,22 @@ export const env = {
     keySecret: process.env.RAZORPAY_KEY_SECRET,
     webhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET,
   },
-  smtp: {
-    host: process.env.SMTP_HOST,
-    port: Number(process.env.SMTP_PORT) || 587,
-    user: process.env.SMTP_USER,
-    pass: process.env.SMTP_PASS,
-    from: process.env.MAIL_FROM,
+  // Emails are sent with Resend (resend.com). Without a key: saved in server/outbox in development, not sent in production.
+  mail: {
+    resendKey: (process.env.RESEND_API_KEY || '').trim(),
+    webhookSecret: (process.env.RESEND_WEBHOOK_SECRET || '').trim(),
+    from: (process.env.MAIL_FROM || '').trim(),
+    replyTo: (process.env.MAIL_REPLY_TO || '').trim(),
   },
+  adminEmails: emailList(process.env.ADMIN_EMAIL), // who gets the new order alerts; several can be separated with commas
   // Public: the same ID is used by the sign-in button in the browser. No client secret is needed.
   googleClientId: (process.env.GOOGLE_CLIENT_ID || '').trim(),
   whatsappNumber: (process.env.WHATSAPP_NUMBER || '').replace(/\D/g, ''),
 };
 
-env.siteUrl = env.clientUrls[0];
+// The shop is the first address that is not the admin panel. The admin panel is on admin.<shop domain>, or /admin locally.
+env.siteUrl = env.clientUrls.find((u) => !/^https?:\/\/admin\./.test(u)) || env.clientUrls[0];
+env.adminUrl = (process.env.ADMIN_URL || '').replace(/\/$/, '') || env.clientUrls.find((u) => /^https?:\/\/admin\./.test(u)) || `${env.siteUrl}/admin`;
 env.cloudinaryReady = Object.values(env.cloudinary).every(Boolean);
 env.razorpayReady = Boolean(env.razorpay.keyId && env.razorpay.keySecret);
 

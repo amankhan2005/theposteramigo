@@ -20,7 +20,8 @@
     "import-polaroids": "node seed/import-polaroids.js",
     "import-new": "node seed/import-new.js",
     "migrate-to-atlas": "node seed/migrate-to-atlas.js",
-    "analyse": "node seed/analyse.js"
+    "analyse": "node seed/analyse.js",
+    "test:db": "node --test tests/orders.db.test.js"
   },
   "overrides": {
     "multer-storage-cloudinary": {
@@ -29,6 +30,7 @@
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
+    "bwip-js": "^4.11.4",
     "cloudinary": "^2.12.0",
     "compression": "^1.8.2",
     "cookie-parser": "^1.4.7",
@@ -39,12 +41,13 @@
     "google-auth-library": "^10.9.1",
     "helmet": "^9.0.0",
     "jsonwebtoken": "^9.0.3",
+    "mjml": "^5.4.1",
     "mongoose": "^9.13.6",
     "multer": "^2.5.0",
     "multer-storage-cloudinary": "^4.0.0",
-    "nodemailer": "^10.6.7",
     "pdfkit": "^0.21.0",
     "razorpay": "^2.9.8",
+    "resend": "^6.50.0",
     "sharp": "^0.35.6",
     "yazl": "^3.3.1",
     "zod": "^4.6.7"

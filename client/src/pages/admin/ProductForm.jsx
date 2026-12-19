@@ -9,6 +9,7 @@ import { sheetOf, SIZE_KEYS, SIZES, SPLIT_SIZES } from '../../config/mockup';
 import { rupees } from '../../utils/format';
 import { CategoryOptions, useShelves } from './shelves';
 import { attempt, Check, ImageUploader, Title } from './ui';
+import { ADMIN } from '../../utils/adminHost';
 
 const BLANK = { title: '', description: '', category: '', categories: [], featured: false, type: 'a4', price: '', compareAt: {}, images: [], tags: '', counterpart: '', isBestSeller: false, isActive: true, stockStatus: 'in_stock' };
 
@@ -50,13 +51,13 @@ export default function ProductForm() {
     setBusy(true);
     const ok = await attempt(() => (isNew ? api.post('/admin/products', body) : api.put(`/admin/products/${id}`, body)), 'Product saved');
     setBusy(false);
-    if (ok) navigate('/admin/products');
+    if (ok) navigate(`${ADMIN}/products`);
   };
   const options = all.filter((p) => p.type !== form.type && p._id !== id);
 
   return (
     <>
-      <BackLink to="/admin/products">Products</BackLink>
+      <BackLink to={`${ADMIN}/products`}>Products</BackLink>
       <div className="mt-2"><Title>{isNew ? 'Add product' : 'Edit product'}</Title></div>
       <form onSubmit={submit} className="max-w-3xl space-y-6">
         <section>

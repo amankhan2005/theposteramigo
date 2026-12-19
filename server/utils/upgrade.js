@@ -3,10 +3,12 @@ import Collection from '../models/Collection.js';
 import Faq from '../models/Faq.js';
 import Page from '../models/Page.js';
 import Counter from '../models/Counter.js';
+import Order, { CONFIRMED } from '../models/Order.js';
 import Product, { productCode } from '../models/Product.js';
 import Settings, { SETTINGS_VERSION } from '../models/Settings.js';
 import { pages } from '../seed/data.js';
 import { faqs } from '../seed/faqs.js';
+import { ensureInvoice } from './invoice.js';
 import { categoryOf, ensureStructure } from './structure.js';
 
 const OLD_ANNOUNCEMENTS = ['Buy 5 Get 3 Free | Free shipping from ₹249'];
@@ -29,7 +31,8 @@ const PAGE_CHANGES = {
 
 /**
  * Brings an older database up to date, one version at a time, when the API starts.
- * Only values that are still the original defaults change. Orders are never touched.
+ * Only values that are still the original defaults change. Orders are only changed by version 7, which moves them
+ * to the new statuses and records the money already received as payments.
  */
 export async function upgradeStore() {
   const version = async () => {
@@ -41,7 +44,34 @@ export async function upgradeStore() {
   if ((await version()) < 4) await addCollections();
   if ((await version()) < 5) await addPolaroids();
   if ((await version()) < 6) await instagramOrders();
+  if ((await version()) < 7) await orderManagement();
   await giveProductCodes(); // also after an import that ran with older code
+}
+
+/**
+ * Version 7: orders are managed in the admin panel. New statuses ("placed" is now "New"), payments recorded on
+ * each order, where each order came from, a timeline, and an invoice number for every real order, oldest first.
+ */
+async function orderManagement() {
+  const orders = Order.collection;
+  await orders.updateMany({ orderStatus: 'placed' }, { $set: { orderStatus: 'new' } });
+  await orders.updateMany({ paymentStatus: { $in: ['pending', 'failed'] } }, { $set: { paymentStatus: 'unpaid' } });
+  await orders.updateMany({ source: { $exists: false } }, { $set: { source: 'Website' } });
+  // Money already received becomes a payment, dated when it was received as nearly as we know
+  for await (const o of orders.find({ paymentStatus: { $in: ['paid', 'refunded'] }, 'payments.0': { $exists: false } })) {
+    const cod = o.paymentMethod === 'cod';
+    const paidOn = cod ? o.closedAt || o.updatedAt : o.createdAt;
+    const payments = [{ _id: new Order.base.Types.ObjectId(), kind: 'payment', amount: o.total, date: paidOn, method: cod ? 'cod' : 'razorpay', reference: o.razorpayPaymentId || '', note: 'Recorded before payments were kept on orders', createdAt: paidOn, updatedAt: paidOn }];
+    if (o.paymentStatus === 'refunded') payments.push({ _id: new Order.base.Types.ObjectId(), kind: 'refund', amount: o.total, date: o.updatedAt, method: cod ? 'cash' : 'razorpay', reference: '', note: 'Recorded before payments were kept on orders', createdAt: o.updatedAt, updatedAt: o.updatedAt });
+    await orders.updateOne({ _id: o._id }, { $set: { payments, amountPaid: o.paymentStatus === 'paid' ? o.total : 0 } });
+  }
+  await orders.updateMany({ amountPaid: { $exists: false } }, { $set: { amountPaid: 0 } });
+  await orders.updateMany({ 'timeline.0': { $exists: false } }, [{ $set: { timeline: [{ at: '$createdAt', type: 'created', text: 'Order placed on the website' }] } }], { updatePipeline: true });
+  const settings = await Settings.get();
+  const real = await Order.find({ $and: [CONFIRMED, { 'invoice.number': { $exists: false }, orderStatus: { $ne: 'cancelled' } }] }).sort({ createdAt: 1, _id: 1 });
+  for (const order of real) await ensureInvoice(order, settings);
+  await Settings.collection.updateOne({ key: 'store' }, { $set: { version: 7 } });
+  console.log(`Shop updated: order management (${real.length} invoices numbered)`);
 }
 
 /** Every poster gets a short code (TPA-0001…), oldest first, so customers can name it in a DM. */
