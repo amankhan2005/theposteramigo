@@ -49,7 +49,18 @@ export async function upgradeStore() {
   if ((await version()) < 6) await instagramOrders();
   if ((await version()) < 7) await orderManagement();
   if ((await version()) < 8) await pocketAndWalls();
+  if ((await version()) < 9) await splitSection();
   await giveProductCodes(); // also after an import that ran with older code
+}
+
+/** Version 9: the Split posters section shows on the home page, right after New posters. */
+async function splitSection() {
+  const saved = await Settings.collection.findOne({ key: 'store' });
+  const rest = (saved.homeSections || []).filter((s) => s.key !== 'splits');
+  const at = rest.findIndex((s) => s.key === 'newPosters') + 1;
+  const homeSections = at > 0 ? [...rest.slice(0, at), { key: 'splits', visible: true }, ...rest.slice(at)] : [...rest, { key: 'splits', visible: true }];
+  await Settings.collection.updateOne({ _id: saved._id }, { $set: { version: 9, homeSections } });
+  console.log('Shop updated: Split posters on the home page');
 }
 
 const HOME_ORDER_V8 = ['hero', 'aestheticStrip', 'newPosters', 'pocketPosters', 'buildWall', 'reels', 'collections', 'featured', 'customPhoto', 'faq', 'collab'];

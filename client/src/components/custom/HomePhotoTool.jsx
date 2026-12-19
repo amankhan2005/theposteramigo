@@ -1,13 +1,10 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, ImagePlus } from 'lucide-react';
-import sofaAvif640 from '../../assets/sections/custom-print-bg-640.avif';
-import sofaAvif1280 from '../../assets/sections/custom-print-bg-1280.avif';
-import sofaWebp from '../../assets/sections/custom-print-bg-1280.webp';
 import { useStore } from '../../context/StoreContext';
 import { rupees } from '../../utils/format';
 import { Reveal } from '../Motion';
 import { SizePills } from '../SizeCards';
-import PhotoDrop, { usePhotoInput } from './PhotoDrop';
+import { FrameDrop, usePhotoInput } from './PhotoDrop';
 import { AddButton, QualityMeter, RightsCheck, UploadProblem } from './PosterOptions';
 import PosterStage from './PosterStage';
 import { usePhotoPoster } from './usePhotoPoster';
@@ -21,16 +18,7 @@ export default function HomePhotoTool() {
     <div data-poster className="grid items-center gap-x-12 gap-y-8 md:grid-cols-2 lg:gap-x-20">
       <Reveal order={1} className="md:order-2" {...area}>
         {field}
-        {photo ? <PosterStage dark tabs={['print', 'size']} className={`aspect-square ${over ? 'ring-4 ring-brand' : ''}`} /> : (
-          <PhotoDrop browse={browse} over={over} className="aspect-square !justify-start !bg-white sm:aspect-[5/4] md:aspect-square">
-            {/* The red sofa stands under the empty wall where the photo will go */}
-            <picture>
-              <source type="image/avif" srcSet={`${sofaAvif640} 640w, ${sofaAvif1280} 1280w`} sizes="(min-width: 768px) 60vw, 130vw" />
-              <img src={sofaWebp} alt="" width="1280" height="720" loading="lazy" decoding="async" className="absolute inset-x-0 -bottom-[3%] h-[62%] w-full object-cover object-bottom" />
-            </picture>
-            <span className="order-last h-[42%]" aria-hidden="true" />
-          </PhotoDrop>
-        )}
+        {photo ? <PosterStage dark tabs={['room', 'print', 'size']} className={`aspect-square ${over ? 'ring-4 ring-brand' : ''}`} /> : <FrameDrop browse={browse} over={over} className="aspect-square" />}
       </Reveal>
 
       <Reveal className="md:order-1">

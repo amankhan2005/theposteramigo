@@ -1,3 +1,4 @@
+import FramedPoster from '../room/FramedPoster';
 import { ArrowRight, LoaderCircle, Upload } from 'lucide-react';
 import camera from '../../assets/sections/example-camera.webp';
 import headphones from '../../assets/sections/example-headphones.webp';
@@ -46,5 +47,25 @@ export default function PhotoDrop({ browse, over, examples = false, className = 
         </ul>
       )}
     </div>
+  );
+}
+
+/**
+ * Before a photo is chosen: the living room with its empty frame ("Upload your images here"). Tap anywhere, or drop
+ * a photo on it, and the photo appears in the frame.
+ */
+export function FrameDrop({ browse, over, className = '' }) {
+  const { opening, problem } = usePhotoPoster();
+  return (
+    <button type="button" onClick={browse} className={`group relative block w-full overflow-hidden rounded-xl text-ink ${over ? 'ring-4 ring-brand' : ''} ${className}`} aria-label="Choose a photo">
+      <FramedPoster look="wide" aspect={1} eager className="absolute inset-0 h-full w-full" />
+      <span className="absolute inset-x-0 bottom-4 flex flex-col items-center gap-2 px-4">
+        <span className="btn-dark btn-pop pointer-events-none">
+          {opening ? <LoaderCircle size={20} className="animate-spin" aria-hidden="true" /> : <Upload size={20} aria-hidden="true" />}
+          {over ? 'Let go to see your poster' : 'Choose a photo'}
+        </span>
+        {problem?.where === 'photo' && <span key={problem.id} role="alert" className="animate-shake rounded-full bg-white px-3 py-1 text-sm font-medium text-error">{problem.text}</span>}
+      </span>
+    </button>
   );
 }

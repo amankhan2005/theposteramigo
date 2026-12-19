@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import { Columns3, ImagePlus, RefreshCcw, ShieldCheck, Truck, Upload } from 'lucide-react';
 import BottomBar from '../components/BottomBar';
 import { InstagramIcon } from '../components/BrandIcons';
-import PhotoDrop, { usePhotoInput } from '../components/custom/PhotoDrop';
+import { FrameDrop, usePhotoInput } from '../components/custom/PhotoDrop';
 import { AddButton, QualityMeter, RightsCheck, UploadProblem } from '../components/custom/PosterOptions';
 import PosterStage from '../components/custom/PosterStage';
 import { usePhotoPoster } from '../components/custom/usePhotoPoster';
@@ -49,8 +49,8 @@ export default function CustomPrint() {
         <Reveal kind="scaleIn" className="lg:sticky lg:top-24 lg:self-start" {...area}>
           {field}
           {photo
-            ? <PosterStage className={`aspect-square transition-shadow lg:aspect-[1.08] ${over ? 'ring-4 ring-brand' : ''}`} />
-            : <PhotoDrop examples browse={browse} over={over} className="min-h-[26rem] lg:aspect-[1.08]" />}
+            ? <PosterStage className={`aspect-square transition-shadow ${over ? 'ring-4 ring-brand' : ''}`} />
+            : <FrameDrop browse={browse} over={over} className="aspect-square" />}
         </Reveal>
 
         <Reveal kind="stagger" className="space-y-4">

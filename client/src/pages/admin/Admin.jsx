@@ -47,7 +47,7 @@ export default function Admin() {
   const { settings } = useStore(); // Polaroid samples is listed only while polaroids are switched on
   const { pathname } = useLocation();
   const isAdmin = user?.role === 'admin';
-  const badges = useFetch(isAdmin ? '/admin/badges' : null); // how many are waiting
+  const badges = useFetch(isAdmin && user.adminSession ? '/admin/badges' : null); // how many are waiting
   // On a phone the menu is one row that scrolls: keep the open page in it in view
   const nav = useRef(null);
   useEffect(() => {
@@ -55,7 +55,8 @@ export default function Admin() {
     if (open) nav.current.scrollTo({ left: open.offsetLeft - 16 });
   }, [pathname, isAdmin]);
   if (loading) return <Spinner />;
-  if (!user) return <Navigate to={`/login?next=${encodeURIComponent(pathname)}`} replace />;
+  // An admin signed in with Google (or idle for 12 hours) logs in again with email and password
+  if (!user || (isAdmin && !user.adminSession)) return <Navigate to={`${adminPath('login')}?next=${encodeURIComponent(pathname)}`} replace />;
   // The server checks the role on every admin request too. This only keeps the screen tidy.
   if (!isAdmin) {
     return (

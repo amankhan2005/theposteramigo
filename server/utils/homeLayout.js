@@ -3,6 +3,7 @@ export const HOME_SECTIONS = [
   ['hero', 'Banner'],
   ['aestheticStrip', 'Moving strip of Aesthetic posters', true, 'Posters of the collection marked "Spotlight"'],
   ['newPosters', 'New posters'],
+  ['splits', 'Split posters (3-panel sets)', true, 'Appears once you sell a split poster'],
   ['pocketPosters', 'Pocket posters', true, 'Only while Pocket is switched on in Settings'],
   ['buildWall', 'Build your wall', true, 'The whole wall builder'],
   ['reels', 'Fan walls (customer reels)', true, 'Appears once 3 reels are switched on'],
@@ -18,7 +19,6 @@ export const HOME_SECTIONS = [
   ['reviews', 'Reviews', false, 'Appears once you have approved a review'],
   ['marquee', 'Moving strip of collection names', false],
   ['vibes', 'Shop by vibe', false],
-  ['splits', '3-panel split posters', false, 'Appears once you sell a split poster'],
   ['howItWorks', 'How it works', false],
 ].map(([key, name, visible = true, note = '']) => ({ key, name, visible, note }));
 export const SECTION_KEYS = HOME_SECTIONS.map((s) => s.key);

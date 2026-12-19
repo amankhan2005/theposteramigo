@@ -1,30 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { ImagePlus } from 'lucide-react';
-import { isSplit, POCKET } from '../../config/mockup';
-import { useMockups } from '../../hooks/useWalls';
+import { POCKET } from '../../config/mockup';
 import { stillMotion } from '../../utils/motion';
 import { imageUrl } from '../../utils/image';
 import FadeImage from '../FadeImage';
 import Poster from '../Poster';
-import MockupScene, { SpotPicture } from '../room/MockupScene';
+import FramedPoster from '../room/FramedPoster';
 import TrueSizePoster from '../room/TrueSizePoster';
 import SizeComparison from './SizeComparison';
 
-/** The poster in the frame of a room photo from Admin > Mockups (the first one marked "single"). */
-function InARoom({ mockup, src, size, big, title }) {
-  const slot = mockup.slots[0];
-  return (
-    <div className="flex h-full w-full items-center justify-center overflow-hidden bg-surface">
-      <MockupScene mockup={mockup} eager={big} sizes={big ? '(min-width: 1024px) 720px, 100vw' : '80px'} alt={big ? `${title}, framed in a living room` : ''} className={mockup.image.width >= mockup.image.height ? 'w-full' : 'h-full'}>
-        {(s, style) => s === slot && <div key={s.n} className="in-frame absolute overflow-hidden" style={style}><SpotPicture fill={{ src }} size={isSplit(size) ? size : 'a4'} sizes={big ? '360px' : '40px'} /></div>}
-      </MockupScene>
-    </div>
-  );
-}
-
 /**
- * True size on a wall above a desk (with the tape measure), in a room, flat, up close, as a pocket poster, and next
- * to the other sizes, then any extra photos. Swipe on phones, small pictures on computers. onTry opens the photo picker.
+ * The poster big in a frame in a living room (first, for single posters), then at its real size above a desk (with
+ * the tape measure), flat, up close, as a pocket poster, next to the other sizes, then any extra photos. A split set
+ * starts at its real size, three panels side by side. Swipe on phones, small pictures on computers.
+ * Choosing a size shows the real size, where the camera zooms to it. onTry opens the photo picker.
  */
 export default function Gallery({ product, size, onTry }) {
   const { title, images, options } = product;
@@ -33,23 +22,23 @@ export default function Gallery({ product, size, onTry }) {
   const sizes = options.map((o) => o.size);
   const track = useRef(null);
   const [at, setAt] = useState(0);
+  const trueSizeAt = split ? 0 : 1;
 
   const show = (i, smooth = true) => track.current.scrollTo({ left: i * track.current.clientWidth, behavior: smooth && !stillMotion() ? 'smooth' : 'instant' });
-  // Choosing a size goes back to the wall, where the poster grows or shrinks
   const chosen = useRef(size);
   useEffect(() => {
-    if (chosen.current !== size) show(0);
+    if (chosen.current !== size) show(trueSizeAt);
     chosen.current = size;
-  }, [size]);
+  }, [size]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const room = useMockups('single')?.[0];
   const real = size === 'set' ? product.setSize || 'a4' : size; // a set shows one of its posters
-  const fit = sizes.filter((x) => x !== 'set' && x !== POCKET);
   const slides = [
+    ...(split ? [] : [['In a frame', (big) => (
+      <FramedPoster src={main} look={big ? 'gallery' : 'card'} eager={big} alt={big ? `${title}, framed on a living room wall` : ''} sizes={big ? '(min-width: 1024px) 420px, 70vw' : '60px'} className="h-full w-full" />
+    )]]),
     ['True size', (big) => (
-      <TrueSizePoster src={main} size={real} fit={fit.length ? fit : [real]} tape={big} eager={big} alt={big ? `${title}, at its real size on a wall above a desk` : ''} sizes={big ? '(min-width: 1024px) 400px, 50vw' : '40px'} className="h-full w-full" />
+      <TrueSizePoster src={main} size={real} tape={big} eager={big && split} small={!big} alt={big ? `${title}, at its real size on a wall above a desk` : ''} sizes={big ? '(min-width: 1024px) 480px, 70vw' : '40px'} className="h-full w-full" />
     )],
-    ...(room ? [['In a room', (big) => <InARoom mockup={room} src={main} size={real} big={big} title={title} />]] : []),
     ['Poster', (big) => (
       <div className="flex h-full w-full items-center justify-center bg-surface"><Poster src={main} size={real} alt={big ? `${title}, flat` : ''} sizes={big ? '(min-width: 1024px) 480px, 70vw' : '80px'} gap="2%" className={split ? '!w-[90%]' : '!w-[64%]'} /></div>
     )],
@@ -57,7 +46,7 @@ export default function Gallery({ product, size, onTry }) {
       <div className="relative h-full w-full overflow-hidden bg-surface"><FadeImage src={main} alt={big ? `${title}, close-up` : ''} sizes={big ? '(min-width: 1024px) 1000px, 150vw' : '160px'} className="origin-[50%_38%] scale-[1.8]" /></div>
     )],
     ...(sizes.includes(POCKET) ? [['Pocket', (big) => (
-      <TrueSizePoster src={main} size={POCKET} fit={[POCKET, 'a4']} tape={big} alt={big ? `${title}, as a pocket poster, at its real size` : ''} sizes={big ? '200px' : '24px'} className="h-full w-full" />
+      <TrueSizePoster src={main} size={POCKET} tape={big} small={!big} alt={big ? `${title}, as a pocket poster, at its real size` : ''} sizes={big ? '300px' : '24px'} className="h-full w-full" />
     )]] : []),
     ...(sizes.filter((x) => x !== 'set').length > 1 ? [['Sizes', (big) => <SizeComparison src={main} sizes={sizes} value={size} label={big} />]] : []),
     ...images.slice(1).map((image, i) => [`Photo ${i + 2}`, (big) => (

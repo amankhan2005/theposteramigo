@@ -32,3 +32,7 @@ export const reviewLimiter = limiter(60, 20, 'Too many reviews. Please try again
 export const authLimiter = limiter(15, 20, 'Too many failed attempts. Please try again in 15 minutes.', {
   skipSuccessfulRequests: true,
 });
+// The admin login: 5 failed tries in 15 minutes from one network, then a wait.
+export const adminLoginLimiter = limiter(15, 5, 'Too many attempts. Please try again in 15 minutes.', {
+  skipSuccessfulRequests: true,
+});

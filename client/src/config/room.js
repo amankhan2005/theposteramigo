@@ -1,21 +1,38 @@
+import avif768 from '../assets/mockups/wall-desk-768.avif';
+import avif1536 from '../assets/mockups/wall-desk-1536.avif';
+import webp768 from '../assets/mockups/wall-desk-768.webp';
+import webp1536 from '../assets/mockups/wall-desk-1536.webp';
 import { isSplit, panelOf, SIZES } from './mockup';
 
 /**
- * The true-size wall: a desk with a 34-inch curved ultrawide monitor (about 31 in wide). Everything that hangs
- * on it is placed in inches from the middle of the space above the monitor, so a poster, a set or a whole wall
- * always shows at its real size next to the monitor.
+ * The true-size wall: the photo src/assets/mockups/wall-desk.png, a desk with a monitor about 31 in wide.
+ * Everything that hangs on it is placed in inches from the middle of the top edge of the monitor, so a poster,
+ * a set or a whole wall always shows at its real size next to the monitor.
  *
- * The room is drawn (components/room/RoomArt.jsx). To use a photo instead, put it in src/assets/mockups,
- * set photo to its import, and fill in where the monitor is in it, in pixels:
- *   photo: { src, width, height, monitor: { left, right, top } }
- * The monitor's width in pixels divided by MONITOR_WIDTH_IN gives the pixels per inch of the photo.
+ * To use another photo: put it in src/assets/mockups, run "npm run images", and measure in it, in pixels:
+ * the monitor's left and right edges and its top edge. Inches per pixel = monitor width in inches / its width in pixels.
  */
+const MONITOR_PX = { left: 579, right: 956, top: 487 };
+export const MONITOR_WIDTH_IN = 31;
+const PPI = (MONITOR_PX.right - MONITOR_PX.left) / MONITOR_WIDTH_IN; // pixels of the photo per inch
+const ORIGIN = { x: (MONITOR_PX.left + MONITOR_PX.right) / 2, y: MONITOR_PX.top };
+const inchesAt = (px, origin) => (px - origin) / PPI;
+
 export const ROOM = {
-  photo: null,
-  monitor: { w: 31, h: 13.4, standH: 6.6 }, // inches. Desk top = monitor top + h + standH
-  aboveMonitorIn: 6, // the lowest poster hangs this far above the top of the monitor
+  photo: {
+    width: 1536,
+    height: 1024,
+    small: { avif: avif768, webp: webp768, width: 768 },
+    large: { avif: avif1536, webp: webp1536, width: 1536 },
+    // The photo's edges in inches from the top middle of the monitor
+    box: { left: inchesAt(0, ORIGIN.x), top: inchesAt(0, ORIGIN.y), w: 1536 / PPI, h: 1024 / PPI },
+    wall: '#E0D0C7', // the wall colour at the top edge, for space above the photo when a big wall needs it
+  },
+  monitor: { w: MONITOR_WIDTH_IN },
+  deskTop: inchesAt(730, ORIGIN.y), // the top of the desk, in inches below the top of the monitor
+  floor: inchesAt(985, ORIGIN.y),
+  aboveMonitorIn: 6, // a wall of posters hangs this far above the top of the monitor
 };
-export const MONITOR_WIDTH_IN = ROOM.monitor.w;
 export const SPLIT_GAP_IN = 0.5;
 export const BORDER_IN = 0.2;
 

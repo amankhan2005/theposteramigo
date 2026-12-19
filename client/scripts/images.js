@@ -3,7 +3,8 @@
 //   src/assets/hero/hero-bg-mobile.jpg              banner on phones (optional)
 //   src/assets/sections/build-your-wall-bg.jpg      "Build your wall"
 //   src/assets/sections/custom-print-bg.jpg         "Your photo, as a poster"
-//   src/assets/mockups/wall-bg.jpg                  wall behind every poster preview
+//   src/assets/mockups/wall-desk.png                the true-size wall (desk and monitor), see src/config/room.js
+//   src/assets/mockups/room-frame.jpg               the living room with one frame, see src/config/frame.js
 import { access, readdir, rm } from 'node:fs/promises';
 import { basename, dirname } from 'node:path';
 import sharp from 'sharp';
@@ -44,4 +45,5 @@ const EXAMPLES = { camera: [205, 285, 390, 260], ivy: [60, 25, 220, 330], headph
 for (const [name, [left, top, width, height]] of Object.entries(EXAMPLES)) {
   await sharp(at('sections/build-your-wall-bg.jpg')).extract({ left, top, width, height }).resize({ height: 330 }).webp({ quality: 82 }).toFile(at(`sections/example-${name}.webp`));
 }
-await make('mockups/wall-bg.jpg', 'mockups/wall-bg', [640, 1024]);
+await make('mockups/wall-desk.png', 'mockups/wall-desk', [768, 1536]);
+await make('mockups/room-frame.jpg', 'mockups/room-frame', [576, 1152]);

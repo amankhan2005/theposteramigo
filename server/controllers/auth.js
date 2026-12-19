@@ -1,5 +1,5 @@
 import User from '../models/User.js';
-import { clearAuthCookie, setAuthCookie } from '../middleware/auth.js';
+import { clearAuthCookie, isAdminSession, setAuthCookie } from '../middleware/auth.js';
 import { ApiError } from '../utils/ApiError.js';
 import { verifyGoogleCredential } from '../utils/google.js';
 
@@ -10,7 +10,7 @@ export async function register(req, res) {
   const existing = await User.findOne({ email }).select('+password');
   if (existing) throw new ApiError(409, existing.password ? 'An account with this email already exists. Try logging in.' : USES_GOOGLE);
   const user = await User.create({ name, email, phone, password });
-  setAuthCookie(res, user);
+  setAuthCookie(res, user, 'password');
   res.status(201).json({ user: user.toPublic() });
 }
 
@@ -19,7 +19,21 @@ export async function login(req, res) {
   const user = await User.findOne({ email }).select('+password');
   if (user && !user.password) throw new ApiError(401, USES_GOOGLE);
   if (!user || !(await user.checkPassword(password))) throw new ApiError(401, 'Wrong email or password');
-  setAuthCookie(res, user);
+  setAuthCookie(res, user, 'password');
+  res.json({ user: user.toPublic() });
+}
+
+const WRONG = 'Email or password is wrong';
+/**
+ * The admin panel's login: email and password only. The answer is the same whatever went wrong (no such account,
+ * a Google-only account, a wrong password, not an admin), so it does not tell anyone which emails exist.
+ */
+export async function adminLogin(req, res) {
+  const { email, password } = req.valid.body;
+  const user = await User.findOne({ email }).select('+password');
+  const ok = user?.password && user.role === 'admin' && (await user.checkPassword(password));
+  if (!ok) throw new ApiError(401, WRONG);
+  setAuthCookie(res, user, 'password');
   res.json({ user: user.toPublic() });
 }
 
@@ -33,7 +47,7 @@ export async function login(req, res) {
 export async function google(req, res) {
   const identity = await verifyGoogleCredential(req.valid.body.credential);
   const user = await findOrLinkGoogleUser(identity);
-  setAuthCookie(res, user);
+  setAuthCookie(res, user, 'google'); // never opens the admin panel, even for an admin's email
   res.json({ user: user.toPublic() });
 }
 
@@ -65,7 +79,8 @@ export function logout(_req, res) {
 }
 
 // Returns null for guests (not a 401), because every page load asks.
-export const me = (req, res) => res.json({ user: req.user?.toPublic() ?? null });
+// adminSession: this session may use the admin panel (an admin, logged in with a password, active in the last 12 hours).
+export const me = (req, res) => res.json({ user: req.user ? { ...req.user.toPublic(), adminSession: isAdminSession(req) } : null });
 
 export async function updateMe(req, res) {
   req.user.set(req.valid.body);

@@ -16,7 +16,7 @@ import ProductGrid from '../components/ProductGrid';
 import QtyStepper from '../components/QtyStepper';
 import { ReviewCard, ReviewForm } from '../components/Reviews';
 import Seo from '../components/Seo';
-import SizeRow from '../components/SizeRow';
+import SizePicker from '../components/product/SizePicker';
 import { ErrorState } from '../components/States';
 import { inches, sheetOf } from '../config/mockup';
 import { productToCartItem, useCart } from '../context/CartContext';
@@ -48,7 +48,11 @@ function ProductView({ product, related }) {
   const navigate = useNavigate();
   const { options, rating, title } = product;
   const split = product.type === 'split';
-  const [size, setSize] = useState(() => firstOption(options)?.size);
+  // A4 unless the link asks for a size (the pocket row opens Pocket)
+  const [size, setSize] = useState(() => {
+    const wanted = new URLSearchParams(window.location.search).get('size');
+    return (options.find((o) => o.size === wanted) || firstOption(options))?.size;
+  });
   const [qty, setQty] = useState(1);
   const [guide, setGuide] = useState(false);
   const [buttons, buttonsSeen] = useOnScreen();
@@ -135,10 +139,10 @@ function ProductView({ product, related }) {
           {options.length > 0 && !set && (
             <div className="mt-6">
               <div className="mb-2.5 flex items-center justify-between">
-                <span className="font-medium">{split ? 'Size of each panel' : 'Size'}</span>
+                <span className="font-medium">{split ? 'Size of the set' : 'Size'}</span>
                 <button type="button" onClick={() => setGuide(true)} className="inline-flex min-h-[2rem] items-center gap-1.5 text-sm font-medium underline decoration-ink/30 underline-offset-4 hover:decoration-brand"><Ruler size={16} aria-hidden="true" /> Size guide</button>
               </div>
-              <SizeRow options={options} value={size} onChange={setSize} badges={pocketIsNew(settings) ? { pocket: 'New' } : {}} />
+              <SizePicker options={options} value={size} onChange={setSize} badges={pocketIsNew(settings) ? { pocket: 'New' } : {}} />
               {size === 'pocket' && <p className="mt-2 text-sm text-ink-soft">Pocket is A6, 10.5 × 14.8 cm: for desks, mirrors and notebooks.</p>}
             </div>
           )}

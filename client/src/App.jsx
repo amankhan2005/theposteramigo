@@ -60,6 +60,7 @@ export default function App() {
   }
   return (
     <Routes>
+      <Route path="/admin/login" element={adminOnOwnHost ? <ToAdminHost /> : <Suspense fallback={<Spinner />}><AdminLogin /></Suspense>} />
       <Route path="/admin/*" element={adminOnOwnHost ? <ToAdminHost /> : <Suspense fallback={<Spinner />}><Admin /></Suspense>} />
       <Route element={<Suspense fallback={<Spinner />}><CheckoutLayout /></Suspense>}>
         <Route path="checkout" element={<Switch on="websiteOrdersEnabled" otherwise="/cart"><Checkout /></Switch>} />

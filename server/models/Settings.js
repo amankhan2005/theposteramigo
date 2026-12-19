@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import { LINE_SIZES } from '../utils/sizes.js';
 
 /** Raised when stored settings need a one-off change. See utils/upgrade.js. */
-export const SETTINGS_VERSION = 8;
+export const SETTINGS_VERSION = 9;
 
 const days = (value) => ({ type: Number, default: value, min: 0 });
 const email = (subject, body) => ({ on: { type: Boolean, default: false }, subject: { type: String, default: subject }, body: { type: String, default: body } });

@@ -13,7 +13,7 @@ import * as reviews from '../controllers/reviews.js';
 import { listReels, listWalls } from '../controllers/walls.js';
 import { polaroidFolder, saveUpload } from '../controllers/uploads.js';
 import { requireUser } from '../middleware/auth.js';
-import { authLimiter, creatorLimiter, orderLimiter, packLimiter, reviewLimiter, trackLimiter, uploadLimiter } from '../middleware/security.js';
+import { adminLoginLimiter, authLimiter, creatorLimiter, orderLimiter, packLimiter, reviewLimiter, trackLimiter, uploadLimiter } from '../middleware/security.js';
 import { uploadImage } from '../middleware/upload.js';
 import { validate } from '../middleware/validate.js';
 import { schemas as s } from '../utils/schemas.js';
@@ -31,6 +31,7 @@ router.get('/health', (_req, res) => res.json({ ok: true }));
 
 router.post('/auth/register', authLimiter, validate({ body: s.register }), auth.register);
 router.post('/auth/login', authLimiter, validate({ body: s.login }), auth.login);
+router.post('/auth/admin/login', adminLoginLimiter, validate({ body: s.login }), auth.adminLogin);
 router.post('/auth/google', authLimiter, validate({ body: s.google }), auth.google);
 router.post('/auth/logout', auth.logout);
 router.get('/auth/me', auth.me);

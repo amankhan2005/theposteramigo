@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import api, { SESSION_ENDED } from '../api/client';
 import { forgetGoogleChoice } from '../components/GoogleButton';
+import { ADMIN_HOST, adminPath } from '../utils/adminHost';
 
 const AuthContext = createContext(null);
 export const useAuth = () => useContext(AuthContext);
@@ -30,7 +31,9 @@ export function AuthProvider({ children }) {
     known.current = null;
     setUser(null);
     toast.error('Your session ended, please log in again.', { id: 'session-ended' });
-    if (!here.current.startsWith('/login')) navigate(`/login?next=${encodeURIComponent(here.current)}`, { replace: true });
+    // In the admin panel, back to the admin login (email and password only)
+    const login = ADMIN_HOST || here.current.startsWith('/admin') ? adminPath('login') : '/login';
+    if (!here.current.startsWith(login)) navigate(`${login}?next=${encodeURIComponent(here.current)}`, { replace: true });
   }, [navigate]);
 
   useEffect(() => {
@@ -69,6 +72,7 @@ export function AuthProvider({ children }) {
       user,
       loading,
       login: (body) => signIn('/auth/login', body),
+      adminLogin: (body) => signIn('/auth/admin/login', body),
       register: (body) => signIn('/auth/register', body),
       google: (credential) => signIn('/auth/google', { credential }),
       updateProfile: async (body) => {

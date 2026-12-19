@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import wall from '../../assets/mockups/wall-bg-1024.webp';
+import wall from '../../assets/mockups/wall-desk-768.webp';
 import { cropTo } from '../../utils/crop';
 import Modal from '../Modal';
 import Polaroid from './Polaroid';
@@ -7,7 +7,7 @@ import Polaroid from './Polaroid';
 const SAG = 3; // how deep the string hangs, % of the width
 const TILTS = [-2.5, 1.5, -1, 2.5, -1.8, 1, 2, -1.4];
 
-/** Pictures on strings with clips, on the wall from the poster previews. */
+/** Pictures on strings with clips, on the wall of the true-size desk photo (its top part is bare wall). */
 function OnTheWall({ prints, card }) {
   const [across] = useState(() => (window.matchMedia('(min-width: 640px)').matches ? 8 : 4));
   const rows = Array.from({ length: Math.ceil(prints.length / across) }, (_, r) => prints.slice(r * across, (r + 1) * across));

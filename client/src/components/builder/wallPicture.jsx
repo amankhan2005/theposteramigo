@@ -1,9 +1,7 @@
-import { renderToStaticMarkup } from 'react-dom/server';
 import { isSplit } from '../../config/mockup';
 import { boundsOf, BORDER_IN, ROOM, SPLIT_GAP_IN, spotSize } from '../../config/room';
 import { imageUrl } from '../../utils/image';
 import { mockupSrc } from '../room/MockupScene';
-import RoomArt from '../room/RoomArt';
 import { roomView } from '../room/RoomWall';
 import { fillPicture } from './WallPreview';
 
@@ -88,9 +86,12 @@ export async function saveWallPicture(wall, fills) {
     canvas.width = WIDTH;
     canvas.height = Math.round(WIDTH / 1.25);
     const k = canvas.width / view.w; // pixels per inch
-    const svg = renderToStaticMarkup(<svg xmlns="http://www.w3.org/2000/svg" width={canvas.width} height={canvas.height} viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}><RoomArt /></svg>);
-    const room = await loadImage(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`);
-    ctx.drawImage(room, 0, 0);
+    // The desk photo, placed by its edges in inches; any wall above it is the wall colour
+    const P = ROOM.photo.box;
+    ctx.fillStyle = ROOM.photo.wall;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const room = await loadImage(ROOM.photo.large.webp);
+    ctx.drawImage(room, (P.left - view.x) * k, (P.top - view.y) * k, P.w * k, P.h * k);
     const dx = -(b.left + b.right) / 2;
     const dy = -ROOM.aboveMonitorIn - b.bottom;
     for (const slot of wall.slots) {

@@ -10,6 +10,7 @@ import { SectionHead } from '../components/Heading';
 import HomeFaq from '../components/HomeFaq';
 import { Reveal } from '../components/Motion';
 import PosterRow from '../components/PosterRow';
+import ProductCard from '../components/ProductCard';
 import HomePolaroids from '../components/polaroids/HomePolaroids';
 import ProductGrid from '../components/ProductGrid';
 import Reels from '../components/Reels';
@@ -185,14 +186,21 @@ function BestSellers() {
   );
 }
 
+/** Split posters: wide cards with the three panels side by side, one a row on phones, three on computers. */
 function SplitPosters() {
   const { settings } = useStore();
-  const { data, loading, error, reload } = useFetch('/products?sort=featured&limit=4&type=split');
+  const { data, loading, error, reload } = useFetch('/products?sort=featured&limit=6&type=split');
   if (data && !data.products.length) return null;
   return (
-    <section className="wrap section">
-      <SectionHead eyebrow="One design, three panels" title="3-panel split posters" text={`One wide design across three panels. From ${rupees(settings.prices.split)} a set.`} to="/split-posters" />
-      {error ? <ErrorState error={error} onRetry={reload} /> : <ProductGrid products={data?.products} loading={loading} count={4} />}
+    <section className="wrap section" aria-labelledby="split-posters-title">
+      <SectionHead eyebrow="3-panel sets" title={<span id="split-posters-title">Split posters</span>} text={`One wide design across three panels. From ${rupees(settings.prices.split)} a set.`} to="/split-posters" />
+      {error ? <ErrorState error={error} onRetry={reload} /> : (
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
+          {(data?.products || Array.from({ length: 3 }, () => null)).map((p, i) => (
+            <li key={p?._id || i}>{p ? <ProductCard product={p} wide /> : <div className="aspect-[16/11] animate-pulse rounded-2xl bg-line" />}</li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

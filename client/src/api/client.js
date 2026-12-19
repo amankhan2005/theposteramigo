@@ -19,7 +19,7 @@ api.interceptors.response.use(
     friendly.status = err.response?.status;
     // A logged-in request was refused: the session has ended (expired, or logged out in another tab).
     // Wrong passwords on the login form are 401 too, so those are left to the form.
-    if (friendly.status === 401 && !/\/auth\/(login|register|google)$/.test(err.config?.url || '')) {
+    if (friendly.status === 401 && !/\/auth\/(login|admin\/login|register|google)$/.test(err.config?.url || '')) {
       window.dispatchEvent(new CustomEvent(SESSION_ENDED));
     }
     friendly.fields = data?.fields || {};

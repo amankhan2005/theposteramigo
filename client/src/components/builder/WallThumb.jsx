@@ -1,11 +1,12 @@
 import { Check } from 'lucide-react';
-import { boundsOf, spotSize } from '../../config/room';
+import { boundsOf, ROOM, spotSize } from '../../config/room';
+import RoomWall from '../room/RoomWall';
 import { plural, rupees } from '../../utils/format';
 import { mockupSrc, SpotPicture } from '../room/MockupScene';
 import { wallPrices } from './walls';
 
 /**
- * A small picture of a wall: the spots of a drawn layout on a plain wall colour, or the room photo of a mockup.
+ * A small picture of a wall: the spots of a drawn layout on the desk photo, or the room photo of a mockup.
  * pictures (optional) is { [spot number]: { src, crop } } to show it filled, for the cart.
  */
 export function WallThumb({ wall, pictures = {}, className = '' }) {
@@ -19,24 +20,22 @@ export function WallThumb({ wall, pictures = {}, className = '' }) {
       </span>
     );
   }
+  // A drawn layout: a small crop of the desk photo with the spots outlined (or filled, in the cart)
   const b = boundsOf(wall.slots);
-  const pad = Math.max(b.w, b.h * 1.3) * 0.1;
-  const view = { x: b.left - pad, y: b.top - pad, w: b.w + pad * 2, h: Math.max(b.h + pad * 2, (b.w + pad * 2) / 1.3) };
-  view.y -= (view.h - (b.h + pad * 2)) / 2;
-  const pct = (n, of) => `${(n / of) * 100}%`;
+  const dx = -(b.left + b.right) / 2;
+  const dy = -ROOM.aboveMonitorIn - b.bottom;
   return (
-    <span className={`relative block overflow-hidden bg-[#EDE3D0] ${className}`} style={{ aspectRatio: `${view.w} / ${view.h}` }}>
-      {wall.slots.map((s) => {
+    <RoomWall fit={{ w: b.w, h: b.h }} aspect={1.3} tight small className={`block ${className}`} label="">
+      {(place) => wall.slots.map((s) => {
         const { w, h, panels } = spotSize(s.size);
-        const box = { left: pct(s.x - w / 2 - view.x, view.w), top: pct(s.y - h / 2 - view.y, view.h), width: pct(w, view.w), height: pct(h, view.h) };
         return (
-          <span key={s.n} className="absolute flex gap-[4%]" style={box}>
+          <span key={s.n} className="absolute flex gap-[4%]" style={place({ left: s.x + dx - w / 2, top: s.y + dy - h / 2, w, h })}>
             {pictures[s.n] ? <span className="relative block h-full w-full bg-white shadow-[0_1px_2px_rgb(0_0_0/.25)]"><SpotPicture fill={pictures[s.n]} size={s.size} sizes="60px" /></span>
-              : Array.from({ length: panels }, (_, i) => <span key={i} className="flex-1 border border-ink/70 bg-white/80" />)}
+              : Array.from({ length: panels }, (_, i) => <span key={i} className="flex-1 border border-ink/80 bg-white/75 shadow-[0_1px_2px_rgb(0_0_0/.2)]" />)}
           </span>
         );
       })}
-    </span>
+    </RoomWall>
   );
 }
 

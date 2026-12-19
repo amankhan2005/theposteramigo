@@ -1,23 +1,4 @@
-/**
- * "On the wall" previews. Posters are drawn at their true size on the photo
- * src/assets/mockups/wall-bg.jpg.
- *
- * If you change the photo, run "npm run images", then set these to match it.
- */
-export const MOCKUP = {
-  photo: { width: 1024, height: 1536 }, // pixels of wall-bg.jpg
-  wallWidthIn: 57, // real width of everything you see in the photo, in inches. Smaller number = bigger posters
-  // How each preview looks at the wall.
-  //   inches: how much wall is in view, from left to right. Smaller number = closer
-  //   photo:  the point of the photo where the poster hangs, % from the left and the top
-  //   frame:  where that point sits in the preview, % from the left and the top. Split sets are always in the middle
-  view: {
-    gallery: { inches: 25, photo: { x: 58, y: 41 }, frame: { x: 56, y: 46 } },
-    card: { inches: 18, photo: { x: 55, y: 44 }, frame: { x: 53, y: 47 } },
-  },
-  splitGapIn: 0.5, // space between the three panels
-  borderIn: 0.2, // thin white edge around a print
-};
+const SPLIT_GAP_IN = 0.5; // space between the three panels of a split set, as in config/room.js
 
 /**
  * The only sizes we sell. Inches and centimetres, width x height, standing upright. Keep in step with server/utils/sizes.js.
@@ -55,7 +36,7 @@ export function printSize({ size = DEFAULT_SIZE, landscape = false }) {
   return {
     w, h,
     panels: split ? 3 : 1,
-    totalW: split ? w * 3 + MOCKUP.splitGapIn * 2 : w,
+    totalW: split ? w * 3 + SPLIT_GAP_IN * 2 : w,
     label: split ? `3 panels · ${name}${real} each` : `${name}${real}`,
   };
 }

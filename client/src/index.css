@@ -170,6 +170,9 @@
   /* Poster previews on the real wall. The light in the photo comes from the left. */
   .wall { container-type: inline-size; background: theme('colors.white'); }
   .wall-print { box-shadow: 0 0 0 .5px rgb(17 17 17 / .12), .15cqw .25cqw .5cqw rgb(17 17 17 / .22), .7cqw 1.3cqw 2.6cqw rgb(17 17 17 / .2), 1.2cqw 3cqw 5cqw rgb(17 17 17 / .1); }
+  /* A poster seen up close on the true-size wall: the shadow is a share of the poster's own width, since the photo is zoomed */
+  .print-box { container-type: inline-size; }
+  .print-box .wall-print { box-shadow: 0 0 0 .12cqw rgb(17 17 17 / .12), .3cqw .5cqw 1cqw rgb(17 17 17 / .22), 1.4cqw 2.6cqw 5.2cqw rgb(17 17 17 / .2), 2.4cqw 6cqw 10cqw rgb(17 17 17 / .1); }
 
   .marquee { @apply flex w-max; animation: marquee 45s linear infinite; }
   .marquee-strip:hover .marquee { animation-play-state: paused; }
