@@ -6,11 +6,12 @@
  */
 export const theme = {
   white: '#FFFFFF',
-  surface: '#F4F4F0', // other sections, cards, inputs
+  paper: '#FFFCF2', // the page: warm off-white. Cards stay white
+  surface: '#F6F1E2', // other sections, inputs, empty pictures
   ink: '#111111', // text, header text, dark sections, footer
   grey: '#6B6B6B', // quieter text on white
   mist: '#BDBDBD', // quieter text on black
-  line: '#E5E5E0', // borders
+  line: '#E8E2D0', // light borders
   yellow: '#FFD400',
   yellowHover: '#F0C400',
   yellowPressed: '#E0B600',

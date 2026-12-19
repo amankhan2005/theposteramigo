@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { adminPath } from '../../utils/adminHost';
 import api from '../../api/client';
 import { ReviewCard } from '../../components/Reviews';
 import { ErrorState, Spinner } from '../../components/States';
@@ -13,7 +15,7 @@ export default function Reviews() {
   const run = async (action, message) => (await attempt(action, message)) && reload();
   return (
     <>
-      <Title>Reviews</Title>
+      <Title action={<Link to={adminPath('reviews/reels')} className="btn-outline btn-sm">Video reels</Link>}>Reviews</Title>
       <div className="mb-5 flex gap-2" role="group" aria-label="Filter reviews">
         {[['pending', 'Waiting'], ['approved', 'Approved']].map(([v, l]) => <button key={v} className={`chip ${status === v ? 'chip-on' : ''}`} aria-pressed={status === v} onClick={() => { setStatus(v); setPage(1); }}>{l}</button>)}
       </div>

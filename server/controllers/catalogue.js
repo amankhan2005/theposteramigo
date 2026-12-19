@@ -2,6 +2,7 @@ import Category from '../models/Category.js';
 import Collection from '../models/Collection.js';
 import Page from '../models/Page.js';
 import Product from '../models/Product.js';
+import Reel from '../models/Reel.js';
 import Review from '../models/Review.js';
 import Settings from '../models/Settings.js';
 import { env } from '../config/env.js';
@@ -13,8 +14,9 @@ import { escapeRegex, startOfTodayIST } from '../utils/misc.js';
 import { offerLabel } from '../utils/pricing.js';
 import { forShop } from '../utils/priceCart.js';
 import { shownSamples } from './polaroids.js';
+import { SHOWN_REELS } from './walls.js';
 
-const CARD = 'title slug type price compareAt images category categories isBestSeller featured stockStatus dominantColors quality coverScore publishedAt createdAt';
+const CARD = 'title code slug type price setSize compareAt images category categories isBestSeller featured stockStatus dominantColors quality coverScore publishedAt createdAt';
 const NEW_DAYS = 30;
 const isNew = (p) => time(p) > Date.now() - NEW_DAYS * 24 * 3600 * 1000;
 const time = (p) => new Date(p.publishedAt || p.createdAt).getTime();
@@ -33,13 +35,15 @@ const SORTS = {
   price_desc: (list) => [...list].sort((a, b) => b.price - a.price),
 };
 /** Which shop size a customer's choice of paper means for single posters and for split sets. */
-const PAPER = { a5: ['a5'], a4: ['a4', 'split'], a3: ['a3', 'split-a3'], '13x19': ['13x19', 'split-13x19'] };
+const PAPER = { pocket: ['pocket'], a5: ['a5'], a4: ['a4', 'split'], a3: ['a3', 'split-a3'], '13x19': ['13x19', 'split-13x19'] };
 
 const inAny = (ids) => ({ $or: [{ category: { $in: ids } }, { categories: { $in: ids } }] });
 const card = (p, settings, names) => {
   const { categories, dominantColors, quality, coverScore, publishedAt, createdAt, ...rest } = forShop(p, settings);
-  return { ...rest, isNew: isNew(p), images: p.images.slice(0, 1), category: names?.get(String(p.category)) };
+  return { ...rest, isNew: isNew(p), images: p.images.slice(0, 1), category: names?.get(String(p.category)), ...(p.type === 'set' && { count: p.images.length }) };
 };
+/** A set without a price is not sold yet, so it stays out of every list. */
+const forSale = (p) => p.options.length > 0;
 const categoryNames = async () => new Map((await Category.find().select('name').lean()).map((c) => [String(c._id), c.name]));
 
 /**
@@ -79,7 +83,7 @@ export async function listProducts(req, res) {
   }
 
   const names = await categoryNames();
-  let list = (await Product.find({ $and: and }).select(CARD).lean()).map((p) => ({ ...p, ...forShop(p, settings) }));
+  let list = (await Product.find({ $and: and }).select(CARD).lean()).map((p) => ({ ...p, ...forShop(p, settings), count: p.images.length })).filter(forSale);
   if (fresh) list = list.filter(isNew);
   if (size) list = list.filter((p) => p.options.some((o) => PAPER[size].includes(o.size)));
   const total = list.length;
@@ -88,8 +92,8 @@ export async function listProducts(req, res) {
   res.json({ products: shown.map((p) => tidy(p, names)), total, page, pages: Math.ceil(total / limit) });
 }
 
-const tidy = ({ _id, title, slug, type, isBestSeller, stockStatus, price, options, images, category, ...p }, names) => ({
-  isNew: isNew(p), _id, title, slug, type, isBestSeller, stockStatus, price, options, images: images.slice(0, 1), category: names.get(String(category)),
+const tidy = ({ _id, title, code, slug, type, isBestSeller, stockStatus, price, priceFrom, options, images, category, count, ...p }, names) => ({
+  isNew: isNew(p), _id, title, code, slug, type, isBestSeller, stockStatus, price, priceFrom, options, images: images.slice(0, 1), category: names.get(String(category)), ...(type === 'set' && { count }),
 });
 
 export async function getProduct(req, res) {
@@ -209,7 +213,7 @@ export async function home(_req, res) {
     ...collections.map((c) => ({ ...c, to: `/collections/${c.slug}`, list: of(idsIn(c)) })),
     ...categories.map((c) => ({ ...c, to: `/category/${c.slug}`, list: of([c._id]) })),
   ];
-  const show = (list, count) => arrange(list).slice(0, count).map((p) => card(p, settings, names));
+  const show = (list, count) => arrange(list).map((p) => card(p, settings, names)).filter(forSale).slice(0, count);
   const spotlight = groups.find((g) => g.spotlight && g.list.length);
   const sections = homeLayout(settings.homeSections).filter((s) => s.visible && (s.key !== 'polaroids' || settings.polaroidsEnabled)).map((s) => s.key);
   res.json({
@@ -222,7 +226,10 @@ export async function home(_req, res) {
     // The moving strip under the banner: up to 32 posters of the spotlight collection
     aesthetic: spotlight ? { name: spotlight.name, to: spotlight.to, products: show(spotlight.list, 32) } : null,
     samples: settings.polaroidsEnabled ? samples.slice(0, 8) : [],
-    newest: SORTS.newest(products).slice(0, 12).map((p) => card(p, settings, names)),
+    newest: SORTS.newest(products).map((p) => card(p, settings, names)).filter(forSale).slice(0, 12),
+    // Pocket posters: every single poster, the favourites first
+    pocket: settings.pocket?.active !== false ? show(products.filter((p) => p.type === 'a4'), 12) : [],
+    reels: await Reel.countDocuments(SHOWN_REELS),
   });
 }
 
@@ -246,6 +253,8 @@ export async function publicSettings(_req, res) {
     googleClientId: env.googleClientId || null,
     polaroidsEnabled: s.polaroidsEnabled,
     websiteOrdersEnabled: s.websiteOrdersEnabled,
+    pocket: { name: s.pocket?.name || 'Pocket', active: s.pocket?.active !== false, inCombo: Boolean(s.pocket?.inCombo), launchedAt: s.pocket?.launchedAt },
+    wallCollectionDiscount: s.wallCollectionDiscount ?? 20,
   });
 }
 

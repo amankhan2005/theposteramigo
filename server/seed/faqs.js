@@ -16,6 +16,7 @@ const list = {
     ['How are the prints packed?', 'Flat or rolled in a protective cover, so they reach you without creases.'],
   ],
   sizes: [
+    ['What is a pocket poster?', 'A small print, {{pocket size}}, about the size of a postcard. Every poster and every photo comes in Pocket for {{pocket price}}. Pin it on a desk, a mirror or a notebook, or keep it in your wallet. [See pocket posters](/pocket-posters)'],
     ['What sizes do you print?', '{{sizes}}. Every single poster comes in all of them. [See size guide](/faq#size-guide)'],
     ['What do the sizes cost?', '{{size prices}}. Frames are not included.'],
     ['What paper do you use?', '{{paper}}.'],
@@ -23,7 +24,7 @@ const list = {
     ['What is a split poster?', 'One wide design printed across three separate sheets. Hang them side by side with a small gap and the picture lines up.'],
   ],
   custom: [
-    ['How do I print my own photo as a poster?', 'Upload it on the [Custom Print page](/custom-print), place it, choose a size and see it on a wall before you order. From {{price from}}.'],
+    ['How do I print my own photo as a poster?', 'Upload it on the [Custom Print page](/custom), place it, choose a size and see it on a wall before you order. From {{price from}}.'],
     ['Which photos print well?', 'JPG, PNG or WebP photos up to 10 MB. Send the original, not a screenshot or a WhatsApp copy. We tell you if a photo is too small for a size.'],
     ['Can I choose the crop?', 'Yes. Drag, zoom and turn the photo. What you see inside the frame is what we print.'],
     ['Can I split my photo into panels?', 'Yes, across three A4 panels for {{custom split price}}.'],
@@ -43,6 +44,8 @@ const list = {
     ['Can I mix designs and sizes?', 'Yes. Any designs and sizes count together, and posters of your own photos count too.'],
     ['Which posters are free?', 'The lowest-priced ones in your cart.'],
     ['Do offers work on split sets?', 'Split sets have their own offers: {{split offers}}.'],
+    ['Do offers work on pocket posters?', '{{pocket offers}}'],
+    ['How is a wall from Build your wall priced?', 'All its posters together, less {{wall discount}}. Your own photos cost the same as posters. Combo offers do not apply on top, and a wall counts towards the minimum order. [Build your wall](/build-your-wall)'],
     ['Do offers work on polaroid packs?', 'No. A pack of {{polaroid count}} costs {{polaroid price}} and does not count as a poster. It does count towards the minimum order.'],
   ],
   returns: [

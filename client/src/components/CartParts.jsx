@@ -12,6 +12,7 @@ import { InstagramIcon, WhatsAppIcon } from './BrandIcons';
 import { imageUrl } from '../utils/image';
 import { PACK } from '../utils/polaroid';
 import { sizeLabel } from '../utils/sizes';
+import WallLineImage from './builder/WallLineImage';
 import LineImage from './LineImage';
 import QtyStepper from './QtyStepper';
 
@@ -27,7 +28,7 @@ export function CartLines({ onNavigate }) {
         const title = line?.title ?? item.title;
         return (
           <li key={item.key} className="flex animate-rise gap-3.5 py-4">
-            <LineImage line={item} alt={item.isCustom ? 'Your photo' : `${title} poster`} />
+            {item.size === 'wall' ? <WallLineImage item={item} line={line} /> : <LineImage line={item} alt={item.isCustom ? 'Your photo' : `${title} poster`} />}
             <div className="min-w-0 flex-1">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
@@ -37,6 +38,8 @@ export function CartLines({ onNavigate }) {
                     <p className="font-semibold leading-snug">{title}</p>
                   )}
                   <p className="text-sm text-ink-soft">{sizeLabel(item)} · {rupees(price)}{line?.code && <span className="ml-1.5 whitespace-nowrap text-xs tracking-wide">· {line.code}</span>}</p>
+                  {item.size === 'wall' && line?.fullPrice > price && <p className="text-xs text-ink-soft"><span className="line-through">{rupees(line.fullPrice)}</span> · wall price</p>}
+                  {item.size === 'wall' && <Link to={`/build-your-wall?edit=${encodeURIComponent(item.key)}`} onClick={onNavigate} className="link mt-1 inline-flex items-center gap-1.5 text-sm"><Pencil size={16} aria-hidden="true" /> Edit wall</Link>}
                   {item.packId && settings.polaroidsEnabled && <Link to={`/polaroids?edit=${item.packId}`} onClick={onNavigate} className="link mt-1 inline-flex items-center gap-1.5 text-sm"><Pencil size={16} aria-hidden="true" /> Edit pack</Link>}
                 </div>
                 <button className="icon-btn -mr-2 -mt-2 shrink-0 text-ink-soft" onClick={() => remove(item.key)} aria-label={`Remove ${title}, ${sizeLabel(item)}`}>
@@ -44,7 +47,7 @@ export function CartLines({ onNavigate }) {
                 </button>
               </div>
               {unavailable ? (
-                <p data-problem className="mt-2 text-sm font-medium text-error">{line.reason}. {item.packId ? 'Edit or remove it' : 'Remove it'} to check out.</p>
+                <p data-problem className="mt-2 text-sm font-medium text-error">{line.reason}. {item.packId || item.size === 'wall' ? 'Edit or remove it' : 'Remove it'} to check out.</p>
               ) : (
                 <div className="mt-2 flex items-center justify-between">
                   <QtyStepper small value={item.qty} onChange={(q) => setQty(item.key, q)} label={`Quantity of ${title}`} />

@@ -25,7 +25,7 @@ export default function Cart() {
               {!settings.websiteOrdersEnabled && <OrdersNote />}
               <Suggestions />
             </div>
-            <Reveal as="aside" order={1} className="space-y-4 rounded-xl border border-line bg-surface p-5 lg:sticky lg:top-28 lg:self-start" aria-label="Order summary">
+            <Reveal as="aside" order={1} className="box space-y-4 p-5 lg:sticky lg:top-28 lg:self-start" aria-label="Order summary">
               <MinimumOrder />
               <OfferNudge />
               <CartTotals />

@@ -5,7 +5,7 @@ import { INSTAGRAM, whatsappLink } from '../utils/format';
 import Logo from './Logo';
 import { InstagramIcon, WhatsAppIcon } from './BrandIcons';
 
-const SHOP = [['/new', 'New posters'], ['/shop', 'All posters'], ['/split-posters', 'Split posters'], ['/custom-print', 'Custom print'], ['/polaroids', 'Custom polaroids'], ['/collab', 'Creator collab']];
+const SHOP = [['/new', 'New posters'], ['/shop', 'All posters'], ['/split-posters', 'Split posters'], ['/custom', 'Custom print'], ['/polaroids', 'Custom polaroids'], ['/collab', 'Creator collab']];
 const HELP = [['/faq', 'FAQ'], ['/track-order', 'Track order'], ['/account', 'My account'], ['/contact', 'Contact us'], ['/about', 'About us']];
 const POLICIES = [['/policies/shipping', 'Shipping'], ['/policies/refunds', 'Refunds & cancellation'], ['/policies/privacy', 'Privacy'], ['/policies/terms', 'Terms']];
 

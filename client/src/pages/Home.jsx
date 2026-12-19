@@ -1,17 +1,18 @@
-import { Fragment, lazy, Suspense } from 'react';
+import { Fragment, lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ImagePlus, PackageCheck, ShoppingBag } from 'lucide-react';
 import AestheticStrip from '../components/AestheticStrip';
-import BuildYourWall from '../components/BuildYourWall';
 import CollabStrip from '../components/CollabStrip';
 import CollectionTile from '../components/CollectionTile';
 import GalleryWall from '../components/GalleryWall';
 import Hero from '../components/Hero';
+import { SectionHead } from '../components/Heading';
 import HomeFaq from '../components/HomeFaq';
 import { Reveal } from '../components/Motion';
 import PosterRow from '../components/PosterRow';
 import HomePolaroids from '../components/polaroids/HomePolaroids';
 import ProductGrid from '../components/ProductGrid';
+import Reels from '../components/Reels';
 import { ReviewCard } from '../components/Reviews';
 import Seo from '../components/Seo';
 import { ErrorState } from '../components/States';
@@ -24,6 +25,19 @@ import { priceFrom } from '../utils/sizes';
 
 // Further down the page, so it loads after the first screen
 const HomePhotoTool = lazy(() => import('../components/custom/HomePhotoTool'));
+const WallBuilder = lazy(() => import('../components/builder/WallBuilder'));
+
+/** Renders its children only once the place is about a screen away, so the code and pictures load when needed. */
+function WhenNear({ min, children }) {
+  const ref = useRef(null);
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const watch = new IntersectionObserver(([entry]) => entry.isIntersecting && setNear(true), { rootMargin: '900px 0px' });
+    watch.observe(ref.current);
+    return () => watch.disconnect();
+  }, []);
+  return <div ref={ref} style={near ? undefined : { minHeight: min }}>{near && <Suspense fallback={<div style={{ minHeight: min }} />}>{children}</Suspense>}</div>;
+}
 
 /** The order while the page loads, and when the server cannot be reached. Admin > Home layout decides the rest. */
 const USUAL = ['hero', 'aestheticStrip', 'newPosters'];
@@ -35,13 +49,15 @@ export default function Home() {
     hero: () => <Hero />,
     aestheticStrip: () => <AestheticStrip data={data ? data.aesthetic : undefined} />,
     newPosters: () => <NewPosters products={data?.newest} {...home} />,
+    pocketPosters: () => <PocketPosters products={data?.pocket} />,
+    reels: () => <Reels />,
     polaroids: () => settings.polaroidsEnabled && <HomePolaroids samples={data?.samples} />,
     spotlight: () => data?.spotlight && <GalleryWall spotlight={data.spotlight} />,
     featured: () => <Rows rows={data?.rows} />,
     collections: () => <Collections />,
     customPhoto: () => <CustomPrint />,
     bestSellers: () => <BestSellers />,
-    buildWall: () => <BuildYourWall />,
+    buildWall: () => <BuildWall />,
     offers: () => <Offers />,
     reviews: () => <Reviews />,
     faq: () => <HomeFaq />,
@@ -53,21 +69,11 @@ export default function Home() {
   };
   return (
     <>
-      <Seo description={`Posters from ${rupees(priceFrom(settings.prices))} in four sizes: DC, Marvel, cars, anime and your own photos. Free delivery across India.`} />
+      <Seo description={`Posters from ${rupees(priceFrom(settings.prices, settings))} in five sizes: DC, Marvel, anime, football, music and your own photos. Free delivery across India.`} />
       {(data?.sections || USUAL).map((key) => <Fragment key={key}>{sections[key]?.()}</Fragment>)}
     </>
   );
 }
-
-const SectionHead = ({ title, text, to, linkText = 'View all' }) => (
-  <Reveal className="mb-7 flex items-end justify-between gap-6 lg:mb-10">
-    <div>
-      <h2 className="section-title">{title}</h2>
-      {text && <p className="mt-2 text-ink-soft">{text}</p>}
-    </div>
-    {to && <Link to={to} className="link shrink-0 text-[.95rem]">{linkText}</Link>}
-  </Reveal>
-);
 
 /** Tiles in rows that always end straight: 7 becomes 3 + 4, 5 becomes 2 + 3. */
 const SPANS = { 1: [12], 2: [6, 6], 3: [4, 4, 4], 4: [3, 3, 3, 3], 5: [6, 6, 4, 4, 4], 6: [4, 4, 4, 4, 4, 4], 7: [4, 4, 4, 3, 3, 3, 3], 8: [3, 3, 3, 3, 3, 3, 3, 3] };
@@ -79,7 +85,7 @@ function Collections() {
   const spans = SPANS[collections.length] || [];
   return (
     <section className="wrap section">
-      <SectionHead title="Shop by collection" to="/shop" linkText="All posters" />
+      <SectionHead eyebrow="Find your fandom" title="Shop by collection" to="/shop" linkText="All posters" />
       <ul className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-12 lg:gap-6">
         {!shopReady && Array.from({ length: 6 }, (_, i) => <li key={i} className="skeleton h-56 !rounded-2xl sm:h-80 lg:col-span-4" />)}
         {collections.map((c, i) => (
@@ -94,11 +100,13 @@ function Collections() {
  * One section per collection or category chosen in Admin > Home layout, in that order: a heading, View all and a row.
  * The server leaves out rows without live posters.
  */
+const EYEBROWS = { dc: 'Gotham and beyond', marvel: 'Heroes assemble', anime: 'Straight from the manga', football: 'Matchday walls', music: 'On repeat', 'gym-motivation': 'No days off', cars: 'Built for speed' };
+
 function Rows({ rows }) {
   if (!rows?.length) return null;
   return rows.map((r) => (
     <div key={r.to} className="wrap py-8 md:py-10 lg:py-12">
-      <PosterRow light title={r.name} to={r.to} products={r.products} />
+      <PosterRow light eyebrow={EYEBROWS[r.to.split('/').pop()] || 'Shop the category'} title={r.name} to={r.to} products={r.products} />
     </div>
   ));
 }
@@ -106,7 +114,7 @@ function Rows({ rows }) {
 function Vibes() {
   return (
     <section className="wrap section">
-      <SectionHead title="Shop by vibe" text="Pick a mood. We look at the colours of every poster." />
+      <SectionHead eyebrow="Pick a mood" title="Shop by vibe" text="Pick a mood. We look at the colours of every poster." />
       <ul className="no-scrollbar -mx-4 flex gap-3 scroll-row px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
         {VIBES.map(([value, name], i) => (
           <Reveal as="li" order={i} key={value} className="shrink-0 lg:flex-1">
@@ -124,8 +132,28 @@ function NewPosters({ products, error, reload }) {
   if (products && !products.length) return null;
   return (
     <div className="wrap section">
-      {error ? <ErrorState error={error} onRetry={reload} /> : <PosterRow light fresh title="New posters" text="Fresh drops this week" to="/new" linkText="View all new" products={products} />}
+      {error ? <ErrorState error={error} onRetry={reload} /> : <PosterRow light fresh eyebrow="Fresh drops" title="New posters" to="/new" linkText="View all new" products={products} />}
     </div>
+  );
+}
+
+/** Every poster also comes small. Shown only while Pocket is on in Admin > Settings (the server sends none otherwise). */
+function PocketPosters({ products }) {
+  const { settings } = useStore();
+  if (!settings.pocket?.active || (products && !products.length)) return null;
+  return (
+    <div className="wrap section">
+      <PosterRow light compact startSize="pocket" eyebrow="Small and mighty" title={`${settings.pocket.name || 'Pocket posters'} · ${rupees(settings.prices.pocket)}`} text="A6, 10.5 × 14.8 cm. For desks, mirrors, lockers and notebooks." to="/pocket-posters" products={products} />
+    </div>
+  );
+}
+
+/** The whole wall builder, on the home page. Its code loads only when it is about to come into view. */
+function BuildWall() {
+  return (
+    <section id="build-your-wall" className="wrap section scroll-mt-20">
+      <WhenNear min="44rem"><WallBuilder /></WhenNear>
+    </section>
   );
 }
 
@@ -151,7 +179,7 @@ function BestSellers() {
   if (data && !data.products.length) return null;
   return (
     <section className="wrap section">
-      <SectionHead title="Best sellers" text="A few favourites from every category." to="/shop" />
+      <SectionHead eyebrow="Most picked" title="Best sellers" text="A few favourites from every category." to="/shop" />
       {error ? <ErrorState error={error} onRetry={reload} /> : <ProductGrid even products={data?.products} loading={loading} />}
     </section>
   );
@@ -163,7 +191,7 @@ function SplitPosters() {
   if (data && !data.products.length) return null;
   return (
     <section className="wrap section">
-      <SectionHead title="3-panel split posters" text={`One wide design across three panels. From ${rupees(settings.prices.split)} a set.`} to="/split-posters" />
+      <SectionHead eyebrow="One design, three panels" title="3-panel split posters" text={`One wide design across three panels. From ${rupees(settings.prices.split)} a set.`} to="/split-posters" />
       {error ? <ErrorState error={error} onRetry={reload} /> : <ProductGrid products={data?.products} loading={loading} count={4} />}
     </section>
   );
@@ -187,7 +215,7 @@ const STEPS = [
 function HowItWorks() {
   return (
     <section className="wrap section">
-      <SectionHead title="How it works" />
+      <SectionHead eyebrow="Easy as that" title="How it works" />
       <ol className="grid grid-cols-3 gap-4 sm:gap-8">
         {STEPS.map(([Icon, title, text], i) => (
           <Reveal as="li" order={i} key={title}>
@@ -207,7 +235,7 @@ function Offers() {
   if (!offers.length) return null;
   return (
     <section className="wrap section">
-      <SectionHead title="Buy more, get more" text="Mix any posters. The best offer is applied in your cart, and the lowest-priced ones are free." />
+      <SectionHead eyebrow="Mix and match" title="Buy more, get more" text="Mix any posters. The best offer is applied in your cart, and the lowest-priced ones are free." />
       <ul className="grid gap-4 sm:grid-cols-3 lg:gap-6">
         {offers.map((o, i) => (
           <Reveal as="li" order={i} key={o.label} className="card flex items-baseline justify-between gap-3 p-5 sm:block sm:p-6 lg:p-8">
@@ -228,7 +256,7 @@ function Reviews() {
   return (
     <section className="bg-surface">
       <div className="wrap section">
-        <SectionHead title="On your walls" text="What customers say, and how it looks at home." />
+        <SectionHead eyebrow="Real reviews" title="On your walls" text="What customers say, and how it looks at home." />
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
           {reviews.map((r, i) => <Reveal as="li" order={i % 3} key={r._id}><ReviewCard review={{ ...r, image: undefined }} showProduct /></Reveal>)}
         </ul>

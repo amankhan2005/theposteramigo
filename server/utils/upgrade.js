@@ -3,6 +3,8 @@ import Collection from '../models/Collection.js';
 import Faq from '../models/Faq.js';
 import Page from '../models/Page.js';
 import Counter from '../models/Counter.js';
+import Mockup from '../models/Mockup.js';
+import WallLayout from '../models/WallLayout.js';
 import Order, { CONFIRMED } from '../models/Order.js';
 import Product, { productCode } from '../models/Product.js';
 import Settings, { SETTINGS_VERSION } from '../models/Settings.js';
@@ -10,6 +12,7 @@ import { pages } from '../seed/data.js';
 import { faqs } from '../seed/faqs.js';
 import { ensureInvoice } from './invoice.js';
 import { categoryOf, ensureStructure } from './structure.js';
+import { STARTING_LAYOUTS, STARTING_MOCKUPS } from './wallLayouts.js';
 
 const OLD_ANNOUNCEMENTS = ['Buy 5 Get 3 Free | Free shipping from ₹249'];
 
@@ -45,7 +48,43 @@ export async function upgradeStore() {
   if ((await version()) < 5) await addPolaroids();
   if ((await version()) < 6) await instagramOrders();
   if ((await version()) < 7) await orderManagement();
+  if ((await version()) < 8) await pocketAndWalls();
   await giveProductCodes(); // also after an import that ran with older code
+}
+
+const HOME_ORDER_V8 = ['hero', 'aestheticStrip', 'newPosters', 'pocketPosters', 'buildWall', 'reels', 'collections', 'featured', 'customPhoto', 'faq', 'collab'];
+// One row per category on the home page, in this order, once it has posters
+const ROWS_V8 = ['dc', 'marvel', 'anime', 'football', 'music', 'gym-motivation', 'cars'];
+
+/**
+ * Version 8: pocket posters (₹39), A4 at ₹79, Build your wall with its starting layouts and the two room mockups,
+ * customer reels, and the new home page order. Orders keep the prices they were placed at.
+ */
+async function pocketAndWalls() {
+  const saved = await Settings.collection.findOne({ key: 'store' });
+  const set = { version: 8, homeSections: HOME_ORDER_V8.map((key) => ({ key, visible: true })) };
+  if (saved.prices?.a4 === 89) set['prices.a4'] = 79;
+  if (saved.prices?.pocket === undefined) set['prices.pocket'] = 39;
+  if (!saved.pocket) set.pocket = { name: 'Pocket', active: true, inCombo: false, launchedAt: new Date() };
+  if (saved.wallCollectionDiscount === undefined) set.wallCollectionDiscount = 20;
+  if (!(await WallLayout.exists({}))) await WallLayout.insertMany(STARTING_LAYOUTS);
+  if (!(await Mockup.exists({}))) await Mockup.insertMany(STARTING_MOCKUPS);
+  // New questions go after the others of their topic
+  for (const [topic, question] of [['sizes', 'What is a pocket poster?'], ['offers', 'Do offers work on pocket posters?'], ['offers', 'How is a wall from Build your wall priced?']]) {
+    if (await Faq.exists({ question })) continue;
+    const last = await Faq.findOne({ topic }).sort({ sortOrder: -1 }).lean();
+    await Faq.create({ topic, question, answer: faqs.find((q) => q.question === question).answer, sortOrder: (last?.sortOrder ?? 0) + 1, showOnHome: false });
+  }
+  await Faq.updateMany({ answer: /\(\/custom-print\)/ }, [{ $set: { answer: { $replaceAll: { input: '$answer', find: '(/custom-print)', replacement: '(/custom)' } } } }], { updatePipeline: true });
+  await changePages({ terms: [['Posters come in four sizes: A5 (5.8 × 8.3 in),', 'Posters come in five sizes: Pocket (4.1 × 5.8 in), A5 (5.8 × 8.3 in),']] });
+  await Collection.updateMany({}, { featuredOnHome: false });
+  await Category.updateMany({}, { featuredOnHome: false });
+  for (const [homeOrder, slug] of ROWS_V8.entries()) {
+    const found = (await Category.exists({ slug, collectionId: { $ne: null } })) ? Category : Collection;
+    await found.updateOne({ slug }, { featuredOnHome: true, homeOrder });
+  }
+  await Settings.collection.updateOne({ _id: saved._id }, { $set: set });
+  console.log('Shop updated: pocket posters, Build your wall, reels and the new home page');
 }
 
 /**

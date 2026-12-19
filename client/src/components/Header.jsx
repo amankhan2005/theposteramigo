@@ -8,38 +8,25 @@ import { useScrolled } from '../hooks/useScrolled';
 import { useDialog } from '../hooks/useDialog';
 import { fillIn } from '../utils/tokens';
 import { ORDERS_NOTE } from '../utils/instagramOrder';
-import { useFitCount } from '../hooks/useFitCount';
 import CategoryChips from './CategoryChips';
 import Logo from './Logo';
 import MobileMenu from './MobileMenu';
-import ShopMenu from './ShopMenu';
+import ShopMenu, { ListMenu } from './ShopMenu';
+import { customiseLinks, HELP_LINKS } from '../config/nav';
 
-const DIRECT_LINKS = 4;
-
-/** The first collections as direct links. The ones that do not fit drop off the row: everything is in the Shop menu. */
 function DesktopNav() {
   const { pathname } = useLocation();
-  const { collections, shopReady, offline, hasSplits, settings } = useStore();
-  const pages = [...(hasSplits ? [['/split-posters', 'Split Posters']] : []), ['/custom-print', 'Custom Print'], ...(settings.polaroidsEnabled ? [['/polaroids', 'Polaroids']] : [])];
-  const featured = collections.filter((c) => c.showInNav).slice(0, DIRECT_LINKS);
-  const { room, ruler, count } = useFitCount([featured.map((c) => c.name).join(), hasSplits]);
-  const shown = featured.slice(0, count);
-  // A collection is also marked while you are in one of its categories
-  const here = collections.find((c) => pathname === `/collections/${c.slug}` || c.categories.some((x) => pathname === `/category/${x.slug}`));
-  const inShop = pathname === '/shop' || (here && !shown.includes(here));
-  const link = ([to, label]) => <NavLink key={to} to={to} className={({ isActive }) => `nav-link ${isActive ? 'nav-link-on' : ''}`}>{label}</NavLink>;
+  const { collections, shopReady, offline, settings } = useStore();
+  const inShop = ['/shop', '/split-posters', '/pocket-posters'].includes(pathname) || collections.some((c) => pathname === `/collections/${c.slug}` || c.categories.some((x) => pathname === `/category/${x.slug}`));
+  const custom = customiseLinks(settings);
+  const link = (to, label) => <NavLink to={to} className={({ isActive }) => `nav-link ${isActive ? 'nav-link-on' : ''}`}>{label}</NavLink>;
   return (
-    <nav ref={room} aria-label="Main" className={`hidden min-w-0 flex-1 justify-center gap-6 whitespace-nowrap lg:flex xl:gap-7 ${shopReady || offline ? '' : 'invisible'}`}>
+    <nav aria-label="Main" className={`hidden min-w-0 flex-1 justify-center gap-6 whitespace-nowrap lg:flex xl:gap-8 ${shopReady || offline ? '' : 'invisible'}`}>
       <ShopMenu active={inShop} />
-      {shown.map((c) => <Link key={c.slug} to={`/collections/${c.slug}`} aria-current={here === c ? 'page' : undefined} className={`nav-link ${here === c ? 'nav-link-on' : ''}`}>{c.name}</Link>)}
-      {pages.map(link)}
-      <div aria-hidden="true" className="pointer-events-none invisible absolute left-0 top-0 h-0 overflow-hidden">
-        <div ref={ruler} className="flex w-max gap-6 xl:gap-7">
-          <span className="nav-link pr-5">Shop</span>
-          {featured.map((c) => <span key={c.slug} data-optional="1" className="nav-link nav-link-on">{c.name}</span>)}
-          {pages.map(([to, label]) => <span key={to} className="nav-link nav-link-on">{label}</span>)}
-        </div>
-      </div>
+      {link('/build-your-wall', 'Build your wall')}
+      <ListMenu label="Customise" id="customise-menu" links={custom} active={custom.some(([to]) => to === pathname && to !== '/build-your-wall')} />
+      {link('/new', 'New arrivals')}
+      <ListMenu label="Help" id="help-menu" links={HELP_LINKS} active={HELP_LINKS.some(([to]) => to === pathname)} />
     </nav>
   );
 }
@@ -86,7 +73,7 @@ export default function Header() {
   return (
     <>
       <Announcement />
-      <header className={`sticky top-0 z-30 border-b bg-white transition-colors ${scrolled ? 'border-line' : 'border-transparent'}`}>
+      <header className={`sticky top-0 z-30 border-b-2 bg-paper transition-colors ${scrolled ? 'border-ink' : 'border-transparent'}`}>
         <div className={`wrap flex items-center justify-between gap-4 transition-[height] duration-200 lg:gap-8 ${scrolled ? 'h-14 lg:h-16' : 'h-16 lg:h-20'}`}>
           <Link to="/" aria-label="The Poster Amigo, home" className="shrink-0 justify-self-start">
             <Logo className={`transition-[height] duration-200 ${scrolled ? 'h-11 lg:h-12' : 'h-12 lg:h-[3.75rem]'}`} />
@@ -98,7 +85,7 @@ export default function Header() {
             <button data-cart-icon className="icon-btn relative" onClick={() => setDrawerOpen(true)} aria-label={`Open cart, ${count} item${count === 1 ? '' : 's'}`}>
               <ShoppingBag size={20} />
               {count > 0 && (
-                <span key={count} className={`${count === first.current ? '' : 'bump'} absolute right-0.5 top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1 text-xs font-bold tabular-nums`}>{count}</span>
+                <span key={count} className={`${count === first.current ? '' : 'bump'} absolute right-0.5 top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-ink bg-brand px-1 text-xs font-bold tabular-nums`}>{count}</span>
               )}
             </button>
             <button className="icon-btn lg:hidden" onClick={() => setPanel('menu')} aria-label="Open menu"><Menu size={20} /></button>

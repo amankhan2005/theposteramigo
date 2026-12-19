@@ -1,7 +1,7 @@
-import { inches, SIZE_KEYS, SIZES } from '../config/mockup';
+import { inches, SIZES } from '../config/mockup';
 import { plural, rupees } from './format';
 import { polaroidSize } from './polaroid';
-import { priceFrom } from './sizes';
+import { priceFrom, shopSizes } from './sizes';
 
 const days = (low, high) => {
   if (high === null || high === undefined) return null;
@@ -15,10 +15,14 @@ const offers = (settings, kind) => settings.offers.filter((o) => o.kind === kind
  */
 export const TOKENS = {
   'minimum order': (s) => (s.minOrder ? rupees(s.minOrder) : null),
-  sizes: () => SIZE_KEYS.map((size) => (size === '13x19' ? `${inches(size)} (${SIZES[size].cm})` : `${SIZES[size].name} (${SIZES[size].cm}, ${inches(size)})`)).join(', '),
-  'size names': () => SIZE_KEYS.map((size) => (size === '13x19' ? inches(size) : SIZES[size].name)).join(', ').replace(/, ([^,]+)$/, ' and $1'),
-  'size prices': (s) => SIZE_KEYS.map((size) => `${SIZES[size].name} ${rupees(s.prices[size])}`).join(', '),
-  'price from': (s) => rupees(priceFrom(s.prices)),
+  sizes: (s) => shopSizes(s).map((size) => (size === '13x19' ? `${inches(size)} (${SIZES[size].cm})` : `${SIZES[size].long || SIZES[size].name} (${SIZES[size].cm}, ${inches(size)})`)).join(', '),
+  'size names': (s) => shopSizes(s).map((size) => (size === '13x19' ? inches(size) : SIZES[size].name)).join(', ').replace(/, ([^,]+)$/, ' and $1'),
+  'size prices': (s) => shopSizes(s).map((size) => `${SIZES[size].name} ${rupees(s.prices[size])}`).join(', '),
+  'price from': (s) => rupees(priceFrom(s.prices, s)),
+  'pocket size': (s) => (s.pocket?.active === false ? null : `${inches('pocket')} (${SIZES.pocket.cm})`),
+  'pocket price': (s) => (s.pocket?.active === false || !s.prices.pocket ? null : rupees(s.prices.pocket)),
+  'pocket offers': (s) => (s.pocket?.active === false ? null : s.pocket?.inCombo ? `Yes. Pocket posters count as single posters for ${offers(s, 'single') || 'the combo offers'}.` : `No. Pocket posters cost ${rupees(s.prices.pocket)} each and are not part of the combo offers. They do count towards the minimum order.`),
+  'wall discount': (s) => (s.wallCollectionDiscount ? `${s.wallCollectionDiscount}%` : null),
   'custom split price': (s) => rupees(s.prices.customSplit),
   paper: (s) => s.paper || null,
   offers: (s) => offers(s, 'single'),

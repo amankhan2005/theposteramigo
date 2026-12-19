@@ -67,7 +67,7 @@ const INK = '#111111';
 const YELLOW = '#FFD400';
 const GREY = '#6B6B6B';
 const LINE = '#E5E5E0';
-const FONT = "font-family:'DM Sans',Helvetica,Arial,sans-serif";
+const FONT = "font-family:Rubik,system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif";
 const DISPLAY = "font-family:Anton,Impact,'Arial Narrow',Arial,sans-serif;font-weight:400";
 
 export const paragraph = (text) => `<p style="margin:0 0 16px;${FONT};font-size:16px;line-height:1.6;color:${INK}">${text}</p>`;

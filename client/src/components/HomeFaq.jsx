@@ -24,6 +24,7 @@ export default function HomeFaq() {
     <section className="wrap section lg:grid lg:grid-cols-[35fr_65fr] lg:gap-16">
       <div className="lg:sticky lg:top-24 lg:self-start">
         <Reveal>
+          <span className="eyebrow">Good to know</span>
           <h2 className="section-title">Questions? <span className="mark">Answered.</span></h2>
           <p className="mt-3 text-ink-soft">Pick a topic. Most answers are one line long.</p>
         </Reveal>

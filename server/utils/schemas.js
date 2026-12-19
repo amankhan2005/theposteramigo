@@ -7,7 +7,7 @@ import { VIBES } from './analyse.js';
 import { SECTION_KEYS } from './homeLayout.js';
 import { CAPTION_LETTERS, FILTERS, PACK } from './polaroids.js';
 import { profileLink } from './profileLink.js';
-import { LINE_SIZES, SIZE_KEYS } from './sizes.js';
+import { LINE_SIZES, SIZE_KEYS, WALL, WALL_SIZES } from './sizes.js';
 
 export const STATES = [
   'Andaman and Nicobar Islands', 'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chandigarh',
@@ -21,7 +21,7 @@ export const STATES = [
 const text = (label, max, min = 1) =>
   z.string({ error: `${label} is required` }).trim().min(min, `${label} is required`).max(max, `${label} is too long`);
 const objectId = z.string().regex(/^[a-f\d]{24}$/i, 'Invalid id');
-const type = z.enum(['a4', 'split']);
+const type = z.enum(['a4', 'split', 'set']);
 const rupees = (label) => z.coerce.number({ error: `${label} must be a number` }).int(`${label} must be in whole rupees`);
 /** An amount that can be left empty. */
 const optionalRupees = (label, min) =>
@@ -67,17 +67,24 @@ const print = z.object({
   copies: z.number().int().min(1).max(200),
 });
 
+/** A wall from the wall builder: which layout or mockup, and what is in each numbered spot. */
+const wallSpot = z
+  .object({ n: z.number().int().min(1).max(60), productId: objectId.optional(), photo: z.object({ public_id: z.string().min(1).max(300) }).optional(), crop: crop.optional() })
+  .refine((s) => Boolean(s.productId) !== Boolean(s.photo), 'Every spot needs one poster or one photo');
+const wall = z.object({ source: z.enum(['layout', 'mockup']), id: objectId, slots: z.array(wallSpot).max(60) });
+
 const cartItem = z
   .object({
     productId: objectId.optional(),
     size: z.enum([...LINE_SIZES, PACK], { error: 'Choose one of our poster sizes' }),
     prints: z.array(print).min(1).max(200).optional(),
+    wall: wall.optional(),
     isCustom: z.boolean().default(false),
     customImage: z.object({ public_id: z.string().min(1).max(300) }).optional(),
     crop: crop.optional(),
     qty: z.number().int().min(1).max(50, 'The most you can order of one poster is 50'),
   })
-  .refine((i) => (i.size === PACK ? i.isCustom && i.prints : i.isCustom ? i.customImage : i.productId), 'Invalid cart item');
+  .refine((i) => (i.size === WALL ? i.wall : i.size === PACK ? i.isCustom && i.prints : i.isCustom ? i.customImage : i.productId), 'Invalid cart item');
 const items = z.array(cartItem).max(50, 'Your cart has too many different items');
 
 const choose = (list, message) => z.enum(list, { error: message });
@@ -253,7 +260,8 @@ export const schemas = {
     price: rupees('Price').min(1).max(100000).nullable().default(null),
     // Empty = use the one from Settings, 0 = never on sale
     compareAt: perSize('Compare-at price', 0).optional(),
-    images: z.array(image).min(1, 'Add at least one image').max(8, 'Add up to 8 images'),
+    images: z.array(image).min(1, 'Add at least one image').max(24, 'Add up to 24 images'),
+    setSize: z.enum(['a5', 'a4', 'a3', '13x19']).optional(),
     tags: z.array(z.string().trim().toLowerCase().max(40)).max(20).default([]).transform((t) => [...new Set(t.filter(Boolean))]),
     counterpart: objectId.nullable().default(null),
     isBestSeller: z.boolean().default(false),
@@ -262,7 +270,8 @@ export const schemas = {
     stockStatus: z.enum(['in_stock', 'out_of_stock']).default('in_stock'),
   })
     // Single sheets always cost the price of their size
-    .transform((p) => ({ ...p, price: p.type === 'split' ? p.price : null, categories: p.categories.filter((c) => c !== p.category) })),
+    .refine((p) => p.type === 'set' || p.images.length <= 8, { message: 'Add up to 8 images', path: ['images'] })
+    .transform((p) => ({ ...p, price: p.type === 'a4' ? null : p.price, setSize: p.type === 'set' ? p.setSize || 'a4' : undefined, categories: p.categories.filter((c) => c !== p.category) })),
   adminCollection: z.object({
     name: text('Name', 40),
     description: z.string().trim().max(120, 'Keep the description to one line').default(''),
@@ -297,6 +306,7 @@ export const schemas = {
   }),
   adminSettings: z.object({
     prices: z.object({
+      pocket: rupees('Pocket price').min(1),
       a5: rupees('A5 price').min(1),
       a4: rupees('A4 price').min(1),
       a3: rupees('A3 price').min(1),
@@ -322,6 +332,8 @@ export const schemas = {
       .max(20),
     minOrder: rupees('Minimum order').min(0).max(100000),
     polaroidsEnabled: z.boolean().optional(),
+    pocket: z.object({ name: text('Pocket name', 30), active: z.boolean(), inCombo: z.boolean() }).optional(),
+    wallCollectionDiscount: z.coerce.number().int().min(0, 'The wall discount cannot be below 0').max(90, 'The wall discount can be 90 % at most').optional(),
     websiteOrdersEnabled: z.boolean().optional(),
     business: z.object({
       name: text('Business name', 80),
@@ -411,5 +423,31 @@ export const schemas = {
     couriers: z.array(listName).max(20),
   }),
   cartSync: z.object({ items: z.array(cartItem).max(50) }),
+  // Build your wall, room mockups, reels and sets
+  adminMockup: z.object({
+    name: text('Name', 60),
+    kind: z.enum(['single', 'collection', 'pocket']),
+    image: z.object({ url: z.string().min(1).max(600), public_id: z.string().max(300).default(''), width: z.number().int().min(1).max(20000), height: z.number().int().min(1).max(20000) }),
+    slots: z.array(z.object({ n: z.number().int().min(1).max(60), x: z.number().min(0).max(100), y: z.number().min(0).max(100), w: z.number().min(0.5).max(100), h: z.number().min(0.5).max(100), size: z.enum(WALL_SIZES).default('a4') })).max(60),
+    isActive: z.boolean().default(true),
+  }).refine((m) => m.kind !== 'collection' || m.slots.length >= 2, { message: 'A collection needs at least 2 spots', path: ['slots'] })
+    .refine((m) => m.kind === 'collection' || m.slots.length === 1, { message: 'Mark exactly one spot', path: ['slots'] }),
+  adminWallLayout: z.object({
+    name: text('Name', 60),
+    room: z.string().trim().max(30).default('desk'),
+    slots: z.array(z.object({ n: z.number().int().min(1).max(60), x: z.number().min(-200).max(200), y: z.number().min(-200).max(200), size: z.enum(WALL_SIZES) })).min(2, 'A wall needs at least 2 spots').max(60),
+    isActive: z.boolean().default(true),
+  }),
+  adminReel: z.object({
+    video: z.object({ public_id: z.string().min(1).max(300), url: z.string().max(600).optional(), duration: z.number().min(0).max(3600).optional(), width: z.number().int().optional(), height: z.number().int().optional(), bytes: z.number().int().optional() }),
+    firstName: z.string().trim().max(40).default(''),
+    city: z.string().trim().max(40).default(''),
+    instagram: z.string().trim().max(40).transform((v) => v.replace(/^@/, '')).default(''),
+    products: z.array(objectId).max(6).default([]),
+    permission: z.boolean().default(false),
+    isActive: z.boolean().default(false),
+  }).refine((r) => !r.isActive || r.permission, { message: 'Tick the permission box before you show this reel', path: ['permission'] }),
+  adminSet: z.object({ price: optionalRupees('Set price', 1), setSize: z.enum(['a5', 'a4', 'a3', '13x19']) }),
+  adminPocketSheets: z.object({ ids: z.string().optional().transform((v) => (v ? v.split(',') : [])).pipe(z.array(objectId).max(500)), download: z.string().optional().transform(Boolean) }),
   adminPage: z.object({ title: text('Title', 120), body: z.string().max(30000) }),
 };

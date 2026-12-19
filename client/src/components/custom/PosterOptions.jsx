@@ -34,10 +34,10 @@ export function RightsCheck() {
   );
 }
 
-export function AddButton({ className = '' }) {
+export function AddButton({ className = '', dark = false }) {
   const { addToCart, busy, progress } = usePhotoPoster();
   return (
-    <button type="button" onClick={(e) => addToCart(e.currentTarget)} aria-busy={busy} className={`btn-primary relative overflow-hidden ${className}`}>
+    <button type="button" onClick={(e) => addToCart(e.currentTarget)} aria-busy={busy} className={`${dark ? 'btn-dark' : 'btn-primary'} relative overflow-hidden ${className}`}>
       {busy && <span className="absolute inset-y-0 left-0 w-full origin-left bg-brand-pressed transition-transform duration-200" style={{ transform: `scaleX(${progress / 100})` }} aria-hidden="true" />}
       <span className="relative flex items-center gap-2">
         {busy ? <><LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> {progress < 100 ? `Uploading ${progress}%` : 'Finishing…'}</> : <><ShoppingBag size={16} aria-hidden="true" /> Add to cart</>}

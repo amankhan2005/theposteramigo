@@ -57,6 +57,22 @@ const orderSchema = new mongoose.Schema(
           },
           default: undefined,
         },
+        // A set: how many posters, and their size
+        count: Number,
+        setSize: String,
+        // A wall from the wall builder: what went in each numbered spot, priced when it was ordered.
+        // price above is the wall price after the wall discount; fullPrice is all spots together
+        wall: {
+          type: {
+            _id: false,
+            source: String, // "layout" or "mockup"
+            ref: mongoose.Schema.Types.ObjectId,
+            name: String,
+            fullPrice: Number,
+            slots: [{ _id: false, n: Number, size: String, product: { type: mongoose.Schema.Types.ObjectId, ref: 'Product' }, code: String, title: String, image: String, isCustom: Boolean, customImage: photo, crop, price: Number }],
+          },
+          default: undefined,
+        },
         price: { type: Number, required: true },
         qty: { type: Number, required: true, min: 1 },
       },

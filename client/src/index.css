@@ -12,7 +12,7 @@
 
 @layer base {
   html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
-  body { @apply bg-white font-sans text-base text-ink antialiased; }
+  body { @apply bg-paper font-sans text-base text-ink antialiased; }
   main { overflow-x: clip; } /* parts that slide in from the side must not widen the page */
   h1, h2, h3 { @apply font-bold; text-wrap: balance; }
   /* Yellow ring with a black line inside it, so it shows on white and on black */
@@ -26,14 +26,32 @@
   .wrap { @apply mx-auto w-full max-w-page px-4 sm:px-6; }
   .section { @apply py-12 md:py-16 lg:py-24; }
   /* Anton has one weight, so never let the browser fake a bold one */
-  .display { @apply font-display font-normal leading-none; letter-spacing: .01em; font-synthesis: none; }
-  .section-title, .page-title { @apply display; font-size: clamp(2rem, 4.5vw, 3.5rem); }
+  /* Headings: Anton, upper case, tight. Anton has one weight, so never let the browser fake a bold one */
+  .display { @apply font-display font-normal uppercase; line-height: .96; letter-spacing: .01em; font-synthesis: none; }
+  .section-title, .page-title { @apply display; font-size: clamp(2.1rem, 4.6vw, 3.6rem); }
+  /* The small grey word above a heading: "FRESH DROPS" over "NEW POSTERS" */
+  .eyebrow { @apply mb-2 block text-[.8125rem] font-bold uppercase leading-tight text-ink-soft sm:text-sm; letter-spacing: .12em; }
+  .on-dark .eyebrow { @apply text-mist; }
+  /* The black label, a little crooked, with our tagline in it */
+  .tilt { @apply inline-block -rotate-2 bg-ink px-3 py-1.5 text-xs font-bold uppercase leading-none text-white sm:text-[.8125rem]; letter-spacing: .1em; }
+  .on-dark .tilt { @apply bg-brand text-ink; }
+  /* Step numbers: black on a yellow circle */
+  .step-num { @apply display flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-brand text-lg text-ink; }
 
-  .btn { @apply inline-flex min-h-[2.75rem] items-center justify-center gap-2 rounded-full px-6 py-2.5 text-center font-bold transition duration-200 active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-50 aria-busy:cursor-progress; }
-  .btn-primary { @apply btn bg-brand text-ink hover:bg-brand-dark active:bg-brand-pressed; }
-  .btn-dark { @apply btn bg-ink text-white hover:bg-ink/85; }
-  .btn-outline { @apply btn border border-ink bg-transparent text-ink hover:bg-ink hover:text-white; }
-  .btn-on-dark { @apply btn border border-white bg-transparent text-white hover:bg-white hover:text-ink; }
+  /* Cards: 2px black edge and a hard shadow. Pressable ones move a little and the shadow shrinks */
+  .box { @apply rounded-2xl border-2 border-ink bg-white shadow-hard; }
+  .box-press { @apply transition-[transform,box-shadow] duration-200 hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-hard-sm active:translate-x-[4px] active:translate-y-[4px] active:shadow-none; }
+
+  /* Buttons are pills. Primary is black, accent is yellow, secondary is white with a black edge */
+  .btn { @apply inline-flex min-h-[2.75rem] items-center justify-center gap-2 rounded-full border-2 border-transparent px-6 py-2.5 text-center font-bold transition duration-200 active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-50 aria-busy:cursor-progress; }
+  .btn-primary { @apply btn border-ink bg-brand text-ink hover:bg-brand-dark active:bg-brand-pressed; }
+  .btn-dark { @apply btn border-ink bg-ink text-white hover:bg-ink/85; }
+  .btn-outline { @apply btn border-ink bg-white text-ink hover:bg-ink hover:text-white; }
+  /* The important buttons on a page also get the hard shadow */
+  .btn-pop { @apply shadow-hard-sm hover:translate-x-px hover:translate-y-px hover:shadow-none active:scale-100; }
+  .on-dark .btn-pop { box-shadow: 2px 2px 0 theme('colors.white'); }
+  .on-dark .btn-pop:hover { box-shadow: none; }
+  .btn-on-dark { @apply btn border-white bg-transparent text-white hover:bg-white hover:text-ink; }
   .btn-sm { @apply min-h-[2.25rem] px-4 py-1.5 text-sm; }
   .icon-btn { @apply inline-flex h-11 w-11 items-center justify-center rounded-full transition hover:bg-ink/5; }
 
@@ -43,7 +61,8 @@
 
   .link { @apply font-medium text-ink underline decoration-ink/30 underline-offset-4 transition hover:decoration-brand; }
   .on-dark .link { @apply text-white decoration-white/40; }
-  .card { @apply rounded-xl border border-line bg-white; }
+  .card { @apply rounded-2xl border-2 border-ink bg-white; }
+  .admin .card { @apply rounded-xl border border-line; }
   .nav-link { @apply border-b-[3px] border-transparent py-1 text-[.95rem] text-ink transition hover:border-ink/20; }
   .nav-link-on { @apply border-brand font-medium hover:border-brand; }
   /* Cards and pills that can be pressed */
@@ -66,15 +85,15 @@
   .range::-moz-range-track { @apply h-1 rounded-full; background: color-mix(in srgb, currentColor 45%, transparent); }
   .range::-webkit-slider-thumb { @apply -mt-2 h-5 w-5 appearance-none rounded-full border-2 border-ink bg-brand; }
   .range::-moz-range-thumb { @apply h-4 w-4 rounded-full border-2 border-ink bg-brand; }
-  /* Size buttons on product cards. A narrow card shows two sizes, a medium one three, a wide one all four. */
+  /* Size buttons on product cards. A narrow card shows two sizes, a medium one three, a wide one four; the rest are behind "+". */
   .pills { container-type: inline-size; }
-  .pills .from-medium, .pills .from-wide, .pills .only-medium { display: none; }
+  .pills .from-medium, .pills .from-wide, .pills .only-medium, .pills .only-wide { display: none; }
   @container (min-width: 188px) {
     .pills .from-medium, .pills .only-medium { display: flex; }
     .pills .only-narrow { display: none; }
   }
   @container (min-width: 248px) {
-    .pills .from-wide { display: flex; }
+    .pills .from-wide, .pills .only-wide { display: flex; }
     .pills .only-medium { display: none; }
   }
   /* The button of a very narrow card says "Add" instead of "Add to cart" */
@@ -87,11 +106,13 @@
 
   /* Offers, FREE and other small labels */
   .badge { @apply inline-block whitespace-nowrap rounded bg-brand px-2 py-0.5 text-sm font-bold text-ink; }
+  /* The corner of a chosen card */
+  .corner-badge { @apply absolute -right-2 -top-2 z-10 flex h-7 w-7 items-center justify-center rounded-full border-2 border-ink bg-brand text-ink; }
   /* Highlighter behind one key word of a big heading */
   .mark { @apply relative z-0 mx-[.09em] inline-block text-ink; }
   .mark::before { content: ''; @apply absolute -inset-x-[.09em] bottom-[-.08em] top-[.1em] -z-10 bg-brand; }
   .notice-error { @apply rounded-xl border border-error bg-white p-3.5 text-sm text-error; }
-  .chip { @apply inline-flex min-h-[2.5rem] shrink-0 items-center whitespace-nowrap rounded-full border border-ink/20 bg-white px-4 text-sm font-medium transition hover:border-ink; }
+  .chip { @apply inline-flex min-h-[2.5rem] shrink-0 items-center whitespace-nowrap rounded-full border-2 border-ink/15 bg-white px-4 text-sm font-medium transition hover:border-ink; }
   .chip-on { @apply border-ink bg-ink text-white; }
   /* Home page banner. The photo and its empty wall on the left decide everything here.
      Phones: words on a wall-coloured background, the poster wall below them. */
@@ -110,7 +131,7 @@
   .hero-buttons .btn { @apply whitespace-nowrap max-lg:flex-1 max-lg:px-3; }
   .hero-late { animation: hero-in .4s cubic-bezier(.2,.8,.2,1) .34s both; }
   .hero-image { @apply block w-full; -webkit-mask-image: linear-gradient(transparent, #000 9%); mask-image: linear-gradient(transparent, #000 9%); }
-  .btn-light { @apply btn border border-ink bg-white text-ink hover:bg-ink hover:text-white; }
+  .btn-light { @apply btn border-ink bg-white text-ink hover:bg-ink hover:text-white; }
 
   @screen md {
     .hero {
@@ -193,3 +214,12 @@
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation: none !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+/* Measuring lines on the true-size wall grow into place */
+.tape-x { transform-box: fill-box; transform-origin: left center; animation: grow-x .35s cubic-bezier(.2,.8,.2,1) both; }
+.tape-y { transform-box: fill-box; transform-origin: center bottom; animation: grow-y .35s cubic-bezier(.2,.8,.2,1) .08s both; }
+@keyframes grow-x { from { transform: scaleX(0); opacity: 0; } }
+@keyframes grow-y { from { transform: scaleY(0); opacity: 0; } }
+.room { container-type: inline-size; }
+/* A poster inside a frame of a room photo: a light inner shadow, as if it sits behind the glass */
+.in-frame::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 1px rgb(17 17 17 / .18), inset 0 2px 6px rgb(17 17 17 / .35), inset 0 -1px 3px rgb(17 17 17 / .15); }

@@ -6,6 +6,7 @@ import { productToCartItem, useCart } from '../context/CartContext';
 import { firstOption, shortName, sizeLabel } from '../utils/sizes';
 import Modal from './Modal';
 import Poster from './Poster';
+import { rupees } from '../utils/format';
 import Price, { CountUp } from './Price';
 import SizeRow from './SizeRow';
 import WallMockup from './WallMockup';
@@ -28,6 +29,7 @@ export default function ProductCard({ product, sizes = SIZES, eager = false, pan
 
   const option = options.find((o) => o.size === size);
   const split = product.type === 'split';
+  const shown = product.type === 'set' ? product.setSize || 'a4' : size; // a set shows one of its posters
   const soldOut = product.stockStatus === 'out_of_stock' || !option;
   const src = product.images?.[0]?.url;
   const addToCart = (e) => {
@@ -37,9 +39,9 @@ export default function ProductCard({ product, sizes = SIZES, eager = false, pan
     timer.current = setTimeout(() => setAdded(false), 1500);
   };
   return (
-    <article data-poster className={`group relative flex h-full flex-col text-ink ${panel ? 'rounded-[1.25rem] bg-white p-2 pb-2.5' : ''}`}>
-      <Link to={`/product/${slug}`} tabIndex={-1} data-poster-image className="relative block aspect-[4/5] overflow-hidden rounded-2xl bg-surface transition-transform duration-300 lg:group-hover:-translate-y-1">
-        <WallMockup view="card" src={src} size={size} fit={options.map((o) => o.size)} eager={eager} alt={`${title}, ${split ? 'a three-panel poster' : 'a poster'} on a wall`} sizes={sizes} className="h-full w-full" />
+    <article data-poster className="group relative flex h-full flex-col rounded-2xl border-2 border-ink bg-white p-2 pb-2.5 text-ink shadow-hard transition-[transform,box-shadow] duration-200 lg:hover:translate-x-[2px] lg:hover:translate-y-[2px] lg:hover:shadow-hard-sm" data-panel={panel || undefined}>
+      <Link to={`/product/${slug}`} tabIndex={-1} data-poster-image className="relative block aspect-[4/5] overflow-hidden rounded-xl bg-surface">
+        <WallMockup view="card" src={src} size={shown} fit={options.map((o) => o.size).filter((x) => x !== 'set')} eager={eager} alt={`${title}, ${split ? 'a three-panel poster' : 'a poster'} on a wall`} sizes={sizes} className="h-full w-full" />
         <span className="pointer-events-none absolute inset-0 hidden items-center justify-center bg-surface opacity-0 transition-opacity duration-300 lg:flex lg:group-hover:opacity-100" aria-hidden="true">
           <Poster src={src} size={split ? 'split' : 'a4'} alt="" sizes="260px" gap="2%" className={`scale-95 transition-transform duration-[400ms] lg:group-hover:scale-100 ${split ? '!w-[90%]' : '!w-[78%]'}`} />
         </span>
@@ -49,11 +51,13 @@ export default function ProductCard({ product, sizes = SIZES, eager = false, pan
         </span>
       </Link>
 
-      <div className={`flex flex-1 flex-col ${panel ? 'px-1 pt-3' : 'pt-3.5'}`}>
-        <h3 className="display text-lg uppercase leading-[1.15] lg:text-xl">
+      <div className="flex flex-1 flex-col px-1 pt-3">
+        <h3 className="text-[.95rem] font-bold leading-snug lg:text-base">
           <Link to={`/product/${slug}`} title={title} className="line-clamp-2 underline-offset-4 hover:underline">{title}</Link>
         </h3>
-        {split && <p className="mt-1 text-sm text-ink-soft">Set of 3 panels</p>}
+        <p className="mt-0.5 text-sm text-ink-soft">
+          {split ? 'Set of 3 panels' : product.type === 'set' ? `Set of ${product.count || ''} posters` : product.priceFrom && product.priceFrom < (option?.price ?? Infinity) ? <>from <span className="font-bold text-ink">{rupees(product.priceFrom)}</span></> : '\u00a0'}
+        </p>
         <div className="buy mt-auto pt-2.5">
           <Price option={option} className="text-lg" oldClass="text-base" />
           <div className="mt-2.5"><SizeRow small options={options} value={size} onChange={setSize} onMore={() => setSheet(true)} /></div>

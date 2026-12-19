@@ -35,15 +35,16 @@ export default function AdminLogin() {
     <main className="flex min-h-[100dvh] flex-col items-center justify-center bg-ink px-4 py-10">
       <Seo title="Admin login" noindex />
       <Logo variant="light" className="h-16" />
-      <div className="card mt-8 w-full max-w-sm p-5 sm:p-6">
-        <h1 className="text-2xl">Admin login</h1>
+      <div className="mt-8 w-full max-w-sm rounded-2xl border-2 border-ink bg-white p-5 shadow-[4px_4px_0_theme(colors.brand)] sm:p-6">
+        <span className="tilt">Good walls. Good vibes.</span>
+        <h1 className="display mt-3 text-4xl">Admin login</h1>
         <p className="mb-5 mt-1 text-sm text-ink-soft">For The Poster Amigo team.</p>
         <GoogleButton clientId={settings.googleClientId} onCredential={(credential) => run(() => google(credential))} />
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); const body = Object.fromEntries(new FormData(e.currentTarget)); run(() => login(body)); }}>
           <Field label="Email" name="email" type="email" autoComplete="email" required error={fields.email} />
           <Field label="Password" name="password" type="password" autoComplete="current-password" required error={fields.password} />
           {error && !Object.keys(fields).length && <p role="alert" className="notice-error">{error.message}</p>}
-          <button className="btn-primary w-full" disabled={busy}>{busy ? 'One moment…' : 'Log in'}</button>
+          <button className="btn-dark btn-pop w-full" disabled={busy}>{busy ? 'One moment…' : 'Log in'}</button>
         </form>
       </div>
       <a href={SHOP_URL || '/'} className="mt-6 text-sm font-medium text-white underline underline-offset-4">Go to the shop</a>

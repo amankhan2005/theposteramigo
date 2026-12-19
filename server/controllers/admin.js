@@ -110,6 +110,8 @@ export async function getSettings(_req, res) {
 export async function updateSettings(req, res) {
   const settings = await Settings.get();
   const before = settings.toObject();
+  // Only some of the pocket settings are in the form: keep the launch date
+  if (req.valid.body.pocket) req.valid.body.pocket = { ...before.pocket, ...req.valid.body.pocket };
   settings.set(req.valid.body);
   await settings.save();
   const changed = Object.keys(req.valid.body).filter((k) => JSON.stringify(before[k]) !== JSON.stringify(settings.toObject()[k]));

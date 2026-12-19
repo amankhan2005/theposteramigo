@@ -2,7 +2,9 @@
 
 /** What makes two cart lines the same: the same poster in the same size, or the same photo cropped the same way. */
 export const cartKey = (i) =>
-  i.isCustom
+  i.size === 'wall'
+    ? `wall:${i.wall.source}:${i.wall.id}:${i.wall.slots.map((s) => `${s.n}=${s.productId || s.photo?.public_id}`).join(',')}`
+    : i.isCustom
     ? `custom:${i.size}:${i.customImage?.public_id}:${i.crop ? [i.crop.x, i.crop.y, i.crop.w, i.crop.rotate].join(',') : ''}`
     : `${i.productId}:${i.size}`;
 

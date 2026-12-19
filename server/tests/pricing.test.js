@@ -88,7 +88,7 @@ test('single posters and split sets are counted apart', () => {
   // Two posters and one set: nothing is free yet
   let t = calculateTotals([a4(2), set(1)], { offers: both, prices });
   assert.equal(t.discount, 0);
-  assert.deepEqual(t.groups, { single: { units: 2, free: 0 }, split: { units: 1, free: 0 }, pack: { units: 0, free: 0 } });
+  assert.deepEqual(t.groups, { single: { units: 2, free: 0 }, split: { units: 1, free: 0 }, pack: { units: 0, free: 0 }, pocket: { units: 0, free: 0 }, set: { units: 0, free: 0 }, wall: { units: 0, free: 0 } });
   // Three of each: one poster and two sets are free
   t = calculateTotals([a4(3), set(3)], { offers: both, prices });
   assert.equal(t.discount, 89 + 2 * 349);
@@ -124,4 +124,54 @@ test('a polaroid pack counts towards the minimum order', () => {
   assert.deepEqual(t.minimum, { amount: 249, add: 60, posters: 1 });
   assert.equal(order([pack(1), a4(1)]).minimum.add, 0);
   assert.equal(order([pack(2)]).minimum.add, 0);
+});
+
+test('pocket posters, sets and walls are never free, but count towards the minimum', () => {
+  const pocket = (qty) => ({ kind: 'pocket', price: 39, qty });
+  const wall = { kind: 'wall', price: 1197, qty: 1 };
+  assert.equal(order([pocket(9)]).discount, 0);
+  assert.equal(order([pocket(9)]).total, 351);
+  // Pocket posters do not complete a poster offer
+  assert.equal(order([a4(2), pocket(1)]).discount, 0);
+  assert.equal(order([a4(2), wall]).discount, 0);
+  assert.equal(order([{ kind: 'set', price: 499, qty: 3 }]).discount, 0);
+  assert.equal(order([pocket(3)]).minimum.add, 132);
+  assert.equal(order([wall]).minimum.add, 0);
+});
+
+test('a pocket poster counted as a single poster joins the offers', async () => {
+  const { offerKind } = await import('../utils/priceCart.js');
+  assert.equal(offerKind('pocket', { pocket: { inCombo: false } }), 'pocket');
+  assert.equal(offerKind('pocket', { pocket: { inCombo: true } }), 'single');
+  assert.equal(offerKind('a4', {}), 'single');
+  assert.equal(offerKind('split-a3', {}), 'split');
+  assert.equal(offerKind('wall', {}), 'wall');
+  const t = order([a4(2), { kind: offerKind('pocket', { pocket: { inCombo: true } }), price: 39, qty: 1 }]);
+  assert.equal(t.discount, 39); // the cheapest one is free
+});
+
+test('a wall costs its spots less the wall discount, to the nearest rupee', async () => {
+  const { wallPrice } = await import('../utils/priceCart.js');
+  assert.equal(wallPrice(69 * 5 + 79 * 4 + 99, 20), 608); // 760 less 20 %
+  assert.equal(wallPrice(1496, 20), 1197); // 1196.8
+  assert.equal(wallPrice(499, 0), 499);
+});
+
+test('the starting walls have the right number of spots and never overlap', async () => {
+  const { STARTING_LAYOUTS, spotSize } = await import('../utils/wallLayouts.js');
+  const counts = Object.fromEntries(STARTING_LAYOUTS.map((l) => [l.name, l.slots.length]));
+  assert.deepEqual(counts, { Headboard: 5, Desk: 5, 'Living room': 9, Bedside: 7, 'Music corner': 9, Dorm: 10, Bedroom: 13, Setup: 14, 'Family room': 17, Study: 18, Hostel: 18, 'Statement wall': 23, 'Split centre': 15 });
+  for (const layout of STARTING_LAYOUTS) {
+    const boxes = layout.slots.map((s) => ({ ...spotSize(s.size), x: s.x, y: s.y }));
+    for (const [i, a] of boxes.entries()) {
+      for (const b of boxes.slice(i + 1)) {
+        const apart = Math.abs(a.x - b.x) >= (a.w + b.w) / 2 + 1.9 || Math.abs(a.y - b.y) >= (a.h + b.h) / 2 + 1.9;
+        assert.ok(apart, `${layout.name}: two spots are closer than 2 in`);
+      }
+    }
+    // Symmetric: every spot has a twin on the other side
+    for (const s of layout.slots) assert.ok(layout.slots.some((t) => Math.abs(t.x + s.x) < 0.01 && Math.abs(t.y - s.y) < 0.01 && t.size === s.size), `${layout.name} is not symmetric`);
+  }
+  const split = STARTING_LAYOUTS.find((l) => l.name === 'Split centre').slots.map((s) => s.size).sort();
+  assert.deepEqual(split, [...Array(4).fill('a4'), ...Array(10).fill('a5'), 'split-a3'].sort());
 });

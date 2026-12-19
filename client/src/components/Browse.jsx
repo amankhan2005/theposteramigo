@@ -20,7 +20,7 @@ export function useBrowse(fixed) {
   const usual = fixed.fresh ? 'newest' : 'featured'; // the order without a choice
   const sort = pick('sort', SORTS.map(([v]) => v)) || usual;
   const vibe = pick('vibe', VIBES.map(([v]) => v));
-  const size = pick('size', SIZE_KEYS);
+  const size = fixed.size || pick('size', SIZE_KEYS);
   const type = fixed.type || pick('type', ['a4', 'split']);
   const search = params.get('search') || '';
   const page = Math.max(1, Number(params.get('page')) || 1);
@@ -83,7 +83,7 @@ export function Results({ browse, empty }) {
     if (!filtered && empty) return empty;
     return (
       <EmptyState icon={SearchX} title="Nothing matches" action={<button type="button" className="btn-dark" onClick={() => update({ vibe: '', size: '', type: '', search: '' })}>Clear the filters</button>}>
-        Try another word or filter, or <Link to="/custom-print" className="link">print your own</Link>.
+        Try another word or filter, or <Link to="/custom" className="link">print your own</Link>.
       </EmptyState>
     );
   }

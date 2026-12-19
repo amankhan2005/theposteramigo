@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import { LINE_SIZES } from '../utils/sizes.js';
 
 /** Raised when stored settings need a one-off change. See utils/upgrade.js. */
-export const SETTINGS_VERSION = 7;
+export const SETTINGS_VERSION = 8;
 
 const days = (value) => ({ type: Number, default: value, min: 0 });
 const email = (subject, body) => ({ on: { type: Boolean, default: false }, subject: { type: String, default: subject }, body: { type: String, default: body } });
@@ -13,8 +13,9 @@ const settingsSchema = new mongoose.Schema(
     version: { type: Number, default: SETTINGS_VERSION },
     // One price per size, the same for posters from the shop and for customers' own photos.
     prices: {
+      pocket: { type: Number, default: 39 },
       a5: { type: Number, default: 69 },
-      a4: { type: Number, default: 89 },
+      a4: { type: Number, default: 79 },
       a3: { type: Number, default: 99 },
       '13x19': { type: Number, default: 119 },
       split: { type: Number, default: 249 }, // 3 × A4
@@ -22,6 +23,15 @@ const settingsSchema = new mongoose.Schema(
       'split-13x19': { type: Number, default: null },
       customSplit: { type: Number, default: 329 },
     },
+    // Pocket posters (A6). Sold for every single poster and every customer photo, never as a split set or a wall spot.
+    pocket: {
+      name: { type: String, default: 'Pocket' },
+      active: { type: Boolean, default: true },
+      inCombo: { type: Boolean, default: false }, // count towards the combo offers of single posters
+      launchedAt: { type: Date, default: () => new Date() }, // the "New" badge shows for 30 days after this
+    },
+    // A wall from the wall builder costs all its spots together, less this share. Rounded to the nearest rupee.
+    wallCollectionDiscount: { type: Number, default: 20, min: 0, max: 90 },
     // The old, higher price shown struck through. Empty = not on sale. A product can have its own.
     compareAt: Object.fromEntries(LINE_SIZES.map((size) => [size, { type: Number, default: null }])),
     // In the order they are shown. kind says what they count: single posters or split sets.

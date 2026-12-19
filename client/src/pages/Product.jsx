@@ -1,12 +1,13 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { RefreshCcw, Ruler, ShieldCheck, Star, Truck } from 'lucide-react';
+import { ChevronRight, ImagePlus, RefreshCcw, Ruler, ShieldCheck, Star, Truck } from 'lucide-react';
 import BottomBar from '../components/BottomBar';
 import { InstagramIcon } from '../components/BrandIcons';
 import { OrdersNote } from '../components/CartParts';
 import Breadcrumb from '../components/Breadcrumb';
 import { Reveal } from '../components/Motion';
 import Price, { CountUp } from '../components/Price';
+import { usePhotoPoster } from '../components/custom/usePhotoPoster';
 import ComboOffers from '../components/product/ComboOffers';
 import DeliveryCheck from '../components/product/DeliveryCheck';
 import Gallery from '../components/product/Gallery';
@@ -24,7 +25,8 @@ import { useFetch } from '../hooks/useFetch';
 import { useOnScreen } from '../hooks/useOnScreen';
 import { plural, rupees } from '../utils/format';
 import { imageUrl } from '../utils/image';
-import { firstOption, shortName, sizeLabel } from '../utils/sizes';
+import { IMAGE_TYPES, withoutHeic } from '../utils/files';
+import { firstOption, pocketIsNew, shortName, sizeLabel } from '../utils/sizes';
 import { TOKENS } from '../utils/tokens';
 import NotFound from './NotFound';
 
@@ -53,9 +55,21 @@ function ProductView({ product, related }) {
   const reviews = useFetch(`/reviews?product=${product._id}&limit=20`).data?.reviews || [];
 
   const option = options.find((o) => o.size === size);
+  const set = product.type === 'set';
+
+  // "Tap to try your photo" and the upload card: the photo goes to the poster maker, in this size when it can
+  const photoInput = useRef(null);
+  const { choose, setSize: setPhotoSize } = usePhotoPoster();
+  const tryPhoto = () => photoInput.current?.click();
+  const openPhoto = async (file) => {
+    if (!file) return;
+    await choose(await withoutHeic(file));
+    if (size && !split && !set) setPhotoSize(size);
+    navigate('/custom');
+  };
   const soldOut = product.stockStatus === 'out_of_stock' || !option;
   const total = option && option.price * qty;
-  const description = product.description || `${title}, ${split ? 'a split poster in three panels' : 'an art print in four sizes'}.`;
+  const description = product.description || `${title}, ${split ? 'a split poster in three panels' : set ? `a set of ${product.count || 'several'} posters` : 'an art print in five sizes, from Pocket (A6) to 13 × 19 inches'}.`;
 
   const { category } = product;
   const shelf = category?.collection;
@@ -94,10 +108,13 @@ function ProductView({ product, related }) {
       />
       <Breadcrumb items={crumbs} />
       <div className="mt-4 grid gap-x-14 gap-y-6 lg:grid-cols-[7fr_6fr] xl:gap-x-16">
-        <Gallery product={product} size={size} />
+        <Gallery product={product} size={size} onTry={split || set ? undefined : tryPhoto} />
+        <input ref={photoInput} type="file" accept={[...IMAGE_TYPES, '.heic', '.heif'].join(',')} className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { openPhoto(e.target.files[0]); e.target.value = ''; }} />
 
         <Reveal className="min-w-0">
-          <h1 className="display text-[clamp(1.75rem,4vw,2.75rem)] leading-[1.1]">{title}</h1>
+          {product.isNew && <span className="tilt mb-3">New drop</span>}
+          <h1 className="display text-[clamp(2rem,4.5vw,3.25rem)]">{title}</h1>
+          {set && <p className="mt-1 font-medium">Set of {product.count || product.images.length} posters, {sizeLabel({ size: product.setSize || 'a4' })} each</p>}
           {product.code && <p className="mt-1.5 text-xs tracking-wide text-ink-soft">Code <span className="select-all font-semibold text-ink">{product.code}</span></p>}
           {rating && (
             <p className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1">
@@ -115,13 +132,14 @@ function ProductView({ product, related }) {
 
           <OtherFormat product={product} />
 
-          {options.length > 0 && (
+          {options.length > 0 && !set && (
             <div className="mt-6">
               <div className="mb-2.5 flex items-center justify-between">
                 <span className="font-medium">{split ? 'Size of each panel' : 'Size'}</span>
                 <button type="button" onClick={() => setGuide(true)} className="inline-flex min-h-[2rem] items-center gap-1.5 text-sm font-medium underline decoration-ink/30 underline-offset-4 hover:decoration-brand"><Ruler size={16} aria-hidden="true" /> Size guide</button>
               </div>
-              <SizeRow options={options} value={size} onChange={setSize} />
+              <SizeRow options={options} value={size} onChange={setSize} badges={pocketIsNew(settings) ? { pocket: 'New' } : {}} />
+              {size === 'pocket' && <p className="mt-2 text-sm text-ink-soft">Pocket is A6, 10.5 × 14.8 cm: for desks, mirrors and notebooks.</p>}
             </div>
           )}
 
@@ -130,18 +148,29 @@ function ProductView({ product, related }) {
             <QtyStepper box value={qty} max={MAX} onChange={setQty} />
           </div>
 
-          {!soldOut && <ComboOffers product={product} size={size} />}
+          {!soldOut && !set && (size !== 'pocket' || settings.pocket?.inCombo) && <ComboOffers product={product} size={size} />}
+
+          {!split && !set && (
+            <button type="button" onClick={tryPhoto} className="box box-press mt-6 flex w-full items-center gap-4 p-4 text-left">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-brand"><ImagePlus size={20} aria-hidden="true" /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-bold">Upload a photo</span>
+                <span className="block text-sm text-ink-soft">From your gallery. Each photo makes one poster, in any size.</span>
+              </span>
+              <ChevronRight size={20} aria-hidden="true" />
+            </button>
+          )}
 
           <div ref={buttons} className="mt-7 grid gap-3">
-            <button type="button" className="btn-dark min-h-[3.5rem] w-full text-lg" disabled={soldOut} onClick={addToCart}>{soldOut ? 'Sold out' : <span>Add to cart · <CountUp value={total} /></span>}</button>
+            <button type="button" className="btn-dark btn-pop min-h-[3.5rem] w-full text-lg" disabled={soldOut} onClick={addToCart}>{soldOut ? 'Sold out' : <span>Add to cart · <CountUp value={total} /></span>}</button>
             {instagram ? (
-              <button type="button" className="btn-primary min-h-[3.5rem] w-full text-lg" disabled={soldOut} onClick={orderOnInstagram}><InstagramIcon size={20} /> Order on Instagram</button>
+              <button type="button" className="btn-primary btn-pop min-h-[3.5rem] w-full text-lg" disabled={soldOut} onClick={orderOnInstagram}><InstagramIcon size={20} /> Order on Instagram</button>
             ) : (
               <button type="button" className="btn-primary min-h-[3.5rem] w-full text-lg" disabled={soldOut} onClick={buyNow}>Buy now</button>
             )}
           </div>
           {instagram && <OrdersNote className="mt-3" />}
-          <ul className="mt-5 grid grid-cols-3 gap-2 text-center text-xs sm:text-sm">
+          <ul className="mt-5 grid grid-cols-3 gap-2 rounded-2xl border-2 border-ink/10 bg-white py-3 text-center text-xs sm:text-sm">
             {(instagram ? TRUST_INSTAGRAM : TRUST).map(([Icon, text]) => <li key={text} className="flex flex-col items-center gap-1.5"><Icon size={20} aria-hidden="true" /> {text}</li>)}
           </ul>
 
@@ -154,7 +183,7 @@ function ProductView({ product, related }) {
             <section className="mt-8 border-t border-line pt-6">
               <h2 className="text-xl">Details</h2>
               <dl className="mt-3 divide-y divide-line">
-                <Detail name={split ? 'Each panel' : 'Size'}>{inches(size)} ({sheetOf(size).cm})</Detail>
+                <Detail name={split ? 'Each panel' : 'Size'}>{set ? `${inches(product.setSize || 'a4')} (${sheetOf(product.setSize || 'a4').cm}) each` : `${inches(size)} (${sheetOf(size).cm})`}</Detail>
                 {split && <Detail name="In the set">3 separate {shortName(size)} panels that make one picture. Hang them with a small gap.</Detail>}
                 {settings.paper && <Detail name="Paper">{settings.paper}</Detail>}
                 <Detail name="Frame">Not included</Detail>
@@ -166,7 +195,7 @@ function ProductView({ product, related }) {
       </div>
 
       <section id="reviews" className="scroll-mt-20 pt-16 lg:pt-24">
-        <Reveal as="h2" className="section-title">Reviews</Reveal>
+        <Reveal><span className="eyebrow">What people say</span><h2 className="section-title">Reviews</h2></Reveal>
         <Reveal className="mt-6 grid gap-6 lg:grid-cols-[7fr_6fr] lg:gap-16">
           {reviews.length ? (
             <ul className="grid content-start gap-4 sm:grid-cols-2">{reviews.map((r) => <li key={r._id}><ReviewCard review={r} /></li>)}</ul>
@@ -179,7 +208,7 @@ function ProductView({ product, related }) {
 
       {related.length > 0 && (
         <section className="pt-16 lg:pt-24">
-          <Reveal as="h2" className="section-title mb-8">You may also like</Reveal>
+          <Reveal className="mb-8"><span className="eyebrow">Keep looking</span><h2 className="section-title">You may also like</h2></Reveal>
           <ProductGrid even products={related} />
         </section>
       )}

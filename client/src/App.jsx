@@ -14,6 +14,9 @@ import { ADMIN_HOST, ADMIN_URL, adminOnOwnHost } from './utils/adminHost';
 // The pages people land on most are in the main file, so their posters start loading sooner. The rest load when opened.
 const CustomPrint = lazy(() => import('./pages/CustomPrint'));
 const Cart = lazy(() => import('./pages/Cart'));
+const BuildWall = lazy(() => import('./pages/BuildWall'));
+const WallCollections = lazy(() => import('./pages/WallCollections'));
+const PocketPosters = lazy(() => import('./pages/PocketPosters'));
 const CheckoutLayout = lazy(() => import('./components/checkout/CheckoutLayout'));
 const Checkout = lazy(() => import('./pages/Checkout'));
 const OrderSuccess = lazy(() => import('./pages/OrderSuccess'));
@@ -69,7 +72,11 @@ export default function App() {
         <Route path="category/:slug" element={<Category />} />
         <Route path="split-posters" element={<Shop fixedType="split" />} />
         <Route path="product/:slug" element={<Product />} />
-        <Route path="custom-print" element={<CustomPrint />} />
+        <Route path="custom" element={<CustomPrint />} />
+        <Route path="custom-print" element={<Navigate to="/custom" replace />} />
+        <Route path="build-your-wall" element={<BuildWall />} />
+        <Route path="wall-collections" element={<WallCollections />} />
+        <Route path="pocket-posters" element={<PocketPosters />} />
         <Route path="polaroids" element={<Switch on="polaroidsEnabled" otherwise="/"><Polaroids /></Switch>} />
         <Route path="cart" element={<Cart />} />
         <Route path="order-success" element={<OrderSuccess />} />

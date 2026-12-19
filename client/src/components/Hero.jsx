@@ -42,10 +42,10 @@ export default function Hero() {
           {HEADING.split(' ').map((word, i) => <span key={i} aria-hidden="true" className="hero-word">{word === KEY_WORD ? <span className="mark">{word}</span> : word}&nbsp;</span>)}
         </h1>
         <div className="hero-late">
-          <p className="hero-sub">Posters from {rupees(priceFrom(settings.prices))}. Free delivery across India.</p>
+          <p className="hero-sub">Posters from {rupees(priceFrom(settings.prices, settings))}. Free delivery across India.</p>
           <div className="hero-buttons">
             <Link to="/shop" className="btn btn-primary">Shop posters</Link>
-            <Link to="/custom-print" className="btn btn-light group">Print your own <ArrowRight size={16} className="nudge" aria-hidden="true" /></Link>
+            <Link to="/custom" className="btn btn-light group">Print your own <ArrowRight size={16} className="nudge" aria-hidden="true" /></Link>
           </div>
         </div>
       </div>

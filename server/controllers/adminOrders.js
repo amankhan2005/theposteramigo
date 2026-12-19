@@ -16,8 +16,7 @@ import { monthMoney } from './finance.js';
 import { balanceOf, inr, orderTotals, paymentTotals } from '../utils/money.js';
 import { EMAIL_NAMES, METHOD_LABEL, PAYMENT_LABEL } from '../utils/orderEmails.js';
 import { actor, addPayment, afterOrderConfirmed, applyPayments, audit, changeStatus, removePayment, STATUS_NAMES } from '../utils/orderOps.js';
-import { forShop, priceCart } from '../utils/priceCart.js';
-import { kindOf } from '../utils/sizes.js';
+import { forShop, offerKind, priceCart } from '../utils/priceCart.js';
 import { printFiles } from '../utils/storage.js';
 import { csv, xlsx } from '../utils/sheets.js';
 
@@ -127,7 +126,7 @@ async function priceOrder({ items, discount, extraDiscount, shippingFee }, exist
     const { product, code, title, size, image, isCustom, customImage, crop, price } = byInput.get(n);
     return { product, code, title, size, image, isCustom, customImage, crop, price: input.price ?? price, qty: input.qty };
   });
-  const offerLines = lines.filter((l) => !l.extra).map((l) => ({ price: l.price, qty: l.qty, kind: kindOf(l.size) }));
+  const offerLines = lines.filter((l) => !l.extra).map((l) => ({ price: l.price, qty: l.qty, kind: offerKind(l.size, settings) }));
   const totals = orderTotals({ lines: offerLines, extras: lines.filter((l) => l.extra), settings, discount, extraDiscount, shippingFee });
   return { lines, totals, settings };
 }

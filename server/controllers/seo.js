@@ -6,7 +6,7 @@ import { env } from '../config/env.js';
 import { optionsOf } from '../utils/priceCart.js';
 import { escapeHtml } from '../utils/misc.js';
 
-const STATIC_PATHS = ['/', '/shop', '/new', '/polaroids', '/custom-print', '/faq', '/collab', '/about', '/track-order', '/contact',
+const STATIC_PATHS = ['/', '/shop', '/new', '/polaroids', '/custom', '/build-your-wall', '/wall-collections', '/pocket-posters', '/faq', '/collab', '/about', '/track-order', '/contact',
   '/policies/shipping', '/policies/refunds', '/policies/privacy', '/policies/terms'];
 
 export async function sitemap(_req, res) {

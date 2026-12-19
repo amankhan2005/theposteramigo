@@ -27,7 +27,7 @@ export default function Collection() {
       side={collection?.collage.length > 1 && (
         <m.div initial={false} whileHover="open" animate="rest" className="w-[23rem] pb-5 pt-2"><Fan eager images={collection.collage} step={42} turn={4} width="8rem" sizes="130px" /></m.div>
       )}
-      seo={collection && { title: `${collection.name} posters`, canonical: `/collections/${slug}`, description: `${collection.description} ${plural(collection.count, 'poster')} from ${rupees(priceFrom(settings.prices))}, with free delivery across India.` }}
+      seo={collection && { title: `${collection.name} posters`, canonical: `/collections/${slug}`, description: `${collection.description} ${plural(collection.count, 'poster')} from ${rupees(priceFrom(settings.prices, settings))}, with free delivery across India.` }}
       chips={collection && !inner.length ? null : collection ? <ChipRow label={`Categories in ${collection.name}`} items={[{ to: `/collections/${slug}`, name: 'All', count: collection.count, on: true }, ...inner.map((c) => ({ to: `/category/${c.slug}`, name: c.name, count: c.count }))]} /> : ' '}
     >
       <div className="wrap pt-2"><FilterBar browse={browse} /></div>

@@ -38,7 +38,7 @@ export default function Products() {
               <div className="min-w-0 flex-1">
                 <Link to={`${ADMIN}/products/${p._id}`} className="font-semibold hover:underline">{p.title}</Link>
                 <p className="text-sm text-ink-soft">
-                  {p.type === 'split' ? 'Split' : 'All sizes'} · {p.category?.name} · {p.type === 'split' ? rupees(p.price ?? settings.prices.split) : `from ${rupees(priceFrom(settings.prices))}`}
+                  {p.type === 'split' ? 'Split' : 'All sizes'} · {p.category?.name} · {p.type === 'split' ? rupees(p.price ?? settings.prices.split) : `from ${rupees(priceFrom(settings.prices, settings))}`}
                   {p.isBestSeller && ' · Best seller'}
                 </p>
                 {(!p.isActive || p.stockStatus === 'out_of_stock') && <p className="text-sm font-semibold text-error">{!p.isActive ? 'Hidden' : 'Out of stock'}</p>}

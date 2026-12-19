@@ -6,6 +6,7 @@ import { useDialog } from '../hooks/useDialog';
 import { plural } from '../utils/format';
 import { innerCategories } from '../utils/shop';
 import CategoryThumb from './CategoryThumb';
+import { customiseLinks, HELP_LINKS } from '../config/nav';
 
 /** A collection that opens to show its categories. One without inner categories is a plain link. */
 function Shelf({ collection: c, open, onToggle, onClose }) {
@@ -56,7 +57,8 @@ export default function MobileMenu({ onClose, user }) {
     if (q) navigate(`/shop?search=${encodeURIComponent(q)}`);
     onClose();
   };
-  const pages = [...(hasSplits ? [['/split-posters', 'Split Posters']] : []), ['/custom-print', 'Custom Print'], ...(settings.polaroidsEnabled ? [['/polaroids', 'Polaroids']] : []), ['/collab', 'Creator collab'], ['/track-order', 'Track Order'], ['/account', user ? 'Account' : 'Log in'], ['/faq', 'FAQ'], ['/contact', 'Contact']];
+  const posters = [['/new', 'New arrivals'], ['/shop', 'All posters'], ...(settings.pocket?.active ? [['/pocket-posters', 'Pocket posters']] : []), ...(hasSplits ? [['/split-posters', 'Split posters']] : [])];
+  const groups = [['Customise', customiseLinks(settings)], ['Help', [...HELP_LINKS, ['/account', user ? 'Account' : 'Log in']]]];
   const underline = (on) => `border-b-[3px] ${on ? 'border-brand font-semibold' : 'border-transparent'}`;
 
   return (
@@ -71,16 +73,22 @@ export default function MobileMenu({ onClose, user }) {
           <button data-autofocus className="icon-btn shrink-0" onClick={onClose} aria-label="Close menu"><X size={20} /></button>
         </div>
         <div className="flex-1 overflow-y-auto overscroll-contain px-4 pb-8 pt-5">
-          <h2 className="text-sm font-medium text-ink-soft">Shop by collection</h2>
+          <Link to="/build-your-wall" onClick={onClose} className="btn-primary btn-pop mb-5 w-full">Build your wall</Link>
+          <h2 className="eyebrow">Posters</h2>
           <ul className="mt-2">
             {collections.map((c) => <Shelf key={c.slug} collection={c} open={open === c.slug} onToggle={() => setOpen(open === c.slug ? null : c.slug)} onClose={onClose} />)}
-            <li className="flex gap-6">{[['/new', 'New posters'], ['/shop', 'All posters']].map(([to, label]) => <NavLink key={to} to={to} onClick={onClose} className="py-3">{({ isActive }) => <span className={isActive ? underline(true) : 'link'}>{label}</span>}</NavLink>)}</li>
+            <li className="flex flex-wrap gap-x-6">{posters.map(([to, label]) => <NavLink key={to} to={to} onClick={onClose} className="py-3">{({ isActive }) => <span className={isActive ? underline(true) : 'link'}>{label}</span>}</NavLink>)}</li>
           </ul>
-          <ul className="mt-3 border-t border-line pt-3">
-            {pages.map(([to, label]) => (
-              <li key={to}><NavLink to={to} onClick={onClose} className="block py-3 text-lg">{({ isActive }) => <span className={underline(isActive)}>{label}</span>}</NavLink></li>
-            ))}
-          </ul>
+          {groups.map(([title, links]) => (
+            <div key={title} className="mt-3 border-t border-line pt-4">
+              <h2 className="eyebrow">{title}</h2>
+              <ul className="mt-1">
+                {links.map(([to, label]) => (
+                  <li key={to}><NavLink to={to} onClick={onClose} className="block py-2.5 text-lg">{({ isActive }) => <span className={underline(isActive)}>{label}</span>}</NavLink></li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </div>
       </nav>
     </div>

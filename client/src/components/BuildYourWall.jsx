@@ -30,7 +30,7 @@ export default function BuildYourWall() {
           <p className="mx-auto mt-4 max-w-xs text-[1.0625rem] lg:mx-0 lg:text-lg">Mix any posters you like. The more you pick, the more you get free.</p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-3 lg:justify-start">
             <Link to="/shop" className="btn-primary">Shop posters</Link>
-            <Link to="/custom-print" className="inline-flex min-h-[2.75rem] items-center gap-1.5 font-bold underline-offset-4 hover:underline">Print your own <ArrowRight size={16} aria-hidden="true" /></Link>
+            <Link to="/custom" className="inline-flex min-h-[2.75rem] items-center gap-1.5 font-bold underline-offset-4 hover:underline">Print your own <ArrowRight size={16} aria-hidden="true" /></Link>
           </div>
         </Reveal>
       </div>

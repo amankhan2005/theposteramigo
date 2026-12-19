@@ -16,6 +16,16 @@ const cartSchema = new mongoose.Schema(
         isCustom: { type: Boolean, default: false },
         customImage: { type: { _id: false, public_id: String }, default: undefined }, // an Upload of the customer's photo
         crop: { type: { _id: false, x: Number, y: Number, w: Number, h: Number, rotate: Number, photoW: Number, photoH: Number }, default: undefined },
+        // A wall from the wall builder: which layout or mockup, and the poster or photo in each spot
+        wall: {
+          type: {
+            _id: false,
+            source: String,
+            id: mongoose.Schema.Types.ObjectId,
+            slots: [{ _id: false, n: Number, productId: mongoose.Schema.Types.ObjectId, photo: { type: { _id: false, public_id: String }, default: undefined }, crop: { type: { _id: false, x: Number, y: Number, w: Number, h: Number, rotate: Number, photoW: Number, photoH: Number }, default: undefined } }],
+          },
+          default: undefined,
+        },
       },
     ],
   },

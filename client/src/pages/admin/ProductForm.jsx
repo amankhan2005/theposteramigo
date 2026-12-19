@@ -11,7 +11,7 @@ import { CategoryOptions, useShelves } from './shelves';
 import { attempt, Check, ImageUploader, Title } from './ui';
 import { ADMIN } from '../../utils/adminHost';
 
-const BLANK = { title: '', description: '', category: '', categories: [], featured: false, type: 'a4', price: '', compareAt: {}, images: [], tags: '', counterpart: '', isBestSeller: false, isActive: true, stockStatus: 'in_stock' };
+const BLANK = { title: '', description: '', category: '', categories: [], featured: false, type: 'a4', price: '', setSize: 'a4', compareAt: {}, images: [], tags: '', counterpart: '', isBestSeller: false, isActive: true, stockStatus: 'in_stock' };
 
 export default function ProductForm() {
   const { id } = useParams();
@@ -36,13 +36,15 @@ export default function ProductForm() {
   const set = (changes) => setForm((f) => ({ ...f, ...changes }));
   const bind = (name) => ({ value: form[name], onChange: (e) => set({ [name]: e.target.value }) });
 
-  const sizes = form.type === 'split' ? SPLIT_SIZES : SIZE_KEYS;
+  const set_ = form.type === 'set';
+  const sizes = form.type === 'split' ? SPLIT_SIZES : set_ ? [] : SIZE_KEYS;
 
   const submit = async (e) => {
     e.preventDefault();
     const body = {
       title: form.title, description: form.description, category: form.category, categories: form.categories, featured: form.featured, type: form.type,
-      price: form.type !== 'split' || form.price === '' ? null : Number(form.price),
+      price: form.type === 'a4' || form.price === '' ? null : Number(form.price),
+      ...(set_ && { setSize: form.setSize || 'a4' }),
       compareAt: Object.fromEntries(sizes.map((size) => [size, form.compareAt[size] ?? null])),
       images: form.images.map(({ url, public_id }) => ({ url, public_id })),
       tags: form.tags.split(','), counterpart: form.counterpart || null,
@@ -62,8 +64,8 @@ export default function ProductForm() {
       <form onSubmit={submit} className="max-w-3xl space-y-6">
         <section>
           <h2 className="label">Images</h2>
-          <ImageUploader images={form.images} onChange={(images) => set({ images })} />
-          <p className="mt-2 text-sm text-ink-soft">{form.type === 'split' ? 'Upload one wide image (about 63 × 29.7). The shop cuts it into three panels.' : 'The main image should be the poster itself in A4 shape (21 × 29.7). For a sharp 13 × 19 inch print it needs at least 1950 × 2850 pixels.'}</p>
+          <ImageUploader images={form.images} max={set_ ? 24 : 8} onChange={(images) => set({ images })} />
+          <p className="mt-2 text-sm text-ink-soft">{set_ ? 'One image per poster in the set, in A4 shape. The first is the cover. Up to 24.' : form.type === 'split' ? 'Upload one wide image (about 63 × 29.7). The shop cuts it into three panels.' : 'The main image should be the poster itself in A4 shape (21 × 29.7). For a sharp 13 × 19 inch print it needs at least 1950 × 2850 pixels.'}</p>
         </section>
         <div className="grid gap-5 sm:grid-cols-2">
           <Field label="Title" required maxLength={120} className="sm:col-span-2" {...bind('title')} />
@@ -73,17 +75,24 @@ export default function ProductForm() {
             {shelves && <CategoryOptions shelves={shelves} />}
           </Field>
           <Field label="Type" as="select" value={form.type} onChange={(e) => set({ type: e.target.value, counterpart: '' })}>
-            <option value="a4">Single poster, all four sizes</option><option value="split">Split poster</option>
+            <option value="a4">Single poster, all five sizes</option><option value="split">Split poster</option><option value="set">Set of posters, sold whole</option>
           </Field>
-          {form.type === 'split'
+          {set_ ? (
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Price of the set" type="number" min="1" inputMode="numeric" placeholder="Not sold" hint="Without a price the set is not for sale." {...bind('price')} />
+              <Field label="Each poster" as="select" {...bind('setSize')}><option value="a5">A5</option><option value="a4">A4</option><option value="a3">A3</option><option value="13x19">13 × 19 in</option></Field>
+            </div>
+          ) : form.type === 'split'
             ? <Field label="Own price (optional)" type="number" min="1" inputMode="numeric" placeholder={String(settings.prices.split)} hint={`For 3 × A4. Leave empty to use the standard price, ${rupees(settings.prices.split)}.`} {...bind('price')} />
             : <div><p className="label">Price</p><p className="text-ink-soft">{SIZE_KEYS.map((size) => `${SIZES[size].name} ${rupees(settings.prices[size])}`).join(', ')}. Change these in Settings.</p></div>}
           <Field label="Stock" as="select" {...bind('stockStatus')}><option value="in_stock">In stock</option><option value="out_of_stock">Out of stock</option></Field>
           <Field label="Tags" placeholder="sunset, beach, retro" hint="Separate with commas. Used by search." {...bind('tags')} />
-          <Field label={`Same design as ${form.type === 'a4' ? 'a split poster' : 'a single poster'}`} as="select" hint="Links the two on the product page." {...bind('counterpart')}>
-            <option value="">Not available</option>
-            {options.map((p) => <option key={p._id} value={p._id}>{p.title}</option>)}
-          </Field>
+          {!set_ && (
+            <Field label={`Same design as ${form.type === 'a4' ? 'a split poster' : 'a single poster'}`} as="select" hint="Links the two on the product page." {...bind('counterpart')}>
+              <option value="">Not available</option>
+              {options.filter((p) => p.type !== 'set').map((p) => <option key={p._id} value={p._id}>{p.title}</option>)}
+            </Field>
+          )}
         </div>
         {shelves && (
           <fieldset>
@@ -100,13 +109,13 @@ export default function ProductForm() {
             </div>
           </fieldset>
         )}
-        <fieldset>
+        {!set_ && <fieldset>
           <legend className="label">Old price, shown struck through (optional)</legend>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {sizes.map((size) => <Field key={size} label={form.type === 'split' ? `3 × ${sheetOf(size).name}` : SIZES[size].name} type="number" min="0" inputMode="numeric" placeholder={String(settings.compareAt?.[size] ?? 'None')} value={form.compareAt[size] ?? ''} onChange={(e) => set({ compareAt: { ...form.compareAt, [size]: e.target.value } })} />)}
           </div>
           <p className="mt-1.5 text-sm text-ink-soft">Leave empty to use the one from Settings. 0 means this product is never on sale. It must be higher than the price to show.</p>
-        </fieldset>
+        </fieldset>}
         <div className="flex flex-wrap gap-6">
           <Check label="Visible in shop" checked={form.isActive} onChange={(e) => set({ isActive: e.target.checked })} />
           <Check label="Pinned to the front" checked={form.featured} onChange={(e) => set({ featured: e.target.checked })} />

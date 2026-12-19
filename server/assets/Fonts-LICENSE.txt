@@ -1,5 +1,5 @@
-DM Sans (DMSans-Regular.ttf, DMSans-Bold.ttf): Copyright 2014 The DM Sans Project Authors (https://github.com/googlefonts/dm-fonts).
+Rubik (Rubik-Regular.ttf, Rubik-Medium.ttf, Rubik-Bold.ttf): Copyright 2015 The Rubik Project Authors (https://github.com/googlefonts/rubik).
 Anton (Anton-Regular.ttf): Copyright 2020 The Anton Project Authors (https://github.com/googlefonts/AntonFont).
 
 Both are licensed under the SIL Open Font License, Version 1.1: https://openfontlicense.org
-They are used in the invoice and label PDFs.
+They are used in the invoice, label and print sheet PDFs.

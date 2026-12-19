@@ -11,7 +11,7 @@ const YELLOW = '#FFD400';
 const GREY = '#6B6B6B';
 const LINE = '#E5E5E0';
 const PAPER = '#F4F4F0';
-const SANS = "'DM Sans', Helvetica, Arial, sans-serif";
+const SANS = "Rubik, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif";
 const DISPLAY = "Anton, Impact, 'Arial Narrow', Arial, sans-serif";
 const INSTAGRAM = 'https://www.instagram.com/theposteramigo/';
 
@@ -28,7 +28,7 @@ export const EMAIL_NAMES = {
 
 export const METHOD_LABEL = { upi: 'UPI', cash: 'Cash', bank: 'Bank transfer', razorpay: 'Paid online (Razorpay)', cod: 'Cash on Delivery', other: 'Other' };
 export const PAYMENT_LABEL = { unpaid: 'Not paid yet', partial: 'Partly paid', paid: 'Paid', refunded: 'Refunded' };
-const SIZE_LABEL = { a5: 'A5', a4: 'A4', a3: 'A3', '13x19': '13 × 19 in', split: 'Split set, 3 × A4', 'split-a3': 'Split set, 3 × A3', 'split-13x19': 'Split set, 3 × 13 × 19 in', pack: 'Pack' };
+const SIZE_LABEL = { pocket: 'Pocket (A6)', set: 'Set', wall: 'Wall', a5: 'A5', a4: 'A4', a3: 'A3', '13x19': '13 × 19 in', split: 'Split set, 3 × A4', 'split-a3': 'Split set, 3 × A3', 'split-13x19': 'Split set, 3 × 13 × 19 in', pack: 'Pack' };
 
 const firstName = (name = '') => name.trim().split(/\s+/)[0] || 'there';
 const day = (d) => new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' });
@@ -139,7 +139,7 @@ function frame({ preview, body, settings }) {
 <mj-head>
   <mj-title>${esc(preview)}</mj-title>
   <mj-preview>${esc(preview)}</mj-preview>
-  <mj-font name="DM Sans" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;700&amp;display=swap" />
+  <mj-font name="Rubik" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&amp;display=swap" />
   <mj-font name="Anton" href="https://fonts.googleapis.com/css2?family=Anton&amp;display=swap" />
   <mj-attributes>
     <mj-all font-family="${SANS}" />

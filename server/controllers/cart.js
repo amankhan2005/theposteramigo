@@ -3,10 +3,16 @@ import Product from '../models/Product.js';
 import Settings from '../models/Settings.js';
 import Upload from '../models/Upload.js';
 import { cartKey, mergeCarts } from '../utils/cartMerge.js';
-import { optionsOf } from '../utils/priceCart.js';
+import { optionsOf, priceCart } from '../utils/priceCart.js';
+import { WALL } from '../utils/sizes.js';
 
-const plain = ({ productId, size, qty, isCustom, customImage, crop }) =>
-  isCustom ? { isCustom: true, size, qty, customImage: { public_id: customImage.public_id }, crop: crop || undefined } : { productId: String(productId), size, qty };
+const plainWall = ({ source, id, slots }) => ({
+  source, id: String(id),
+  slots: slots.map(({ n, productId, photo, crop }) => (photo?.public_id ? { n, photo: { public_id: photo.public_id }, crop: crop || undefined } : { n, productId: String(productId) })),
+});
+const plain = ({ productId, size, qty, isCustom, customImage, crop, wall }) =>
+  size === WALL ? { size, qty, wall: plainWall(wall) }
+    : isCustom ? { isCustom: true, size, qty, customImage: { public_id: customImage.public_id }, crop: crop || undefined } : { productId: String(productId), size, qty };
 
 /**
  * Checks every line against the catalogue as it is now. Posters that were removed or unpublished, sizes no
@@ -25,12 +31,21 @@ async function check(items) {
   const upload = new Map(uploads.map((u) => [u.public_id, u]));
   const kept = [];
   const dropped = [];
+  // Walls are checked spot by spot, the same way the cart prices them
+  const walls = items.filter((i) => i.size === WALL);
+  const wallLines = walls.length ? (await priceCart(walls.map(plain))).lines : [];
   for (const item of items) {
+    if (item.size === WALL) {
+      const line = wallLines[walls.indexOf(item)];
+      if (!line?.available) { dropped.push(line?.title || 'A wall'); continue; }
+      kept.push({ ...plain(item), title: line.title, image: line.image, price: line.price, fullPrice: line.fullPrice, spots: line.wall.slots.map(({ n, size, title, code, slug, image, crop, isCustom }) => ({ n, size, title, code, slug, image, crop, isCustom })) });
+      continue;
+    }
     if (item.isCustom) {
       const photo = upload.get(item.customImage?.public_id);
       const price = item.size === 'split' ? settings.prices.customSplit : settings.prices[item.size];
       if (!photo || !price) { dropped.push('Your photo poster'); continue; }
-      kept.push({ ...plain(item), title: item.size === 'split' ? 'Custom split poster' : 'Custom poster', image: photo.url, customImage: { public_id: photo.public_id, url: photo.url }, price });
+      kept.push({ ...plain(item), title: item.size === 'split' ? 'Custom split poster' : item.size === 'pocket' ? 'Custom pocket poster' : 'Custom poster', image: photo.url, customImage: { public_id: photo.public_id, url: photo.url }, price });
       continue;
     }
     const p = product.get(String(item.productId));
@@ -46,7 +61,8 @@ async function save(user, items) {
   return cart.updatedAt;
 }
 
-const toItems = (cart) => (cart?.items || []).map((i) => (i.isCustom ? { isCustom: true, size: i.size, qty: i.qty, customImage: { public_id: i.customImage?.public_id }, crop: i.crop } : { productId: String(i.productId), size: i.size, qty: i.qty }));
+const toItems = (cart) => (cart?.items || []).map((i) => (i.size === WALL && i.wall ? { size: i.size, qty: i.qty, wall: i.wall }
+  : i.isCustom ? { isCustom: true, size: i.size, qty: i.qty, customImage: { public_id: i.customImage?.public_id }, crop: i.crop } : { productId: String(i.productId), size: i.size, qty: i.qty }));
 
 /** The saved cart, checked against today's catalogue. */
 export async function getCart(req, res) {

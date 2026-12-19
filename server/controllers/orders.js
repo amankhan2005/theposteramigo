@@ -168,7 +168,11 @@ const stack = ({ widthIn, heightIn, ratio, prints }) => ({
 const summary = (o) => ({
   orderNumber: o.orderNumber,
   createdAt: o.createdAt,
-  items: o.items.map(({ title, code, size, type, image, isCustom, extra, crop, price, qty, pack }) => ({ title, code, size, type, image, isCustom, extra, crop, price, qty, pack: pack?.prints?.length ? stack(pack) : undefined })),
+  items: o.items.map(({ title, code, size, type, image, isCustom, extra, crop, price, qty, pack, wall, count }) => ({
+    title, code, size, type, image, isCustom, extra, crop, price, qty, count,
+    pack: pack?.prints?.length ? stack(pack) : undefined,
+    wall: wall ? { name: wall.name, fullPrice: wall.fullPrice, slots: wall.slots.map(({ n, size: s, title: t, code: c, image: i, isCustom: own }) => ({ n, size: s, title: t, code: c, image: own ? undefined : i, isCustom: own })) } : undefined,
+  })),
   subtotal: o.subtotal,
   discount: o.discount,
   extraDiscount: o.extraDiscount,

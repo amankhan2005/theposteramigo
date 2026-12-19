@@ -7,6 +7,7 @@ import api, { API_URL } from '../../api/client';
 import Field from '../../components/Field';
 import { Row } from '../../components/CartParts';
 import LineImage from '../../components/LineImage';
+import { imageUrl } from '../../utils/image';
 import Modal from '../../components/Modal';
 import Polaroid from '../../components/polaroids/Polaroid';
 import { BackLink, ErrorState, Spinner } from '../../components/States';
@@ -147,6 +148,24 @@ function Items({ order }) {
               <p className="font-semibold">{i.title}{i.code && <span className="ml-2 text-sm font-normal text-ink-soft">{i.code}</span>}</p>
               <p className="text-sm text-ink-soft">{!i.extra && <><strong className="text-ink">{sizeLabel(i, { long: true })}</strong> · </>}{rupees(i.price)} × <strong className="text-ink">{i.qty}</strong> = {rupees(i.price * i.qty)}</p>
               {i.size === PACK ? <PackFiles item={i} line={n} order={order} /> : i.isCustom && <CustomImage item={i} orderNumber={order.orderNumber} />}
+              {i.wall && (
+                <div className="mt-2">
+                  <p className="text-sm text-ink-soft">{i.wall.name}{i.wall.fullPrice > i.price && <> · full price <s>{rupees(i.wall.fullPrice)}</s></>}</p>
+                  <ol className="mt-2 grid gap-2 sm:grid-cols-2">
+                    {i.wall.slots.map((s) => (
+                      <li key={s.n} className="flex items-start gap-2.5 rounded-lg border border-line p-2 text-sm">
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand text-xs font-bold">{s.n}</span>
+                        {!s.isCustom && s.image && <img src={imageUrl(s.image, 120)} alt="" className="h-12 w-9 rounded object-cover" />}
+                        <span className="min-w-0 flex-1">
+                          <span className="block font-medium">{s.isCustom ? 'Customer photo' : s.title}{s.code && <span className="ml-1 text-xs text-ink-soft">{s.code}</span>}</span>
+                          <span className="block text-ink-soft">{sizeLabel({ size: s.size }, { long: true })}</span>
+                          {s.isCustom && s.customImage && <CustomImage item={{ ...s, size: s.size }} orderNumber={`${order.orderNumber}-spot-${s.n}`} />}
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
             </div>
           </li>
         ))}

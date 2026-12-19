@@ -30,7 +30,7 @@ export default function Shop({ fixedType }) {
         noindex: Boolean(search),
         description: fixedType
           ? `One design across three panels, from ${rupees(settings.prices.split)} a set. Free delivery across India.`
-          : `Shop posters from ${rupees(priceFrom(settings.prices))}. A5, A4, A3 and 13 × 19 inch prints, with free delivery across India.`,
+          : `Shop posters from ${rupees(priceFrom(settings.prices, settings))}. Pocket, A5, A4, A3 and 13 × 19 inch prints, with free delivery across India.`,
       }}
       chips={!fixedType && <ChipRow label="Collections" items={[{ to: '/shop', name: 'All', on: !search }, { to: '/new', name: 'New' }, ...collections.map((c) => ({ to: `/collections/${c.slug}`, name: c.name, count: c.count }))]} />}
     >
@@ -39,7 +39,7 @@ export default function Shop({ fixedType }) {
         <Results
           browse={browse}
           empty={fixedType
-            ? <EmptyState title="New split posters are on the way" action={<Link to="/custom-print" className="btn-primary">Print your own split</Link>}>Until then, we can turn your own photo into a three-panel split for {rupees(settings.prices.customSplit)}.</EmptyState>
+            ? <EmptyState title="New split posters are on the way" action={<Link to="/custom" className="btn-primary">Print your own split</Link>}>Until then, we can turn your own photo into a three-panel split for {rupees(settings.prices.customSplit)}.</EmptyState>
             : undefined}
         />
       </div>

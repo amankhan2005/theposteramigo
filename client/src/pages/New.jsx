@@ -17,7 +17,7 @@ export default function New() {
     <PageLayout
       crumbs={[['New posters', '/new']]} title="New posters" side={<HeaderIcon icon={Sparkles} />}
       text={ready ? `${plural(browse.total, 'poster')} from the last 30 days, newest first` : 'Everything from the last 30 days, newest first'}
-      seo={{ description: `The latest posters at The Poster Amigo, from ${rupees(priceFrom(settings.prices))}. New designs every week, with free delivery across India.` }}
+      seo={{ description: `The latest posters at The Poster Amigo, from ${rupees(priceFrom(settings.prices, settings))}. New designs every week, with free delivery across India.` }}
       chips={<ChipRow label="Collections" items={[{ to: '/shop', name: 'All' }, { to: '/new', name: 'New', on: true }, ...collections.map((c) => ({ to: `/collections/${c.slug}`, name: c.name, count: c.count }))]} />}
     >
       <div className="wrap pt-2"><FilterBar browse={browse} /></div>

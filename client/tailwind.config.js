@@ -9,6 +9,7 @@ export default {
         brand: { DEFAULT: theme.yellow, dark: theme.yellowHover, pressed: theme.yellowPressed },
         ink: { DEFAULT: theme.ink, soft: theme.grey },
         mist: theme.mist,
+        paper: theme.paper,
         surface: theme.surface,
         line: theme.line,
         photoWall: theme.photoWall,
@@ -16,7 +17,7 @@ export default {
         success: theme.success,
       },
       fontFamily: {
-        sans: ['"DM Sans"', 'system-ui', 'sans-serif'],
+        sans: ['Rubik', 'system-ui', '-apple-system', '"Segoe UI"', 'sans-serif'],
         display: ['Anton', 'Impact', '"Arial Narrow"', '"Anton Fallback"', 'sans-serif'],
       },
       fontSize: {
@@ -33,6 +34,9 @@ export default {
         print: '0 0 0 1px rgb(17 17 17 / .05), 0 2px 4px rgb(17 17 17 / .12), 0 22px 44px -14px rgb(17 17 17 / .38)',
         // A sheet of paper resting on a wall: a tight contact shadow plus a soft one below.
         paper: '0 0 0 1px rgb(17 17 17 / .04), 0 1px 2px rgb(17 17 17 / .10), 0 10px 20px -8px rgb(17 17 17 / .22)',
+        // Cards and important buttons: a hard shadow, offset down and right
+        hard: '4px 4px 0 #111',
+        'hard-sm': '2px 2px 0 #111',
       },
       aspectRatio: { a4: '1 / 1.414' },
       maxWidth: { page: '80rem' },
@@ -46,10 +50,14 @@ export default {
         pop: { from: { opacity: 0, transform: 'scale(.6)' } },
         fill: { from: { transform: 'scaleX(0)' } },
         shake: { '20%, 60%': { transform: 'translateX(-5px)' }, '40%, 80%': { transform: 'translateX(5px)' } },
+        drop: { '0%': { opacity: 0, transform: 'translateY(-14%) scale(1.06)' }, '70%': { opacity: 1, transform: 'translateY(1.5%) scale(.995)' }, '100%': { transform: 'none' } },
+        grow: { from: { transform: 'scaleX(0)' } },
+        growY: { from: { transform: 'scaleY(0)' } },
       },
       animation: {
         fade: 'fade .2s cubic-bezier(.2,.8,.2,1)', slide: 'slide .3s cubic-bezier(.2,.8,.2,1)', rise: 'rise .3s cubic-bezier(.2,.8,.2,1)', sheet: 'sheet .3s cubic-bezier(.2,.8,.2,1)',
         pop: 'pop .25s cubic-bezier(.2,.8,.2,1)', fill: 'fill .4s cubic-bezier(.2,.8,.2,1)', shake: 'shake .35s ease-in-out',
+        drop: 'drop .32s cubic-bezier(.2,.8,.2,1)', grow: 'grow .35s cubic-bezier(.2,.8,.2,1)', growY: 'growY .35s cubic-bezier(.2,.8,.2,1)',
       },
       transitionTimingFunction: { DEFAULT: 'cubic-bezier(.2,.8,.2,1)' },
     },

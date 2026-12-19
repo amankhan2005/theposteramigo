@@ -51,9 +51,12 @@ export function nextOfferNudge(units, offers) {
   return null;
 }
 
-const KINDS = ['single', 'split', 'pack']; // packs of polaroids cost their full price and never count for an offer
+// Only single posters and split sets have offers. Polaroid packs, pocket posters (unless Settings counts them as
+// single posters), sets and walls cost their full price and never count for an offer.
+const KINDS = ['single', 'split', 'pack', 'pocket', 'set', 'wall'];
+const WITH_OFFERS = ['single', 'split'];
 const kindOfLine = (line) => line.kind || 'single';
-const offersFor = (kind, offers) => (kind === 'pack' ? [] : offers.filter((o) => (o.kind || 'single') === kind));
+const offersFor = (kind, offers) => (WITH_OFFERS.includes(kind) ? offers.filter((o) => (o.kind || 'single') === kind) : []);
 
 /**
  * What is left to pay once the cheapest posters are made free.
@@ -110,11 +113,12 @@ export function calculateTotals(lines, { offers = [], minOrder = 0, prices = {} 
   const { units, subtotal, discount, free, applied, groups, payable } = applyOffers(lines, offers);
   const add = Math.max(0, minOrder - payable);
   return {
-    itemCount: units,
+    // Prints in the box: a wall counts each of its posters, a set each poster in it
+    itemCount: lines.reduce((n, l) => n + l.qty * (l.wall?.slots?.length || (l.size === 'set' && l.count) || 1), 0),
     subtotal,
     discount,
     freeUnits: free,
-    groups, // { single: { units, free }, split: { units, free }, pack: { units, free: 0 } }
+    groups, // { single: { units, free }, split: …, pack, pocket, set, wall: { units, free: 0 } }
     appliedOffers: applied,
     total: payable,
     nudge: closestNudge(groups, offers),

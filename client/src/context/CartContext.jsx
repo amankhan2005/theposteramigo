@@ -17,23 +17,30 @@ export const MAX_QTY = 50;
 const SAVE_DELAY = 500;
 const RETRY_DELAYS = [2000, 5000, 10000, 30000];
 
-const keyOf = ({ isCustom, customImage, crop, productId, size, packId }) =>
-  size === PACK ? `pack:${packId}` : isCustom ? `custom:${size}:${customImage.public_id}:${crop ? [crop.x, crop.y, crop.w, crop.rotate] : ''}` : `${productId}:${size}`;
+/** A wall is the same line only with the same layout and the same thing in every spot (as on the server). */
+export const wallKeyOf = ({ wall }) => `wall:${wall.source}:${wall.id}:${wall.slots.map((s) => `${s.n}=${s.productId || s.photo?.public_id}`).join(',')}`;
+
+const keyOf = (item) => {
+  const { isCustom, customImage, crop, productId, size, packId } = item;
+  if (size === 'wall') return wallKeyOf(item);
+  return size === PACK ? `pack:${packId}` : isCustom ? `custom:${size}:${customImage.public_id}:${crop ? [crop.x, crop.y, crop.w, crop.rotate] : ''}` : `${productId}:${size}`;
+};
 
 // Carts saved before there were sizes have a type ("a4" or "split") and no size
 const read = () => {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
     if (!Array.isArray(saved)) return [];
-    return saved.filter((i) => i?.qty > 0 && (i.productId || i.customImage || i.photos?.length)).map((i) => (i.size ? i : { ...i, size: i.type || DEFAULT_SIZE })).map((i) => ({ ...i, key: keyOf(i) }));
+    return saved.filter((i) => i?.qty > 0 && (i.productId || i.customImage || i.photos?.length || i.wall?.slots?.length)).map((i) => (i.size ? i : { ...i, size: i.type || DEFAULT_SIZE })).map((i) => ({ ...i, key: keyOf(i) }));
   } catch {
     return [];
   }
 };
 
 /** What the server needs to price an item. Prices are left out on purpose: the server sets them. */
-export const toServerItem = ({ productId, size, isCustom, customImage, crop, qty, photos }) =>
-  size === PACK ? { isCustom: true, size, qty, prints: photos.map((p) => ({ public_id: p.public_id, crop: p.crop, filter: p.filter, caption: p.caption, copies: p.copies })) } : isCustom ? { isCustom: true, size, qty, crop: crop || undefined, customImage: { public_id: customImage.public_id } } : { productId, size, qty };
+export const toServerItem = ({ productId, size, isCustom, customImage, crop, qty, photos, wall }) =>
+  size === 'wall' ? { size, qty, wall: { source: wall.source, id: wall.id, slots: wall.slots.map(({ n, productId: p, photo, crop: c }) => (photo ? { n, photo: { public_id: photo.public_id }, crop: c } : { n, productId: p })) } }
+    : size === PACK ? { isCustom: true, size, qty, prints: photos.map((p) => ({ public_id: p.public_id, crop: p.crop, filter: p.filter, caption: p.caption, copies: p.copies })) } : isCustom ? { isCustom: true, size, qty, crop: crop || undefined, customImage: { public_id: customImage.public_id } } : { productId, size, qty };
 
 const owner = () => { try { return localStorage.getItem(OWNER_KEY) || ''; } catch { return ''; } };
 const setOwner = (id) => { try { localStorage.setItem(OWNER_KEY, id || ''); } catch { /* private mode */ } };
@@ -212,7 +219,7 @@ export function CartProvider({ children }) {
       items, add, savePack, setQty, remove, clear, reprice, syncing,
       count: items.reduce((n, i) => n + i.qty, 0),
       // Something in the cart can only be paid for online
-      hasCustom: items.some((i) => i.isCustom),
+      hasCustom: items.some((i) => i.isCustom || i.wall?.slots.some((s) => s.photo)),
       totals: pricing.totals, pricing: pricing.loading, priceError: pricing.error,
       drawerOpen, setDrawerOpen,
     }),

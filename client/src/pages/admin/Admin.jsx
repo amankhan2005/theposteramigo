@@ -31,10 +31,14 @@ const OrderForm = lazy(() => import('./OrderForm'));
 const Finance = lazy(() => import('./Finance'));
 const Emails = lazy(() => import('./Emails'));
 const Activity = lazy(() => import('./Activity'));
+const Mockups = lazy(() => import('./Mockups'));
+const WallLayouts = lazy(() => import('./WallLayouts'));
+const Reels = lazy(() => import('./Reels'));
+const PrintQueue = lazy(() => import('./PrintQueue'));
 
 const NAV = [
-  ['', 'Dashboard'], ['orders', 'Orders'], ['orders/new', 'New order'], ['finance', 'Finance'], ['products', 'Products'], ['imports', 'Review imports'],
-  ['collections', 'Collections'], ['categories', 'Categories'], ['polaroid-samples', 'Polaroid samples'], ['home', 'Home layout'], ['creators', 'Creator applications'],
+  ['', 'Dashboard'], ['orders', 'Orders'], ['orders/new', 'New order'], ['print-queue', 'Print queue'], ['finance', 'Finance'], ['products', 'Products'], ['imports', 'Review imports'],
+  ['collections', 'Collections'], ['categories', 'Categories'], ['polaroid-samples', 'Polaroid samples'], ['home', 'Home layout'], ['mockups', 'Mockups'], ['wall-layouts', 'Wall layouts'], ['creators', 'Creator applications'],
   ['reviews', 'Reviews'], ['faq', 'FAQ'], ['pages', 'Pages'], ['emails', 'Emails'], ['activity', 'Activity log'], ['settings', 'Settings'],
 ];
 
@@ -65,7 +69,7 @@ export default function Admin() {
   }
   const badgeFor = (to) => badges.data?.[to];
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[14rem_1fr]">
+    <div className="admin min-h-screen lg:grid lg:grid-cols-[14rem_1fr]">
       <Seo title="Admin" noindex />
       <ScrollToTop />
       <header className="on-dark sticky top-0 z-20 bg-ink text-white lg:h-screen">
@@ -78,7 +82,7 @@ export default function Admin() {
         </div>
         <nav ref={nav} aria-label="Admin" className="no-scrollbar relative mt-2 flex gap-1 overflow-x-auto px-3 pb-2 lg:mt-6 lg:max-h-[calc(100vh-14rem)] lg:flex-col lg:gap-0.5 lg:overflow-y-auto">
           {NAV.filter(([to]) => settings.polaroidsEnabled || to !== 'polaroid-samples').map(([to, label]) => (
-            <NavLink key={label} to={adminPath(to)} end={!to || to === 'orders'} className={({ isActive }) => `flex shrink-0 items-center justify-between gap-2 rounded-lg px-3 py-2 font-medium transition ${isActive ? 'bg-brand text-ink' : 'hover:bg-white/10'}`}>
+            <NavLink key={label} to={adminPath(to)} end={!to || to === 'orders' || to === 'reviews'} className={({ isActive }) => `flex shrink-0 items-center justify-between gap-2 rounded-lg px-3 py-2 font-medium transition ${isActive ? 'bg-brand text-ink' : 'hover:bg-white/10'}`}>
               {({ isActive }) => <>{label}{badgeFor(to) > 0 && <span className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs font-bold tabular-nums ${isActive ? 'bg-ink text-white' : 'bg-brand text-ink'}`} aria-label={`${badgeFor(to)} new`}>{badgeFor(to)}</span>}</>}
             </NavLink>
           ))}
@@ -107,6 +111,10 @@ export default function Admin() {
               <Route path="creators/:id" element={<CreatorDetail onChange={badges.reload} />} />
               <Route path="faq" element={<Faqs />} />
               <Route path="reviews" element={<Reviews />} />
+              <Route path="reviews/reels" element={<Reels />} />
+              <Route path="mockups" element={<Mockups />} />
+              <Route path="wall-layouts" element={<WallLayouts />} />
+              <Route path="print-queue" element={<PrintQueue />} />
               <Route path="settings" element={<Settings />} />
               <Route path="pages" element={<Pages />} />
               <Route path="*" element={<Navigate to={adminPath()} replace />} />

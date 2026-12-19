@@ -19,8 +19,12 @@ export const MOCKUP = {
   borderIn: 0.2, // thin white edge around a print
 };
 
-/** The only sizes we sell. Inches and centimetres, width x height, standing upright. Keep in step with server/utils/sizes.js. */
+/**
+ * The only sizes we sell. Inches and centimetres, width x height, standing upright. Keep in step with server/utils/sizes.js.
+ * Pocket (A6) is for single posters and photos only: never a split set or a spot on a wall.
+ */
 export const SIZES = {
+  pocket: { name: 'Pocket', long: 'Pocket (A6)', w: 4.1, h: 5.8, cm: '10.5 × 14.8 cm' },
   a5: { name: 'A5', w: 5.8, h: 8.3, cm: '14.8 × 21 cm' },
   a4: { name: 'A4', w: 8.3, h: 11.7, cm: '21 × 29.7 cm' },
   a3: { name: 'A3', w: 11.7, h: 16.5, cm: '29.7 × 42 cm' },
@@ -28,11 +32,15 @@ export const SIZES = {
 };
 export const SIZE_KEYS = Object.keys(SIZES);
 export const DEFAULT_SIZE = 'a4';
+export const POCKET = 'pocket';
+/** What a spot on a wall can be. */
+export const WALL_SIZES = ['a5', 'a4', 'a3', '13x19', 'split', 'split-a3'];
 
 /** Split sets: three panels of one size. "split" is the A4 set. */
 const PANELS = { split: 'a4', 'split-a3': 'a3', 'split-13x19': '13x19' };
 export const SPLIT_SIZES = Object.keys(PANELS);
 export const isSplit = (size) => size in PANELS;
+export const panelOf = (size) => PANELS[size];
 /** The sheet of paper behind any size: its own, or one panel of a set. */
 export const sheetOf = (size) => SIZES[PANELS[size] || size];
 export const inches = (size) => `${sheetOf(size).w} × ${sheetOf(size).h} in`;

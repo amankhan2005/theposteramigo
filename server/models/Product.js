@@ -15,9 +15,12 @@ const productSchema = new mongoose.Schema(
     category: { type: mongoose.Schema.Types.ObjectId, ref: 'Category', required: true, index: true },
     categories: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Category', index: true }],
     // "a4" is a single sheet, drawn in A4 shape and sold in every size. "split" is a set of three A4 panels.
-    type: { type: String, enum: ['a4', 'split'], default: 'a4', index: true },
-    // Split sets of 3 × A4 only. null = the standard price from Settings. Everything else costs the price of its size.
+    // "set" is several posters sold together (every picture in images is one poster of the set).
+    type: { type: String, enum: ['a4', 'split', 'set'], default: 'a4', index: true },
+    // Split sets of 3 × A4: null = the standard price from Settings. Sets: the price of the whole set (Settings > Sets),
+    // null = not sold yet. Everything else costs the price of its size.
     price: { type: Number, default: null, min: 1 },
+    setSize: { type: String, enum: ['a5', 'a4', 'a3', '13x19'], default: undefined }, // the size of each poster in a set
     // The old price shown struck through, per size. Not set = the one from Settings, 0 = never on sale.
     compareAt: Object.fromEntries(LINE_SIZES.map((size) => [size, { type: Number, min: 0 }])),
     images: [{ _id: false, url: { type: String, required: true }, public_id: { type: String, required: true } }],

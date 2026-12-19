@@ -1,16 +1,31 @@
 import { useEffect, useState } from 'react';
 import { m, useReducedMotion } from 'framer-motion';
-import { Frame, Maximize, Printer, RotateCcw, RotateCw, ZoomIn, ZoomOut } from 'lucide-react';
+import { Frame, Maximize, Printer, RotateCcw, RotateCw, Ruler, Sofa, ZoomIn, ZoomOut } from 'lucide-react';
 import { printSize, SIZES } from '../../config/mockup';
 import { useCropGestures } from '../../hooks/useCropGestures';
 import { useResize } from '../../hooks/useResize';
 import { MAX_ZOOM } from '../../utils/crop';
 import { BASE, EASE } from '../../utils/motion';
 import CropPicture from '../CropPicture';
+import { useMockups } from '../../hooks/useWalls';
+import MockupScene, { SpotPicture } from '../room/MockupScene';
+import TrueSizePoster from '../room/TrueSizePoster';
 import WallMockup from '../WallMockup';
 import { usePhotoPoster } from './usePhotoPoster';
 
-const TABS = [['print', 'Print preview', Printer], ['wall', 'On the wall', Frame], ['close', 'Close-up', Maximize]];
+const TABS = [['print', 'Print preview', Printer], ['size', 'True size', Ruler], ['room', 'In a room', Sofa], ['wall', 'On the wall', Frame], ['close', 'Close-up', Maximize]];
+
+/** The photo, as cropped, in the frame of the room photo from Admin > Mockups. */
+function InRoom({ mockup }) {
+  const { photo, crop, size, landscape } = usePhotoPoster();
+  // The frame is upright: a landscape print would leave bands, so the photo simply fills it
+  const fill = landscape ? { src: photo.url } : { src: photo.url, crop };
+  return (
+    <MockupScene mockup={mockup} eager alt="Your photo framed in a living room" className={mockup.image.width >= mockup.image.height ? 'w-full' : 'h-full'}>
+      {(slot, style) => slot === mockup.slots[0] && <div key={slot.n} className="in-frame absolute overflow-hidden" style={style}><SpotPicture fill={fill} size={size === 'split' ? 'split' : 'a4'} /></div>}
+    </MockupScene>
+  );
+}
 const CORNERS = [['left-0 top-0', 'border-l-[3px] border-t-[3px] cursor-nwse-resize'], ['right-0 top-0', 'border-r-[3px] border-t-[3px] cursor-nesw-resize'], ['bottom-0 left-0', 'border-b-[3px] border-l-[3px] cursor-nesw-resize'], ['bottom-0 right-0', 'border-b-[3px] border-r-[3px] cursor-nwse-resize']];
 
 /** The photo on its paper. Drag to move, pinch or pull a corner to crop. The corners keep the shape of the paper. */
@@ -61,8 +76,10 @@ const Tool = ({ icon: Icon, label, ...props }) => (
 );
 
 /** The live preview with its tabs and crop tools. tabs limits which views are offered. */
-export default function PosterStage({ tabs = ['print', 'wall', 'close'], className = 'aspect-square', dark = false }) {
+export default function PosterStage({ tabs: wanted = ['print', 'size', 'room', 'close'], className = 'aspect-square', dark = false }) {
   const { photo, crop, size, landscape, view, move, zoomBy, rotate, reset } = usePhotoPoster();
+  const room = useMockups('single')?.[0];
+  const tabs = wanted.filter((t) => t !== 'room' || room);
   const [tab, setTab] = useState('print');
   const still = useReducedMotion();
   useEffect(() => setTab('print'), [photo.url]);
@@ -80,6 +97,8 @@ export default function PosterStage({ tabs = ['print', 'wall', 'close'], classNa
           {tab === 'print' && <PrintFrame />}
           {tab === 'wall' && <WallMockup src={photo.url} crop={crop} size={size} landscape={landscape} label alt="Your photo on a wall, shown at its real size" sizes="(min-width: 1024px) 760px, 92vw" className="h-full w-full" />}
           {tab === 'close' && <CloseUp />}
+          {tab === 'size' && <TrueSizePoster src={photo.url} crop={crop} size={size} landscape={landscape} fit={['pocket', 'a5', 'a4', 'a3', '13x19', 'split'].filter((s) => s !== 'split' || size === 'split')} alt="Your photo on a wall above a desk, at its real size" className="h-full w-full" />}
+          {tab === 'room' && room && <InRoom mockup={room} />}
         </m.div>
       </div>
 
@@ -87,7 +106,7 @@ export default function PosterStage({ tabs = ['print', 'wall', 'close'], classNa
         <div className={`flex rounded-full p-1 ${dark ? 'bg-white/10' : 'bg-surface'}`} role="group" aria-label="Preview">
           {TABS.filter(([id]) => tabs.includes(id)).map(([id, label, Icon]) => (
             <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)} className={`pressable flex min-h-[2.5rem] items-center gap-2 whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-colors ${tab === id ? 'bg-brand text-ink' : dark ? 'text-mist hover:text-white' : 'text-ink-soft hover:text-ink'}`}>
-              <Icon size={16} className="hidden sm:block" aria-hidden="true" /> {tabs.length < 3 && id === 'print' ? 'Print' : label}
+              <Icon size={16} className="hidden sm:block" aria-hidden="true" /> {(tabs.length < 3 || tabs.length > 3) && id === 'print' ? 'Print' : label}
             </button>
           ))}
         </div>

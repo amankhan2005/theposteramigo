@@ -7,7 +7,7 @@ import { newPdf, pdfBuffer } from './invoice.js';
 const INK = '#111111';
 const GREY = '#555555';
 const IN = 72; // points in an inch
-const SIZE = { a5: 'A5', a4: 'A4', a3: 'A3', '13x19': '13 × 19 in', split: '3 × A4', 'split-a3': '3 × A3', 'split-13x19': '3 × 13 × 19 in', pack: 'Pack' };
+const SIZE = { pocket: 'Pocket (A6)', set: 'Set', wall: 'Wall', a5: 'A5', a4: 'A4', a3: 'A3', '13x19': '13 × 19 in', split: '3 × A4', 'split-a3': '3 × A3', 'split-13x19': '3 × 13 × 19 in', pack: 'Pack' };
 
 const barcode = (text) => bwipjs.toBuffer({ bcid: 'code128', text, scale: 3, height: 11, includetext: false });
 const qrcode = (text) => bwipjs.toBuffer({ bcid: 'qrcode', text, scale: 4, eclevel: 'M' });

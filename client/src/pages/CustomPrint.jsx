@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { Columns3, ImagePlus, RefreshCcw, ShieldCheck, Truck, Upload } from 'lucide-react';
 import BottomBar from '../components/BottomBar';
+import { InstagramIcon } from '../components/BrandIcons';
 import PhotoDrop, { usePhotoInput } from '../components/custom/PhotoDrop';
 import { AddButton, QualityMeter, RightsCheck, UploadProblem } from '../components/custom/PosterOptions';
 import PosterStage from '../components/custom/PosterStage';
@@ -15,9 +16,9 @@ import { plural, rupees } from '../utils/format';
 import { priceFrom, sizeLabel } from '../utils/sizes';
 
 const Step = ({ n, title, children, action }) => (
-  <Item as="section" className="card p-5" aria-label={title}>
+  <Item as="section" className="box p-5" aria-label={title}>
     <div className={`flex items-center gap-3 ${children ? 'mb-4' : ''}`}>
-      <span className="display flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ink text-base text-white" aria-hidden="true">{n}</span>
+      <span className="step-num" aria-hidden="true">{n}</span>
       <h2 className="flex-1 text-lg">{title}</h2>
       {action}
     </div>
@@ -40,9 +41,9 @@ export default function CustomPrint() {
 
   return (
     <PageLayout
-      crumbs={[['Custom print', '/custom-print']]} title={<>Make it your <span className="mark">poster</span></>} side={<HeaderIcon icon={ImagePlus} />}
+      crumbs={[['Your photo as a poster', '/custom']]} title={<>Your photo as a <span className="mark">poster</span></>} side={<HeaderIcon icon={ImagePlus} />}
       text="Upload a photo, place it the way you like, and see it on a wall before you order."
-      seo={{ title: 'Print your own poster', description: `Upload your photo and get it printed as a poster in A5, A4, A3 or 13 × 19 inches, from ${rupees(priceFrom(prices))}. Free delivery across India.` }}
+      seo={{ title: 'Print your own poster', description: `Upload your photo and get it printed as a poster in Pocket (A6), A5, A4, A3 or 13 × 19 inches, from ${rupees(priceFrom(prices, settings))}. Free delivery across India.` }}
     >
       <div data-poster className="wrap mt-6 grid gap-8 lg:grid-cols-[3fr_2fr] lg:gap-12">
         <Reveal kind="scaleIn" className="lg:sticky lg:top-24 lg:self-start" {...area}>
@@ -67,7 +68,7 @@ export default function CustomPrint() {
 
           <Step n="2" title="Choose size">
             <SizeCards value={size} onChange={setSize} prices={prices} />
-            <label className={`pressable focus-ring-within mt-3 flex cursor-pointer items-center gap-3 rounded-xl border p-3 text-sm transition ${size === 'split' ? 'border-ink ring-1 ring-ink' : 'border-line hover:border-ink/50'}`}>
+            <label className={`pressable focus-ring-within mt-3 flex cursor-pointer items-center gap-3 rounded-xl border-2 bg-white p-3 text-sm transition ${size === 'split' ? 'border-ink shadow-hard-sm' : 'border-line hover:border-ink/50'}`}>
               <input type="radio" name="size" value="split" checked={size === 'split'} onChange={() => setSize('split')} className="sr-only" />
               <Columns3 size={20} className="shrink-0" aria-hidden="true" />
               <span className="flex-1">Or split it across three A4 panels</span><strong className="tabular-nums">{rupees(prices.customSplit)}</strong>
@@ -80,12 +81,18 @@ export default function CustomPrint() {
 
           <Step n="5" title="Your permission"><RightsCheck /></Step>
 
-          <Item className="rounded-xl bg-surface p-5">
+          <Item className="box bg-brand/10 p-5">
             <div className="flex items-end justify-between">
               <p className="leading-tight"><span className="block font-bold">{sizeLabel({ size }, { long: true })}</span><span className="text-sm text-ink-soft">{plural(qty, 'poster')}, free delivery</span></p>
               <p key={price} className="animate-rise text-4xl font-bold tabular-nums" data-testid="price">{rupees(price)}</p>
             </div>
-            <div className="mt-4 space-y-3"><UploadProblem /><AddButton className="w-full" /><button type="button" className="btn-dark w-full" onClick={buyNow} disabled={busy}>Buy now</button></div>
+            <div className="mt-4 space-y-3">
+              <UploadProblem />
+              <AddButton dark className="btn-pop w-full" />
+              {settings.websiteOrdersEnabled
+                ? <button type="button" className="btn-primary btn-pop w-full" onClick={buyNow} disabled={busy}>Buy now</button>
+                : <button type="button" className="btn-primary btn-pop w-full" onClick={(e) => addToCart(e.currentTarget)} disabled={busy}><InstagramIcon size={18} /> Order on Instagram</button>}
+            </div>
             <ul className="mt-5 grid grid-cols-3 gap-2 border-t border-line pt-4 text-center text-xs text-ink-soft">
               {TRUST.map(([Icon, text]) => <li key={text} className="flex flex-col items-center gap-1.5"><Icon size={20} className="text-ink" aria-hidden="true" /> {text}</li>)}
             </ul>
@@ -96,7 +103,7 @@ export default function CustomPrint() {
 
       <BottomBar>
         <p className="shrink-0 leading-tight"><span className="block text-lg font-bold tabular-nums">{rupees(price)}</span><span className="text-xs text-ink-soft">{sizeLabel({ size })}{qty > 1 && ` × ${qty}`}</span></p>
-        {photo ? <AddButton className="flex-1" /> : <button type="button" className="btn-primary flex-1" onClick={browse}><Upload size={16} aria-hidden="true" /> Choose a photo</button>}
+        {photo ? <AddButton dark className="flex-1" /> : <button type="button" className="btn-primary flex-1" onClick={browse}><Upload size={16} aria-hidden="true" /> Choose a photo</button>}
       </BottomBar>
     </PageLayout>
   );

@@ -26,7 +26,7 @@ export default function Category() {
     <PageLayout
       crumbs={crumbs} title={category?.name}
       text={category && plural(browse.filtered && !browse.stale && browse.products ? browse.total : category.count, 'poster')}
-      seo={category && { title: `${category.name} posters`, canonical: `/category/${slug}`, description: `${plural(category.count, `${category.name} poster`)} from ${rupees(priceFrom(settings.prices))}. A5, A4, A3 and 13 × 19 inch prints, with free delivery across India.` }}
+      seo={category && { title: `${category.name} posters`, canonical: `/category/${slug}`, description: `${plural(category.count, `${category.name} poster`)} from ${rupees(priceFrom(settings.prices, settings))}. Pocket, A5, A4, A3 and 13 × 19 inch prints, with free delivery across India.` }}
       chips={category ? <ChipRow label={`Categories in ${collection.name}`} items={[{ to: `/collections/${collection.slug}`, name: 'All', count: collection.count }, ...collection.categories.map((c) => ({ to: `/category/${c.slug}`, name: c.name, count: c.count, on: c.slug === slug }))]} /> : ' '}
     >
       <div className="wrap pt-2"><FilterBar browse={browse} /></div>

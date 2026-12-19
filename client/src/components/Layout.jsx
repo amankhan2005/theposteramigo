@@ -17,7 +17,7 @@ export default function Layout() {
   // On the home page it waits for a scroll, so it never covers the opening screen.
   const scrolled = useScrolled(160);
   const showChat = pathname !== '/' || scrolled;
-  const makingPoster = ['/custom-print', '/polaroids'].includes(pathname); // on phones it would cover the crop tools
+  const makingPoster = ['/custom', '/polaroids'].includes(pathname); // on phones it would cover the crop tools
   // A quick fade and slide between pages. The first page is shown at once.
   const opened = useRef(false);
   const moves = !useReducedMotion() && opened.current;

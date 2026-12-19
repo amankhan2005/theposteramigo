@@ -9,6 +9,7 @@ import { useFetch } from '../../hooks/useFetch';
 import { STATES } from '../../utils/states';
 import { BusinessFields, CollabFields, DeliveryFields, ListFields, OrderEmailFields, PolaroidFields } from './SettingsParts';
 import { attempt, Check, Title } from './ui';
+import SetPrices from './SetPrices';
 
 const GROUPS = [
   ['Single posters', "The same for posters from the shop and for customers' own photos.", SIZE_KEYS.map((size) => [size, size === '13x19' ? inches(size) : `${SIZES[size].name}, ${inches(size)}`])],
@@ -43,9 +44,10 @@ export default function Settings() {
 
   const submit = async (e) => {
     e.preventDefault();
-    const { prices, compareAt, offers, minOrder, paper, announcementText, contactEmail, replyTime, delivery, polaroids, collab, websiteOrdersEnabled, polaroidsEnabled, business, orderEmails, orderSources, revenueSources, expenseCategories, couriers } = form;
+    const { prices, compareAt, offers, minOrder, paper, announcementText, contactEmail, replyTime, delivery, polaroids, collab, websiteOrdersEnabled, polaroidsEnabled, business, orderEmails, orderSources, revenueSources, expenseCategories, couriers, wallCollectionDiscount } = form;
+    const pocket = { name: form.pocket?.name || 'Pocket', active: Boolean(form.pocket?.active), inCombo: Boolean(form.pocket?.inCombo) };
     setBusy(true);
-    const res = await attempt(() => api.put('/admin/settings', { prices, compareAt, offers, minOrder, paper, announcementText, contactEmail, replyTime, delivery, polaroids, collab, websiteOrdersEnabled, polaroidsEnabled, business, orderEmails, orderSources, revenueSources, expenseCategories, couriers }), 'Settings saved');
+    const res = await attempt(() => api.put('/admin/settings', { prices, compareAt, offers, minOrder, paper, announcementText, contactEmail, replyTime, delivery, polaroids, collab, websiteOrdersEnabled, polaroidsEnabled, business, orderEmails, orderSources, revenueSources, expenseCategories, couriers, pocket, wallCollectionDiscount }), 'Settings saved');
     setBusy(false);
     if (res) { setForm(res.settings); reloadSettings(); }
   };
@@ -121,6 +123,21 @@ export default function Settings() {
           <p className="mb-4 mt-1 text-ink-soft">Counted after combo offers. Orders below it cannot be placed. 0 switches the rule off. Delivery is always free.</p>
           <Field label="Minimum order" {...number} className="max-w-[12rem]" value={form.minOrder} onChange={(e) => set({ minOrder: e.target.value })} />
         </section>
+        <section>
+          <h2 className="text-xl">Pocket posters</h2>
+          <p className="mb-4 mt-1 text-ink-soft">Every poster and customer photo also comes in Pocket size, A6 (10.5 × 14.8 cm). Sets and walls do not. The price is under Prices above.</p>
+          <div className="card space-y-3 p-4">
+            <Check label="Sell pocket posters" checked={Boolean(form.pocket?.active)} onChange={(e) => set({ pocket: { ...form.pocket, active: e.target.checked } })} />
+            <Field label="Name shown to customers" className="max-w-sm" maxLength={30} value={form.pocket?.name ?? 'Pocket'} onChange={(e) => set({ pocket: { ...form.pocket, name: e.target.value } })} />
+            <Check label="Count pocket posters in the combo offers for single posters" checked={Boolean(form.pocket?.inCombo)} onChange={(e) => set({ pocket: { ...form.pocket, inCombo: e.target.checked } })} />
+            <p className="text-sm text-ink-soft">{form.pocket?.inCombo ? 'On: a pocket poster counts like a single poster, and can be the free one.' : 'Off: pocket posters never count for offers, but they do count towards the minimum order.'}</p>
+          </div>
+        </section>
+        <section>
+          <h2 className="text-xl">Build your wall</h2>
+          <p className="mb-4 mt-1 text-ink-soft">A wall costs the price of every poster in it, minus this discount, rounded to the nearest rupee. Combo offers do not apply on top, but walls count towards the minimum order. Layouts are in Wall layouts and Mockups.</p>
+          <Field label="Wall discount in %" {...number} max={90} className="max-w-[12rem]" value={form.wallCollectionDiscount ?? 20} onChange={(e) => set({ wallCollectionDiscount: e.target.value })} />
+        </section>
         <PolaroidFields value={form.polaroids} onChange={(changes) => set({ polaroids: { ...form.polaroids, ...changes } })} />
         <DeliveryFields value={form.delivery} onChange={(changes) => set({ delivery: { ...form.delivery, ...changes } })} />
         <CollabFields value={form.collab} onChange={(changes) => set({ collab: { ...form.collab, ...changes } })} contactEmail={form.contactEmail} />
@@ -136,6 +153,7 @@ export default function Settings() {
         </section>
         <button className="btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save settings'}</button>
       </form>
+      <div className="mt-12 max-w-2xl"><SetPrices /></div>
     </>
   );
 }

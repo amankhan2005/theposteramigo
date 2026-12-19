@@ -10,7 +10,7 @@ import { balanceOf, indianNumber, rupeesInWords } from './money.js';
 import { METHOD_LABEL, PAYMENT_LABEL } from './orderEmails.js';
 
 const ASSETS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets');
-export const FONTS = { sans: path.join(ASSETS, 'DMSans-Regular.ttf'), bold: path.join(ASSETS, 'DMSans-Bold.ttf'), display: path.join(ASSETS, 'Anton-Regular.ttf') };
+export const FONTS = { sans: path.join(ASSETS, 'Rubik-Regular.ttf'), medium: path.join(ASSETS, 'Rubik-Medium.ttf'), bold: path.join(ASSETS, 'Rubik-Bold.ttf'), display: path.join(ASSETS, 'Anton-Regular.ttf') };
 export const LOGO = path.join(ASSETS, 'logo.png');
 const IST = 5.5 * 3600 * 1000;
 
@@ -30,7 +30,7 @@ export async function nextInvoiceNumber(date = new Date()) {
   return { number: invoiceNumber(year, seq), financialYear: year, seq };
 }
 
-const SIZE = { a5: 'A5', a4: 'A4', a3: 'A3', '13x19': '13 × 19 in', split: '3 × A4', 'split-a3': '3 × A3', 'split-13x19': '3 × 13 × 19 in', pack: 'Pack' };
+const SIZE = { pocket: 'Pocket (A6)', set: 'Set', wall: 'Wall', a5: 'A5', a4: 'A4', a3: 'A3', '13x19': '13 × 19 in', split: '3 × A4', 'split-a3': '3 × A3', 'split-13x19': '3 × 13 × 19 in', pack: 'Pack' };
 const addressLines = (a) => [a.address, a.landmark && `Landmark: ${a.landmark}`, `${a.city}, ${a.state} ${a.pincode}`].filter(Boolean);
 
 /** Everything printed on the invoice, frozen at this moment. */

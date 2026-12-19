@@ -21,7 +21,7 @@ export default function HomePhotoTool() {
     <div data-poster className="grid items-center gap-x-12 gap-y-8 md:grid-cols-2 lg:gap-x-20">
       <Reveal order={1} className="md:order-2" {...area}>
         {field}
-        {photo ? <PosterStage dark tabs={['print', 'wall']} className={`aspect-square ${over ? 'ring-4 ring-brand' : ''}`} /> : (
+        {photo ? <PosterStage dark tabs={['print', 'size']} className={`aspect-square ${over ? 'ring-4 ring-brand' : ''}`} /> : (
           <PhotoDrop browse={browse} over={over} className="aspect-square !justify-start !bg-white sm:aspect-[5/4] md:aspect-square">
             {/* The red sofa stands under the empty wall where the photo will go */}
             <picture>
@@ -45,12 +45,12 @@ export default function HomePhotoTool() {
             <p className="flex items-baseline justify-between border-t border-white/20 pt-4"><span className="text-mist">Price</span><span key={price} className="animate-rise text-3xl font-bold tabular-nums">{rupees(price)}</span></p>
             <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
               <AddButton />
-              <Link to="/custom-print" className="btn-on-dark group">More options <ArrowRight size={16} className="nudge" aria-hidden="true" /></Link>
+              <Link to="/custom" className="btn-on-dark group">More options <ArrowRight size={16} className="nudge" aria-hidden="true" /></Link>
             </div>
             <button type="button" onClick={browse} disabled={progress !== null} className="link inline-flex items-center gap-2 text-sm"><ImagePlus size={16} aria-hidden="true" /> Change photo</button>
           </div>
         ) : (
-          <Link to="/custom-print" className="link group mt-6 inline-flex items-center gap-1.5">Open the full poster maker <ArrowRight size={16} className="nudge" aria-hidden="true" /></Link>
+          <Link to="/custom" className="link group mt-6 inline-flex items-center gap-1.5">Open the full poster maker <ArrowRight size={16} className="nudge" aria-hidden="true" /></Link>
         )}
       </Reveal>
     </div>

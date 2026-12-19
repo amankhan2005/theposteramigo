@@ -7,6 +7,8 @@ import * as catalogue from '../controllers/adminCatalogue.js';
 import * as creators from '../controllers/creators.js';
 import * as faqs from '../controllers/faqs.js';
 import * as polaroids from '../controllers/polaroids.js';
+import * as printQueue from '../controllers/printQueue.js';
+import * as walls from '../controllers/walls.js';
 import { requireAdmin } from '../middleware/auth.js';
 import { uploadReceipt } from '../middleware/receipt.js';
 import { uploadImage } from '../middleware/upload.js';
@@ -82,6 +84,31 @@ router.delete('/finance/entries/:id', id, finance.deleteEntry);
 router.get('/finance/entries/:id/receipt', id, finance.receipt);
 router.get('/finance/export', validate({ query: s.financeExport }), finance.exportFinance);
 router.get('/audit', validate({ query: s.auditQuery }), finance.auditLog);
+
+// What is waiting to be printed, and the pocket print sheets
+router.get('/print-queue', printQueue.printQueue);
+router.get('/print-queue/pocket.pdf', validate({ query: s.adminPocketSheets }), printQueue.pocketSheets);
+
+// Build your wall: room mockups, drawn layouts. Customer reels. Sets
+router.get('/mockups', walls.adminMockups);
+router.post('/mockups', validate({ body: s.adminMockup }), walls.createMockup);
+router.put('/mockups/order', validate({ body: s.adminOrderOf }), walls.reorderMockups);
+router.put('/mockups/:id', validate({ params: s.id, body: s.adminMockup }), walls.updateMockup);
+router.delete('/mockups/:id', id, walls.deleteMockup);
+router.get('/wall-layouts', walls.adminLayouts);
+router.post('/wall-layouts', validate({ body: s.adminWallLayout }), walls.createLayout);
+router.put('/wall-layouts/order', validate({ body: s.adminOrderOf }), walls.reorderLayouts);
+router.put('/wall-layouts/:id', validate({ params: s.id, body: s.adminWallLayout }), walls.updateLayout);
+router.delete('/wall-layouts/:id', id, walls.deleteLayout);
+router.get('/reels', walls.adminReels);
+router.post('/reels/sign', walls.signReelUpload);
+router.post('/reels/file', walls.receiveLocalReel, walls.localReel);
+router.post('/reels', validate({ body: s.adminReel }), walls.createReel);
+router.put('/reels/order', validate({ body: s.adminOrderOf }), walls.reorderReels);
+router.put('/reels/:id', validate({ params: s.id, body: s.adminReel }), walls.updateReel);
+router.delete('/reels/:id', id, walls.deleteReel);
+router.get('/sets', walls.adminSets);
+router.put('/sets/:id', validate({ params: s.id, body: s.adminSet }), walls.updateSet);
 
 router.get('/orders/:id/photos.zip', id, polaroids.originalPhotos);
 router.get('/orders/:id/packs/:line/sheets.pdf', validate({ params: s.packLine }), polaroids.printSheets);
