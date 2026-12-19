@@ -3,6 +3,8 @@
 //   notes: a reason to keep it as a draft. Posters without notes go straight into the shop
 //   split: one wide picture, sold as three panels; panels are the files of its three parts (moved, not imported)
 export const folderPosters = {
+  '9e4d2e0da10f60b8': {"title": "The Truman Show", "category": "hollywood", "tags": "truman show film mosaic blue"}, // new posters, file without an extension
+  '5af6fb25da96ef87': {"title": "10 Things I Hate About You", "category": "hollywood", "tags": "10 things i hate about you 90s romcom", "extra": ["love-couple"]}, // new posters, a GIF
   '8f4a7d3463d2fe70': {"title": "Straw Hat Trio", "category": "anime", "tags": "one piece luffy zoro sanji"}, // anime new posters 1
   '58b6793dac9110d3': {"title": "Roronoa Zoro", "category": "anime", "tags": "one piece zoro"}, // anime new posters 2
   'b5cfa9c9af0f7374': {"title": "Solo Leveling The Movie", "category": "anime", "tags": "solo leveling jinwoo"}, // anime new posters 3

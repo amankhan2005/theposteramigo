@@ -21,7 +21,7 @@ import { folderPosters, folderSets } from './folder-posters.js';
 import { findPosterFolder, moveFile, storePicture, toA4 } from './pictures.js';
 
 const STAY = process.argv.includes('--stay');
-const PICTURE = /\.(jpe?g|png|webp|avif)$/i;
+const PICTURE = /(\.(jpe?g|png|webp|avif|gif)|\/[^/.]+|\.[^/.]*\s[^/]*)$/i; // some files have no extension, or a date where it should be
 const SAME = 6; // of 64 bits
 const SPLIT_SHAPE = (3 * 210) / 297;
 const FOLDERS = ['batman', 'spiderman', 'spiderman1', 'anime new posters', 'gojo split poster', 'ace split poster', 'Sanji – One Piece-split', 'Cristiano Ronaldo 7', 'cr7 set of 12', 'mesi', 'weekend', 'Singer weekend', 'gym', 'new posters'];
